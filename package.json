@@ -1,0 +1,19 @@
+{
+  "name": "crown-smash-3d",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Crown Smash 3D — Glossy stylized 3D cartoon physics cannon-knockdown mobile game",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "vite build",
+    "preview": "vite preview --host"
+  },
+  "dependencies": {
+    "cannon-es": "^0.20.0",
+    "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "vite": "^6.0.0"
+  }
+}

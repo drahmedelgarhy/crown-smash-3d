@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#1255d8" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta
+      name="description"
+      content="Crown Smash 3D — Launch star cannonballs, dodge the giant swinging crown hammer, trigger TNT blasts, and topple colorful 3D toy towers!"
+    />
+    <title>Crown Smash 3D</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Nunito:wght@700;800;900&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./src/styles.css" />
+  </head>
+  <body>
+    <div id="app-frame">
+      <!-- ==================== SPLASH / LOADING SCREEN ==================== -->
+      <section id="screen-loading" class="screen active">
+        <img src="./assets/loading_mascot.jpg" alt="King Leo Magician" class="full-bg-img" />
+        <div class="loading-overlay">
+          <div class="loading-logo-wrap">
+            <div class="crown-icon-top">👑</div>
+            <h1 class="game-title-3d">
+              <span class="title-line-1">CROWN</span>
+              <span class="title-line-2">SMASH</span>
+            </h1>
+            <div class="mascot-name-pill">LEO THE ROYAL MAGICIAN</div>
+          </div>
+          <div class="loading-bottom">
+            <p class="loading-tip" id="loading-tip">
+              A magician never reveals the trick.<br />Okay, fine... it's gravity!
+            </p>
+            <div class="loading-bar-track">
+              <div class="loading-bar-fill" id="loading-bar-fill"></div>
+            </div>
+            <div class="loading-status">Loading Arena...</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== MAIN LOBBY SCREEN ==================== -->
+      <section id="screen-lobby" class="screen">
+        <img src="./assets/lobby_hero.jpg" alt="Royal Castle Lobby" class="full-bg-img lobby-bg-zoom" />
+        <div class="lobby-vignette"></div>
+
+        <!-- Top Status Bar -->
+        <header class="lobby-topbar">
+          <button class="avatar-btn" id="btn-open-profile" aria-label="Profile">
+            <img src="./assets/avatar_leo.jpg" alt="Leo Avatar" />
+            <span class="streak-mini" id="hud-streak-badge">🔥 0</span>
+          </button>
+
+          <div class="stat-pill coins-pill" id="btn-coins-quick">
+            <span class="pill-coin-icon">🪙</span>
+            <span class="pill-value" id="lobby-coins">2,500</span>
+            <span class="pill-plus">+</span>
+          </div>
+
+          <div class="stat-pill lives-pill">
+            <span class="pill-heart-icon">❤️</span>
+            <span class="pill-value">∞</span>
+          </div>
+
+          <button class="icon-circle-btn" id="btn-lobby-settings" aria-label="Settings">⚙️</button>
+        </header>
+
+        <!-- Lobby Title Banner (Subtle Floating Crest) -->
+        <div class="lobby-crest-banner">
+          <span class="lobby-crest-text">CROWN SMASH</span>
+        </div>
+
+        <!-- Left Floating Event Icons -->
+        <aside class="lobby-side-col left">
+          <button class="event-badge-btn" id="btn-open-missions">
+            <span class="eb-icon">📋</span>
+            <span class="eb-tag" id="badge-missions-tag">MISSIONS</span>
+            <span class="notif-dot hidden" id="dot-missions">!</span>
+          </button>
+
+          <button class="event-badge-btn" id="btn-open-daily">
+            <span class="eb-icon purple-card-ico">🎁</span>
+            <span class="eb-tag" id="badge-daily-tag">DAILY GIFT</span>
+            <span class="notif-dot" id="dot-daily">!</span>
+          </button>
+
+          <button class="event-badge-btn" id="btn-quick-hammer">
+            <span class="eb-icon">🔨</span>
+            <span class="eb-tag gold-tag">HAMMER LVL</span>
+          </button>
+        </aside>
+
+        <!-- Right Floating Event Icons -->
+        <aside class="lobby-side-col right">
+          <button class="event-badge-btn" id="btn-quick-boss">
+            <span class="eb-icon">🏰</span>
+            <span class="eb-tag red-tag">BOSS LVL 10</span>
+          </button>
+
+          <button class="event-badge-btn" id="btn-open-chest-info">
+            <span class="eb-icon">🧰</span>
+            <span class="eb-tag" id="badge-chest-tag">CHEST 0/5</span>
+          </button>
+        </aside>
+
+        <!-- Center Bottom Primary Play Button -->
+        <div class="lobby-play-area">
+          <div class="super-hard-ribbon hidden" id="lobby-super-hard">🔥 SUPER HARD! 🔥</div>
+          <button class="btn-glossy-green btn-play-main" id="btn-play-current">
+            <span class="play-level-label" id="lobby-play-label">Level 1</span>
+            <span class="play-level-sub" id="lobby-play-sub">Royal Warmup</span>
+          </button>
+        </div>
+
+        <!-- Bottom Tab Navigation Bar -->
+        <nav class="bottom-nav">
+          <button class="nav-tab" data-tab="shop">
+            <span class="nav-ico">🏪</span>
+            <span class="nav-lbl">Shop</span>
+          </button>
+          <button class="nav-tab" data-tab="leaderboard">
+            <span class="nav-ico">🏆</span>
+            <span class="nav-lbl">Ranks</span>
+          </button>
+          <button class="nav-tab active" data-tab="home">
+            <span class="nav-ico">🏰</span>
+            <span class="nav-lbl">Home</span>
+          </button>
+          <button class="nav-tab" data-tab="levels">
+            <span class="nav-ico">🗺️</span>
+            <span class="nav-lbl">Levels</span>
+          </button>
+        </nav>
+
+        <!-- Sub-Tab Drawer Overlays (Shop / Leaderboard / Levels) -->
+        <div class="tab-panel hidden" id="panel-shop">
+          <div class="royal-sheet">
+            <div class="sheet-header">
+              <h2>ROYAL SHOP</h2>
+              <button class="close-x-btn" data-close-panel>✕</button>
+            </div>
+            <div class="sheet-body" id="shop-list"></div>
+          </div>
+        </div>
+
+        <div class="tab-panel hidden" id="panel-leaderboard">
+          <div class="royal-sheet">
+            <div class="sheet-header">
+              <h2>LEADERBOARD</h2>
+              <button class="close-x-btn" data-close-panel>✕</button>
+            </div>
+            <div class="lb-switch">
+              <button class="lb-tab active" data-scope="GLOBAL">🌍 World</button>
+              <button class="lb-tab" data-scope="LOCAL">🇪🇬 Local</button>
+            </div>
+            <div class="sheet-body" id="leaderboard-list"></div>
+          </div>
+        </div>
+
+        <div class="tab-panel hidden" id="panel-levels">
+          <div class="royal-sheet">
+            <div class="sheet-header">
+              <h2>SELECT ARENA</h2>
+              <button class="close-x-btn" data-close-panel>✕</button>
+            </div>
+            <p class="sheet-hint">Tap any arena to jump in immediately &amp; test all mechanics!</p>
+            <div class="sheet-body levels-grid" id="levels-grid"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 3D GAMEPLAY SCREEN ==================== -->
+      <section id="screen-game" class="screen">
+        <img
+          src="./assets/gameplay_bg.jpg"
+          alt="Fairytale Arena Backdrop"
+          class="full-bg-img"
+          id="game-bg-img"
+        />
+        <div id="webgl-container"></div>
+
+        <!-- Gameplay Top HUD -->
+        <div class="game-topbar">
+          <div class="balls-counter-card" id="balls-counter-card">
+            <span class="balls-lbl">Balls</span>
+            <span class="balls-num" id="game-balls-num">12</span>
+          </div>
+
+          <div class="level-progress-pill">
+            <div class="lp-top">
+              <span id="game-level-badge">Level 1</span>
+              <span id="game-left-badge">15 left</span>
+            </div>
+            <div class="lp-track">
+              <div class="lp-fill" id="game-progress-fill"></div>
+            </div>
+          </div>
+
+          <button class="icon-circle-btn game-gear-btn" id="btn-game-pause" aria-label="Pause">⚙️</button>
+        </div>
+
+        <!-- Subtle First-Level Aim Hint -->
+        <div class="aim-hint-toast hidden" id="aim-hint-toast">
+          👆 Tap or Drag to Aim &amp; Smash!
+        </div>
+
+        <!-- Floating Combo Shoutout -->
+        <div class="combo-banner hidden" id="combo-banner">ROYAL SMASH!</div>
+
+        <!-- Active Booster Banner -->
+        <div class="booster-active-banner hidden" id="booster-active-banner">
+          ⭐ Tap anywhere to unleash STAR BLAST!
+        </div>
+
+        <!-- 4 Corner Glossy Booster Buttons (matching Royal Smash layout!) -->
+        <div class="boosters-dock left">
+          <button class="booster-btn booster-star" data-booster="star" aria-label="Star Blast">
+            <span class="b-emoji">⭐</span>
+            <span class="b-name">Star</span>
+            <span class="b-count" id="count-star">5</span>
+          </button>
+          <button class="booster-btn booster-infinity" data-booster="infinity" aria-label="Triple Volley">
+            <span class="b-emoji">♾️</span>
+            <span class="b-name">3x Ball</span>
+            <span class="b-count" id="count-infinity">5</span>
+          </button>
+        </div>
+
+        <div class="boosters-dock right">
+          <button class="booster-btn booster-mega" data-booster="mega" aria-label="Mega Ball">
+            <span class="b-emoji">💥</span>
+            <span class="b-name">Mega</span>
+            <span class="b-count" id="count-mega">5</span>
+          </button>
+          <button class="booster-btn booster-rocket" data-booster="rocket" aria-label="Royal Rocket">
+            <span class="b-emoji">🚀</span>
+            <span class="b-name">Rocket</span>
+            <span class="b-count" id="count-rocket">5</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- ==================== MODAL OVERLAYS ==================== -->
+
+      <!-- Welcome Royal Gift Popup -->
+      <div class="modal-backdrop hidden" id="modal-welcome">
+        <div class="welcome-card">
+          <h2 class="cartoon-headline">Welcome<br />Royal Hero!</h2>
+          <div class="welcome-rewards-row">
+            <div class="reward-tile">
+              <span class="rt-ico">🪙</span>
+              <span class="rt-val">10,000</span>
+            </div>
+            <div class="reward-tile">
+              <span class="rt-ico">❤️</span>
+              <span class="rt-val">∞ Free</span>
+            </div>
+          </div>
+          <div class="welcome-boosters-row">
+            <div class="reward-mini"><span>⭐</span><b>x3</b></div>
+            <div class="reward-mini"><span>♾️</span><b>x3</b></div>
+            <div class="reward-mini"><span>💥</span><b>x3</b></div>
+            <div class="reward-mini"><span>🚀</span><b>x3</b></div>
+          </div>
+          <button class="btn-glossy-green btn-claim-welcome" id="btn-claim-welcome">
+            Tap to Claim!
+          </button>
+        </div>
+      </div>
+
+      <!-- Daily Gift 9-Card Picker Modal -->
+      <div class="modal-backdrop hidden" id="modal-daily">
+        <div class="daily-modal">
+          <button class="close-x-btn float-x" id="btn-close-daily">✕</button>
+          <h2 class="cartoon-headline small">Daily Gift</h2>
+          <p class="daily-sub" id="daily-sub">Choose your card and claim your reward!</p>
+          <div class="daily-cards-grid" id="daily-cards-grid"></div>
+          <button class="btn-glossy-green hidden" id="btn-daily-continue">Continue</button>
+        </div>
+      </div>
+
+      <!-- Daily Missions Modal -->
+      <div class="modal-backdrop hidden" id="modal-missions">
+        <div class="royal-modal-box">
+          <div class="sheet-header">
+            <h2>DAILY GAINS</h2>
+            <button class="close-x-btn" id="btn-close-missions">✕</button>
+          </div>
+          <div class="missions-list" id="missions-list"></div>
+        </div>
+      </div>
+
+      <!-- Profile Stats Modal -->
+      <div class="modal-backdrop hidden" id="modal-profile">
+        <div class="royal-modal-box">
+          <div class="sheet-header">
+            <h2>PROFILE</h2>
+            <button class="close-x-btn" id="btn-close-profile">✕</button>
+          </div>
+          <div class="profile-hero-row">
+            <img src="./assets/avatar_leo.jpg" alt="Profile" class="profile-big-avatar" />
+            <div>
+              <div class="profile-name">Royal Hero</div>
+              <div class="profile-lvl-chip" id="profile-lvl-chip">Level 1</div>
+            </div>
+          </div>
+          <div class="profile-stats-grid">
+            <div class="pstat-card">
+              <span class="pstat-ico">🎯</span>
+              <b id="stat-wins">0</b>
+              <small>Levels Won</small>
+            </div>
+            <div class="pstat-card">
+              <span class="pstat-ico">🔥</span>
+              <b id="stat-streak">0</b>
+              <small>Best Streak</small>
+            </div>
+            <div class="pstat-card">
+              <span class="pstat-ico">💥</span>
+              <b id="stat-smashed">0</b>
+              <small>Smashed</small>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pause / Settings Modal -->
+      <div class="modal-backdrop hidden" id="modal-settings">
+        <div class="royal-modal-box compact">
+          <div class="sheet-header">
+            <h2 id="settings-title">SETTINGS</h2>
+            <button class="close-x-btn" id="btn-close-settings">✕</button>
+          </div>
+          <div class="settings-toggles">
+            <button class="toggle-pill" id="toggle-sound">🔊 Sound: ON</button>
+            <button class="toggle-pill" id="toggle-music">🎵 Music: ON</button>
+            <button class="toggle-pill" id="toggle-haptics">📳 Haptics: ON</button>
+          </div>
+          <div class="settings-game-actions hidden" id="settings-game-actions">
+            <button class="btn-glossy-orange" id="btn-restart-level">🔄 Restart Level</button>
+            <button class="btn-glossy-red" id="btn-quit-lobby">🏰 Quit to Lobby</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Victory ("Well Done!") Modal with Fireworks Canvas -->
+      <div class="modal-backdrop hidden" id="modal-win">
+        <canvas id="fireworks-canvas"></canvas>
+        <div class="win-card">
+          <h2 class="cartoon-headline">Well Done!</h2>
+          <div class="win-stars-row">⭐ ⭐ ⭐</div>
+          <div class="win-coins-burst">
+            <span class="big-coin">🪙</span>
+            <span class="win-coins-num" id="win-coins-num">+85</span>
+          </div>
+          <p class="win-breakdown" id="win-breakdown">Level Reward + Balls Bonus</p>
+          <div class="win-chest-box">
+            <div class="wcb-lbl">
+              <span>Royal Chest Bonus (300 🪙)</span>
+              <b id="win-chest-text">1 / 5</b>
+            </div>
+            <div class="wcb-track">
+              <div class="wcb-fill" id="win-chest-fill"></div>
+            </div>
+          </div>
+          <div class="win-btn-row">
+            <button class="btn-glossy-green btn-win-next" id="btn-win-next">Next Level ▶</button>
+            <button class="btn-glossy-blue btn-win-home" id="btn-win-home">🏰 Lobby</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Defeat ("Out of Balls!") Modal -->
+      <div class="modal-backdrop hidden" id="modal-lose">
+        <div class="royal-modal-box compact center-text">
+          <h2 class="cartoon-headline small red-title">Out of Balls!</h2>
+          <p class="lose-sub" id="lose-sub">Only 3 pieces left — so close!</p>
+          <button class="btn-glossy-green full-w" id="btn-buy-extra-balls">
+            +5 Extra Balls (🪙 200)
+          </button>
+          <button class="btn-glossy-orange full-w" id="btn-lose-retry">🔄 Try Again</button>
+          <button class="btn-glossy-blue full-w" id="btn-lose-lobby">🏰 Back to Lobby</button>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>
