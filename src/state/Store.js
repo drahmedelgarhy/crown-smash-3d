@@ -1,12 +1,12 @@
 import { MAX_LEVEL } from '../game/Levels.js';
 
-const STORAGE_KEY = 'egy_smash_3d_v2';
+const STORAGE_KEY = 'egy_smash_3d_v3';
 
 const DEFAULT_MISSIONS = [
-  { id: 'levels', title: 'Complete 3 Arenas', icon: './assets/icons/ico_trophy.png', progress: 0, target: 3, reward: 300, claimed: false },
-  { id: 'smash', title: 'Smash 40 Pieces', icon: './assets/icons/ico_hammer.png', progress: 0, target: 40, reward: 250, claimed: false },
-  { id: 'boosters', title: 'Use 3 Boosters', icon: './assets/icons/ico_rocket.png', progress: 0, target: 3, reward: 200, claimed: false },
-  { id: 'tnt', title: 'Trigger 2 Blasts', icon: './assets/icons/ico_mega.png', progress: 0, target: 2, reward: 180, claimed: false },
+  { id: 'levels', titleKey: 'mLevels', icon: './assets/icons/ico_trophy.png', progress: 0, target: 3, reward: 300, claimed: false },
+  { id: 'smash', titleKey: 'mSmash', icon: './assets/icons/ico_hammer.png', progress: 0, target: 40, reward: 250, claimed: false },
+  { id: 'boosters', titleKey: 'mBoosters', icon: './assets/icons/ico_rocket.png', progress: 0, target: 3, reward: 200, claimed: false },
+  { id: 'tnt', titleKey: 'mTnt', icon: './assets/icons/ico_mega.png', progress: 0, target: 2, reward: 180, claimed: false },
 ];
 
 const MOCK_PLAYERS = [
@@ -22,11 +22,14 @@ const MOCK_PLAYERS = [
 
 function createDefaultState() {
   return {
-    playerName: 'Pharaoh Hero',
+    lang: 'ar',
     currentLevel: 1,
     completedLevels: [],
+    levelStars: {},
     coins: 2500,
     welcomeClaimed: false,
+    equippedCannon: 'giza',
+    ownedCannons: ['giza'],
     streak: 0,
     bestStreak: 0,
     totalSmashed: 0,
@@ -65,8 +68,12 @@ class GameStore {
         ...parsed,
         boosters: { ...def.boosters, ...(parsed.boosters || {}) },
         settings: { ...def.settings, ...(parsed.settings || {}) },
+        levelStars: { ...(parsed.levelStars || {}) },
+        ownedCannons: Array.isArray(parsed.ownedCannons) && parsed.ownedCannons.length > 0
+          ? parsed.ownedCannons
+          : def.ownedCannons,
         missions: Array.isArray(parsed.missions) && parsed.missions.length === def.missions.length
-          ? parsed.missions
+          ? parsed.missions.map((m, idx) => ({ ...def.missions[idx], ...m }))
           : def.missions,
       };
     } catch {
@@ -81,6 +88,31 @@ class GameStore {
       // Ignore restricted storage mode
     }
     this.listeners.forEach((fn) => fn(this.state));
+  }
+
+  setLang(langCode) {
+    this.state.lang = langCode || 'ar';
+    this.save();
+  }
+
+  buyCannon(skinId, cost) {
+    if (this.state.ownedCannons.includes(skinId)) {
+      this.state.equippedCannon = skinId;
+      this.save();
+      return true;
+    }
+    if (!this.spendCoins(cost)) return false;
+    this.state.ownedCannons.push(skinId);
+    this.state.equippedCannon = skinId;
+    this.save();
+    return true;
+  }
+
+  equipCannon(skinId) {
+    if (!this.state.ownedCannons.includes(skinId)) return false;
+    this.state.equippedCannon = skinId;
+    this.save();
+    return true;
   }
 
   claimWelcomeGift() {
@@ -156,15 +188,19 @@ class GameStore {
     this.save();
   }
 
-  recordLevelWin(levelNum, piecesSmashed, ballsLeft, isSuperHard) {
-    const baseCoins = isSuperHard ? 150 : 60;
-    const bonusBalls = ballsLeft * 5;
-    const totalEarned = baseCoins + bonusBalls;
+  recordLevelWin(levelNum, piecesSmashed, ballsLeft, isSuperHard, stars = 3, skillBonusCoins = 0) {
+    const baseCoins = isSuperHard ? 180 : 75;
+    const bonusBalls = Math.max(0, ballsLeft) * 15;
+    const skillBonus = Math.max(0, skillBonusCoins || 0);
+    const totalEarned = baseCoins + bonusBalls + skillBonus;
 
     if (!this.state.completedLevels.includes(levelNum)) {
       this.state.completedLevels.push(levelNum);
       this.state.firstTryWins += 1;
     }
+    const prevStars = this.state.levelStars[levelNum] || 0;
+    this.state.levelStars[levelNum] = Math.max(prevStars, stars);
+
     if (levelNum >= this.state.currentLevel && levelNum < MAX_LEVEL) {
       this.state.currentLevel = levelNum + 1;
     }
@@ -186,7 +222,7 @@ class GameStore {
     this.incrementMission('smash', piecesSmashed);
     this.save();
 
-    return { baseCoins, bonusBalls, totalEarned, chestBonus };
+    return { baseCoins, bonusBalls, skillBonus, totalEarned, chestBonus, stars };
   }
 
   recordLevelFail(piecesSmashed) {
@@ -203,15 +239,16 @@ class GameStore {
     return this.state.settings[key];
   }
 
-  getLeaderboard(scope = 'GLOBAL') {
+  getLeaderboard(scope = 'GLOBAL', playerDisplayName = 'Pharaoh Hero') {
+    const starBonus = Object.values(this.state.levelStars).reduce((a, b) => a + b * 25, 0);
     const playerScore =
-      this.state.completedLevels.length * 140 + this.state.totalSmashed * 2 + this.state.bestStreak * 40;
+      this.state.completedLevels.length * 140 + this.state.totalSmashed * 2 + this.state.bestStreak * 40 + starBonus;
     const list = MOCK_PLAYERS.filter((p) => scope === 'GLOBAL' || p.country === 'LOCAL').map((p) => ({
       ...p,
       isMe: false,
     }));
     list.push({
-      name: this.state.playerName,
+      name: playerDisplayName,
       score: Math.max(120, playerScore),
       country: 'LOCAL',
       badge: './assets/egy_avatar.jpg',

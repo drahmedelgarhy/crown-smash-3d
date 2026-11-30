@@ -1,18 +1,23 @@
-# 👑 EGY SMASH 3D
+# EGY SMASH 3D (V3)
 
-A luxury, soft-3D stylized Egyptian cartoon physics cannon-knockdown mobile game built with **Three.js**, **Cannon-es**, and **Vite** — featuring **100,000 progressive levels**, custom 3D-rendered zero-emoji UI art, sculpted Pharaoh Sun Orbs with golden trails, and progressive Egyptian chapters unlocking new shapes every 50 levels!
+An original, multi-language, soft-3D Egyptian physics cannon strategy game built with **Three.js**, **Cannon-es**, and **Vite** — featuring **Arabic RTL + 7 languages**, a **Tactical Orb Deck** with mid-air Split & Ricochet Bank Shots, **4 distinct mission modes** (Temple Demolition, Protect Sacred Golden Cat, Golden Scarab Hunt & 3D Pharaoh Guardian Boss Battles), a **Pharaoh Cannon Forge**, realistic volumetric explosions & 3D debris, and **100,000 progressive levels**!
 
-## 🎮 Play Live Now
-👉 **GitHub Pages:** `https://drahmedelgarhy.github.io/crown-smash-3d/`
+## Play Live Now
+**GitHub Pages:** https://drahmedelgarhy.github.io/crown-smash-3d/
 
-## 🏺 Chapters & Progressive Unlocks (1 → 100,000 Levels)
-- **Chapter 1 (Levels 1–50 — Giza Oasis & Pyramids):** Easy onboarding & joyful physics with Egyptian ceramic canisters, carved Lapis Pharaoh Stones, explosive Scarab TNT Urns, Swinging Pharaoh Hammer & Sliding Shields.
-- **Chapter 2 (Levels 51–100 — Colorful Nubian Village):** Unlocks translucent colored **Egyptian Glass Bottles** (shatter into sparkling glass shards!), tall **Fluted Pharaonic Temple Columns**, carved **Temple Arch Lintels**, and **Physical Balanced Seesaw Beams**!
-- **Chapter 3 (Levels 101–150 — Golden Sunset Karnak Temple):** Unlocks heavy **24K Pharaoh Gold Blocks**, **Ankh Crystal Obelisk Prisms**, and **Ankh Magic Teleport Portals**!
-- **Levels 151–100,000 (Royal Egyptian Odyssey):** Deterministic seeded architecture engine cycling all 3 Egyptian worlds across 12 distinct puzzle temple archetypes!
-
-## ✨ Visual & Technical Highlights
-- **100% Custom 3D Glossy UI Icons (Zero System Emojis!)** & genuine 3D rendered **EGY SMASH** logo.
-- **Multi-Part Sculpted 3D Pharaoh Sun Orb** (`MeshPhysicalMaterial` with clearcoat, metallic gold armillary rings, turquoise jewels, and glowing 3D energy ribbon trail).
-- **4 Special Boosters:** Star Blast, 3x Jewel Volley, Mega Pharaoh Orb, and Winged Horus Rocket.
-- **Procedural Egyptian WebAudio SFX & Haptics:** Glass bottle shatter, stone cracks, ceramic clinks, portal warp chimes, explosions, and victory fireworks!
+## What's Original in EGY SMASH V3
+- **7 Languages + Full Arabic RTL (`dir="rtl"`):** Arabic (default), English, French, Spanish, German, Turkish, and Portuguese — with calm bold **Plus Jakarta Sans** + **Cairo** typography.
+- **Pixel-Exact Aiming & Sleeker Orbs:** Raycast crosshair aiming directly where you click/tap with zero air drag and a sleeker `0.27` orb radius.
+- **Tactical Orb Deck (Bottom Switcher):**
+  - **Sniper Orb (`∞`):** Pinpoint precision turquoise orb.
+  - **Split Scarab Orb:** Tap anywhere in mid-air to split into 3 emerald orbs (`MID-AIR SPLIT! +40`).
+  - **Falcon Ricochet Orb:** High-restitution billiard bounce off granite walls (`BANK SHOT! +50`).
+  - **Granite Heavy Orb:** High-mass obsidian orb built to shatter armored Pharaoh Stones, Columns & 24K Gold Blocks.
+- **4 Mission Modes Across 100,000 Levels:**
+  - **Temple Demolition:** True balanced difficulty (no cheap front-center TNT free wipes) + 1–3 Star mastery rating.
+  - **Protect Sacred Relic:** Knock down cursed temple jars without dropping the Sacred Golden Bastet Cat Statue.
+  - **Golden Scarab Hunt:** Hunt glowing Scarab Relics tucked behind indestructible Granite Guard Walls using Ricochet & Split shots.
+  - **Pharaoh Guardian Boss Battles (Every 10th Level):** Shatter glowing shielded Weakpoint Gems mounted on a 3D Pharaoh Guardian Statue (`WEAKPOINT! +60`).
+- **Pharaoh Cannon Forge:** Unlock and live-equip 4 custom 3D cannon skins (Giza Royal, Tut's 24K Gold, Nile Crystal, Ramses Obsidian).
+- **Volumetric Impacts & Physics Shattering:** Dynamic 3D explosion flash lights, radial fire/smoke/sandstone dust sprites, contact sparks, and jagged 3D rock/glass debris bouncing physically off the temple table.
+- **Progressive Egyptian Chapters (New Shapes Every 50 Levels):** Giza Oasis (1–50), Nubian Village with Glass Bottles, Columns & Seesaws (51–100), Karnak Temple with 24K Gold Blocks, Crystal Prisms & Portals (101–100,000).

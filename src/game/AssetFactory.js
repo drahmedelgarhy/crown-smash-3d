@@ -18,6 +18,13 @@ export const GLASS_COLORS = {
   amethyst: { glass: 0xb642ff, core: 0xe6b8ff },
 };
 
+export const CANNON_SKINS = [
+  { id: 'giza', nameAr: 'مدفع الجيزة الملكي', nameEn: 'Giza Royal', cost: 0, body: 0x1652d8, accent: 0xd91838, gem: 0x10dfd8, trim: 0xffcb30 },
+  { id: 'tut', nameAr: 'مدفع توت الذهبي 24K', nameEn: "Tut's 24K Gold", cost: 2000, body: 0xf0b516, accent: 0x0ea35c, gem: 0x1ef58a, trim: 0xfff08a },
+  { id: 'crystal', nameAr: 'مدفع النيل الكريستالي', nameEn: 'Nile Crystal', cost: 3500, body: 0x0ec6d6, accent: 0x1b6ef5, gem: 0x99fbff, trim: 0xe6eefc },
+  { id: 'ramses', nameAr: 'مدفع رمسيس البركاني', nameEn: 'Ramses Obsidian', cost: 5000, body: 0x1c1e2e, accent: 0xeb1c3e, gem: 0xff4526, trim: 0xffc824 },
+];
+
 function drawCrownPath(ctx, cx, cy, size) {
   const w = size;
   const h = size * 0.68;
@@ -35,11 +42,9 @@ function drawCrownPath(ctx, cx, cy, size) {
 function drawAnkh(ctx, cx, cy, size) {
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
-  // Top loop
   ctx.beginPath();
   ctx.ellipse(cx, cy - size * 0.28, size * 0.19, size * 0.25, 0, 0, Math.PI * 2);
   ctx.stroke();
-  // Crossbar + vertical stem
   ctx.beginPath();
   ctx.moveTo(cx - size * 0.3, cy + size * 0.02);
   ctx.lineTo(cx + size * 0.3, cy + size * 0.02);
@@ -84,7 +89,6 @@ export class AssetFactory {
     this.matCache = new Map();
     this.geoCache = new Map();
 
-    // Rich 24K hammered Egyptian gold material
     this.goldMat = new THREE.MeshPhysicalMaterial({
       color: 0xffcb30,
       roughness: 0.2,
@@ -103,6 +107,15 @@ export class AssetFactory {
       clearcoatRoughness: 0.05,
       emissive: 0x056e75,
       emissiveIntensity: 0.35,
+    });
+
+    this.emeraldGemMat = new THREE.MeshPhysicalMaterial({
+      color: 0x18e878,
+      roughness: 0.08,
+      metalness: 0.12,
+      clearcoat: 1.0,
+      emissive: 0x066b32,
+      emissiveIntensity: 0.4,
     });
 
     this.sandstoneCreamMat = new THREE.MeshStandardMaterial({
@@ -136,7 +149,6 @@ export class AssetFactory {
     c.height = 512;
     const ctx = c.getContext('2d');
 
-    // Warm sunlit polished Egyptian sandstone & cedar deck
     const grad = ctx.createLinearGradient(0, 0, 512, 0);
     grad.addColorStop(0, '#d89b52');
     grad.addColorStop(0.5, '#f0be74');
@@ -144,7 +156,6 @@ export class AssetFactory {
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 512, 512);
 
-    // Subtle carved stone tile & wood grain bands
     ctx.strokeStyle = 'rgba(138, 76, 20, 0.18)';
     ctx.lineWidth = 5;
     for (let y = 32; y < 512; y += 56) {
@@ -156,7 +167,6 @@ export class AssetFactory {
       ctx.stroke();
     }
 
-    // Decorative turquoise & lapis Egyptian border stripes near edges
     ctx.fillStyle = '#0ea5ad';
     ctx.fillRect(0, 14, 512, 16);
     ctx.fillRect(0, 482, 512, 16);
@@ -188,7 +198,6 @@ export class AssetFactory {
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, 512, 512);
 
-    // Glossy fluted ceramic ribs
     const ribs = 16;
     const step = 512 / ribs;
     for (let i = 0; i < ribs; i++) {
@@ -202,7 +211,6 @@ export class AssetFactory {
       ctx.fillRect(rx, 64, step, 384);
     }
 
-    // Egyptian lotus zigzag gold trim top & bottom
     const drawTrim = (yPos) => {
       const tg = ctx.createLinearGradient(0, yPos, 0, yPos + 42);
       tg.addColorStop(0, '#fff5a8');
@@ -223,7 +231,6 @@ export class AssetFactory {
     drawTrim(22);
     drawTrim(448);
 
-    // Alternating Golden Ankh & Royal Crown emblems around the jar
     for (let i = 0; i < 4; i++) {
       const cx = i * 128 + 64;
       const cy = 256;
@@ -260,7 +267,6 @@ export class AssetFactory {
     c.height = 512;
     const ctx = c.getContext('2d');
 
-    // Rich Egyptian Lapis & Carved Sandstone Frame
     const grad = ctx.createLinearGradient(0, 0, 512, 512);
     grad.addColorStop(0, '#367cf5');
     grad.addColorStop(0.5, '#1b55cf');
@@ -268,7 +274,6 @@ export class AssetFactory {
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 512, 512);
 
-    // Ornate carved golden temple border frame
     ctx.strokeStyle = '#ffd54a';
     ctx.lineWidth = 26;
     ctx.strokeRect(20, 20, 472, 472);
@@ -277,15 +282,6 @@ export class AssetFactory {
     ctx.lineWidth = 10;
     ctx.strokeRect(42, 42, 428, 428);
 
-    // Corner golden studs
-    [[54, 54], [458, 54], [54, 458], [458, 458]].forEach(([x, y]) => {
-      ctx.fillStyle = '#ffe56b';
-      ctx.beginPath();
-      ctx.arc(x, y, 16, 0, Math.PI * 2);
-      ctx.fill();
-    });
-
-    // Center golden Cartouche oval with glowing golden Ankh
     ctx.fillStyle = 'rgba(8, 22, 68, 0.42)';
     ctx.beginPath();
     ctx.ellipse(256, 260, 122, 152, 0, 0, Math.PI * 2);
@@ -334,6 +330,49 @@ export class AssetFactory {
     return tex;
   }
 
+  getStaticWallTexture() {
+    if (this.texCache.has('static_granite')) return this.texCache.get('static_granite');
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 512;
+    const ctx = c.getContext('2d');
+
+    // Chiseled Dark Egyptian Granite with Bronze Shield Frame (clearly indestructible!)
+    const g = ctx.createLinearGradient(0, 0, 512, 512);
+    g.addColorStop(0, '#5a5f75');
+    g.addColorStop(0.5, '#3b4054');
+    g.addColorStop(1, '#262938');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 512, 512);
+
+    ctx.strokeStyle = '#d49a3a';
+    ctx.lineWidth = 28;
+    ctx.strokeRect(18, 18, 476, 476);
+
+    // Subtle stone masonry lines
+    ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+    ctx.lineWidth = 8;
+    for (let y = 128; y < 512; y += 128) {
+      ctx.beginPath();
+      ctx.moveTo(32, y);
+      ctx.lineTo(480, y);
+      ctx.stroke();
+    }
+
+    // Corner bronze rivets
+    [[54, 54], [458, 54], [54, 458], [458, 458]].forEach(([x, y]) => {
+      ctx.fillStyle = '#ffcb4d';
+      ctx.beginPath();
+      ctx.arc(x, y, 18, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    this.texCache.set('static_granite', tex);
+    return tex;
+  }
+
   getPillarTexture() {
     if (this.texCache.has('pillar_egy')) return this.texCache.get('pillar_egy');
     const c = document.createElement('canvas');
@@ -341,7 +380,6 @@ export class AssetFactory {
     c.height = 512;
     const ctx = c.getContext('2d');
 
-    // Warm sunlit Egyptian limestone shaft
     const bg = ctx.createLinearGradient(0, 0, 512, 0);
     bg.addColorStop(0, '#e3be84');
     bg.addColorStop(0.5, '#fae0b0');
@@ -349,7 +387,6 @@ export class AssetFactory {
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, 512, 512);
 
-    // Fluted column vertical grooves
     for (let x = 0; x < 512; x += 32) {
       const g = ctx.createLinearGradient(x, 0, x + 32, 0);
       g.addColorStop(0, 'rgba(130, 82, 24, 0.22)');
@@ -359,28 +396,20 @@ export class AssetFactory {
       ctx.fillRect(x, 0, 32, 512);
     }
 
-    // Painted Pharaonic temple collar bands (turquoise, crimson, gold, lapis)
-    const band = (y, h, col) => {
-      ctx.fillStyle = col;
-      ctx.fillRect(0, y, 512, h);
-    };
+    const band = (y, h, col) => { ctx.fillStyle = col; ctx.fillRect(0, y, 512, h); };
     band(48, 22, '#ffd036');
     band(70, 26, '#1462e8');
     band(96, 20, '#0eb8bd');
     band(116, 14, '#e62c44');
     band(130, 14, '#ffd036');
-
     band(380, 14, '#ffd036');
     band(394, 24, '#0eb8bd');
     band(418, 24, '#1462e8');
     band(442, 18, '#ffd036');
 
-    // Subtle carved hieroglyphs in mid-band
     ctx.strokeStyle = 'rgba(128, 72, 16, 0.55)';
     ctx.lineWidth = 7;
-    for (let i = 0; i < 4; i++) {
-      drawAnkh(ctx, i * 128 + 64, 256, 76);
-    }
+    for (let i = 0; i < 4; i++) drawAnkh(ctx, i * 128 + 64, 256, 76);
 
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
@@ -403,7 +432,6 @@ export class AssetFactory {
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 512, 128);
 
-    // Colorful Egyptian cornice stripes
     ctx.fillStyle = '#145ee8';
     ctx.fillRect(0, 0, 512, 22);
     ctx.fillStyle = '#ffd233';
@@ -411,7 +439,6 @@ export class AssetFactory {
     ctx.fillStyle = '#0eb5ba';
     ctx.fillRect(0, 102, 512, 26);
 
-    // Winged golden sun disk emblem in center!
     ctx.fillStyle = '#f23048';
     ctx.beginPath();
     ctx.arc(256, 66, 22, 0, Math.PI * 2);
@@ -420,23 +447,11 @@ export class AssetFactory {
     ctx.lineWidth = 6;
     ctx.stroke();
 
-    // Wings left & right
     ctx.fillStyle = '#ffd43b';
     ctx.beginPath();
-    ctx.moveTo(230, 56);
-    ctx.lineTo(120, 48);
-    ctx.lineTo(148, 78);
-    ctx.lineTo(230, 76);
-    ctx.closePath();
-    ctx.fill();
-
+    ctx.moveTo(230, 56); ctx.lineTo(120, 48); ctx.lineTo(148, 78); ctx.lineTo(230, 76); ctx.closePath(); ctx.fill();
     ctx.beginPath();
-    ctx.moveTo(282, 56);
-    ctx.lineTo(392, 48);
-    ctx.lineTo(364, 78);
-    ctx.lineTo(282, 76);
-    ctx.closePath();
-    ctx.fill();
+    ctx.moveTo(282, 56); ctx.lineTo(392, 48); ctx.lineTo(364, 78); ctx.lineTo(282, 76); ctx.closePath(); ctx.fill();
 
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
@@ -462,14 +477,12 @@ export class AssetFactory {
     ctx.lineWidth = 22;
     ctx.strokeRect(24, 24, 464, 464);
 
-    // Embossed scarab star in center
     ctx.fillStyle = '#a85900';
     drawStarPath(ctx, 256, 260, 128, 60, 8);
     ctx.fill();
     ctx.fillStyle = '#fff08a';
     drawStarPath(ctx, 256, 252, 118, 54, 8);
     ctx.fill();
-
     ctx.fillStyle = '#0ec7cc';
     ctx.beginPath();
     ctx.arc(256, 252, 42, 0, Math.PI * 2);
@@ -498,10 +511,7 @@ export class AssetFactory {
     ctx.fillStyle = 'rgba(255, 224, 102, 0.3)';
     for (let i = -512; i < 1024; i += 72) {
       ctx.beginPath();
-      ctx.moveTo(i, 0);
-      ctx.lineTo(i + 30, 0);
-      ctx.lineTo(i - 220, 512);
-      ctx.lineTo(i - 250, 512);
+      ctx.moveTo(i, 0); ctx.lineTo(i + 30, 0); ctx.lineTo(i - 220, 512); ctx.lineTo(i - 250, 512);
       ctx.closePath();
       ctx.fill();
     }
@@ -531,7 +541,7 @@ export class AssetFactory {
     return tex;
   }
 
-  getPharaohOrbCoreTexture(variant = 'normal') {
+  getPharaohOrbCoreTexture(variant = 'sniper') {
     const key = `orb_core_${variant}`;
     if (this.texCache.has(key)) return this.texCache.get(key);
     const c = document.createElement('canvas');
@@ -541,41 +551,39 @@ export class AssetFactory {
 
     if (variant === 'mega') {
       const g = ctx.createLinearGradient(0, 0, 0, 256);
-      g.addColorStop(0, '#2a6eff');
-      g.addColorStop(0.28, '#173fa6');
-      g.addColorStop(0.32, '#e61c3d');
-      g.addColorStop(0.7, '#b80c2c');
-      g.addColorStop(0.75, '#173fa6');
-      g.addColorStop(1, '#0e2466');
+      g.addColorStop(0, '#2a6eff'); g.addColorStop(0.28, '#173fa6');
+      g.addColorStop(0.32, '#e61c3d'); g.addColorStop(0.7, '#b80c2c');
+      g.addColorStop(0.75, '#173fa6'); g.addColorStop(1, '#0e2466');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 512, 256);
+    } else if (variant === 'split') {
+      // Emerald & Gold Split Scarab Orb!
+      const g = ctx.createLinearGradient(0, 0, 0, 256);
+      g.addColorStop(0, '#6effab'); g.addColorStop(0.5, '#0eb85c'); g.addColorStop(1, '#066132');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 512, 256);
+    } else if (variant === 'ricochet') {
+      // Crimson & Gold Falcon Bounce Orb!
+      const g = ctx.createLinearGradient(0, 0, 0, 256);
+      g.addColorStop(0, '#ff8547'); g.addColorStop(0.5, '#e8223d'); g.addColorStop(1, '#8c0a22');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 512, 256);
+    } else if (variant === 'heavy') {
+      // Dark Chiseled Granite Heavy Orb!
+      const g = ctx.createLinearGradient(0, 0, 0, 256);
+      g.addColorStop(0, '#6e768f'); g.addColorStop(0.5, '#3a4052'); g.addColorStop(1, '#1a1d29');
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, 512, 256);
     } else if (variant === 'infinity') {
       const cols = ['#ff2e6e', '#ffbe1a', '#16e089', '#1ca8ff', '#a845ff', '#ff2e6e'];
       const sw = 512 / cols.length;
-      cols.forEach((col, i) => {
-        ctx.fillStyle = col;
-        ctx.fillRect(i * sw, 0, sw + 2, 256);
-      });
+      cols.forEach((col, i) => { ctx.fillStyle = col; ctx.fillRect(i * sw, 0, sw + 2, 256); });
     } else {
-      // Luxury Egyptian Jeweled Turquoise & Royal Lapis Enamel Sunburst!
+      // Sleek Turquoise & Lapis Sniper Orb!
       const g = ctx.createLinearGradient(0, 0, 0, 256);
-      g.addColorStop(0, '#5efcff');
-      g.addColorStop(0.35, '#0cc4cc');
-      g.addColorStop(0.65, '#0b7eb8');
-      g.addColorStop(1, '#123d9c');
+      g.addColorStop(0, '#66fbff'); g.addColorStop(0.4, '#0cbec7'); g.addColorStop(0.75, '#0b78b5'); g.addColorStop(1, '#123b96');
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, 512, 256);
-
-      // Subtle faceted gem shimmer triangles
-      for (let x = 0; x < 512; x += 32) {
-        ctx.fillStyle = (x / 32) % 2 === 0 ? 'rgba(255,255,255,0.16)' : 'rgba(6, 38, 96, 0.14)';
-        ctx.beginPath();
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x + 32, 128);
-        ctx.lineTo(x, 256);
-        ctx.closePath();
-        ctx.fill();
-      }
     }
 
     const tex = new THREE.CanvasTexture(c);
@@ -584,7 +592,7 @@ export class AssetFactory {
     return tex;
   }
 
-  // ==================== 1. EGYPTIAN CERAMIC CANISTER ====================
+  // ==================== STANDARD EGYPTIAN PIECES ====================
   createCanisterMesh(radius, height, colorKey = 'turquoise') {
     const group = new THREE.Group();
     const r = radius;
@@ -638,7 +646,6 @@ export class AssetFactory {
     return group;
   }
 
-  // ==================== 2. PHARAOH STONE BLOCK ====================
   createPharaohStoneMesh(w, h, d) {
     const geoKey = `pblk_${w.toFixed(2)}_${h.toFixed(2)}_${d.toFixed(2)}`;
     let geo = this.geoCache.get(geoKey);
@@ -686,7 +693,249 @@ export class AssetFactory {
     return mesh;
   }
 
-  // ==================== 3. EGYPTIAN TRANSLUCENT GLASS BOTTLE (UNLOCKED LVL 51!) ====================
+  createStaticWallMesh(w, h, d) {
+    const bevel = 0.06;
+    const shape = makeRoundedRectShape(w - bevel * 2, h - bevel * 2, 0.08);
+    const geo = new THREE.ExtrudeGeometry(shape, {
+      depth: d - bevel * 2,
+      bevelEnabled: true,
+      bevelSegments: 2,
+      bevelSize: bevel,
+      bevelThickness: bevel,
+    });
+    geo.center();
+    const pos = geo.attributes.position;
+    const uv = geo.attributes.uv;
+    for (let i = 0; i < pos.count; i++) {
+      uv.setXY(i, pos.getX(i) / w + 0.5, pos.getY(i) / h + 0.5);
+    }
+    uv.needsUpdate = true;
+
+    const mat = new THREE.MeshPhysicalMaterial({
+      map: this.getStaticWallTexture(),
+      roughness: 0.32,
+      metalness: 0.25,
+      clearcoat: 0.4,
+      envMapIntensity: 0.7,
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    return mesh;
+  }
+
+  // ==================== ORIGINAL MISSION MESH 1: SACRED GOLDEN CAT RELIC (PROTECT!) ====================
+  createSacredCatRelicMesh() {
+    const group = new THREE.Group();
+
+    // Glowing emerald safety halo plinth
+    const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.52, 0.18, 24), this.emeraldGemMat);
+    plinth.position.y = -0.5;
+    plinth.castShadow = true;
+    group.add(plinth);
+
+    const halo = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.05, 10, 28), this.emeraldGemMat);
+    halo.rotation.x = Math.PI / 2;
+    halo.position.y = -0.46;
+    group.add(halo);
+
+    // Sculpted seated Golden Bastet Egyptian Cat Statue!
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.32, 0.62, 20), this.goldMat);
+    body.position.y = -0.1;
+    body.castShadow = true;
+    group.add(body);
+
+    // Turquoise royal collar around neck
+    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.055, 10, 22), this.turquoiseGemMat);
+    collar.rotation.x = Math.PI / 2;
+    collar.position.y = 0.2;
+    group.add(collar);
+
+    // Cat head
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.23, 20, 16), this.goldMat);
+    head.position.y = 0.38;
+    head.castShadow = true;
+    group.add(head);
+
+    // Tall pointed Egyptian Bastet ears!
+    [-0.13, 0.13].forEach((ex) => {
+      const ear = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.24, 12), this.goldMat);
+      ear.position.set(ex, 0.62, 0);
+      ear.rotation.z = ex > 0 ? -0.18 : 0.18;
+      group.add(ear);
+    });
+
+    // Glowing emerald eyes!
+    [-0.085, 0.085].forEach((ex) => {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), this.emeraldGemMat);
+      eye.position.set(ex, 0.4, 0.2);
+      group.add(eye);
+    });
+
+    return group;
+  }
+
+  // ==================== ORIGINAL MISSION MESH 2: GOLDEN SCARAB TARGET (HUNT!) ====================
+  createScarabTargetMesh(radius = 0.38) {
+    const group = new THREE.Group();
+
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.9, radius * 1.05, 0.2, 20), this.goldMat);
+    base.position.y = -0.34;
+    group.add(base);
+
+    // Glowing turquoise scarab body shell + golden wings!
+    const shell = new THREE.Mesh(new THREE.SphereGeometry(radius * 0.85, 22, 18), this.turquoiseGemMat);
+    shell.scale.set(0.95, 1.12, 0.72);
+    shell.position.y = 0.05;
+    shell.castShadow = true;
+    group.add(shell);
+
+    const frame = new THREE.Mesh(new THREE.TorusGeometry(radius * 0.95, 0.07, 12, 28), this.goldMat);
+    frame.position.y = 0.05;
+    group.add(frame);
+
+    const sunOrb = new THREE.Mesh(
+      new THREE.SphereGeometry(radius * 0.32, 16, 14),
+      new THREE.MeshStandardMaterial({ color: 0xffe44d, emissive: 0xffa600, emissiveIntensity: 1.1, roughness: 0.15 })
+    );
+    sunOrb.position.y = 0.44;
+    group.add(sunOrb);
+
+    return group;
+  }
+
+  // ==================== ORIGINAL MISSION MESH 3: PHARAOH GUARDIAN BOSS STATUE! ====================
+  createBossStatueGroup(weakpointOffsets) {
+    const root = new THREE.Group();
+
+    const carvedStoneMat = new THREE.MeshPhysicalMaterial({
+      color: 0xd9b37c,
+      roughness: 0.44,
+      metalness: 0.08,
+      clearcoat: 0.22,
+      envMapIntensity: 0.55,
+    });
+    const darkStoneMat = new THREE.MeshPhysicalMaterial({
+      color: 0xb08652,
+      roughness: 0.52,
+      metalness: 0.1,
+    });
+
+    // Monumental Carved Sandstone & Gold Pedestal Altar
+    const altar = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.65, 1.8), darkStoneMat);
+    altar.position.y = 0.32;
+    altar.castShadow = true;
+    altar.receiveShadow = true;
+    root.add(altar);
+
+    const altarRim = new THREE.Mesh(new THREE.BoxGeometry(3.54, 0.14, 1.92), this.goldMat);
+    altarRim.position.y = 0.66;
+    root.add(altarRim);
+
+    // Broad Armored Pharaoh Guardian Torso
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.24, 2.25, 8), carvedStoneMat);
+    torso.position.y = 1.82;
+    torso.castShadow = true;
+    root.add(torso);
+
+    // Golden Breastplate Collar & Belt
+    const collar = new THREE.Mesh(new THREE.TorusGeometry(1.02, 0.18, 12, 24), this.goldMat);
+    collar.rotation.x = Math.PI / 2;
+    collar.position.y = 2.7;
+    root.add(collar);
+
+    const belt = new THREE.Mesh(new THREE.TorusGeometry(1.16, 0.11, 10, 24), this.goldMat);
+    belt.rotation.x = Math.PI / 2;
+    belt.position.y = 1.02;
+    root.add(belt);
+
+    // Sculpted Golden Pharaoh Face (Cleanly IN FRONT of Nemes Hood!)
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.68, 24, 20), this.goldMat);
+    head.scale.set(0.96, 1.06, 0.96);
+    head.position.set(0, 3.45, 0.22);
+    head.castShadow = true;
+    root.add(head);
+
+    // Royal Ceremonial Chin Beard
+    const beard = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.1, 0.42, 10), this.goldMat);
+    beard.position.set(0, 2.78, 0.72);
+    beard.rotation.x = -0.18;
+    root.add(beard);
+
+    // Royal Lapis & Gold Nemes Headdress (Cleanly BEHIND Face!)
+    const lapisMat = new THREE.MeshPhysicalMaterial({ color: 0x1652d8, roughness: 0.22, clearcoat: 0.88 });
+    const nemesBack = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 1.12, 0.96, 8), lapisMat);
+    nemesBack.position.set(0, 3.68, -0.34);
+    root.add(nemesBack);
+
+    const browBand = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.09, 12, 24), this.goldMat);
+    browBand.rotation.x = Math.PI / 2;
+    browBand.position.set(0, 3.74, 0.2);
+    root.add(browBand);
+
+    [-0.82, 0.82].forEach((sideX) => {
+      const flap = new THREE.Mesh(new THREE.BoxGeometry(0.36, 1.28, 0.36), lapisMat);
+      flap.position.set(sideX, 3.16, -0.02);
+      flap.rotation.z = sideX > 0 ? -0.15 : 0.15;
+      root.add(flap);
+
+      // Gold horizontal stripes on Nemes side lappets
+      [-0.3, 0.05, 0.38].forEach((sy) => {
+        const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.39, 0.08, 0.39), this.goldMat);
+        stripe.position.set(sideX, 3.16 + sy, -0.02);
+        stripe.rotation.z = sideX > 0 ? -0.15 : 0.15;
+        root.add(stripe);
+      });
+
+      const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.52, 18, 14), this.goldMat);
+      shoulder.position.set(sideX * 1.48, 2.48, 0.05);
+      root.add(shoulder);
+    });
+
+    // Glowing Crimson-Gold Boss Eyes (Clearly visible on Golden Face!)
+    [-0.23, 0.23].forEach((ex) => {
+      const socket = new THREE.Mesh(
+        new THREE.BoxGeometry(0.24, 0.11, 0.08),
+        new THREE.MeshStandardMaterial({ color: 0x101830, roughness: 0.4 })
+      );
+      socket.position.set(ex, 3.5, 0.82);
+      socket.rotation.z = ex < 0 ? -0.12 : 0.12;
+      root.add(socket);
+
+      const eye = new THREE.Mesh(
+        new THREE.SphereGeometry(0.085, 12, 10),
+        new THREE.MeshBasicMaterial({ color: 0x00f5ff })
+      );
+      eye.position.set(ex, 3.5, 0.86);
+      root.add(eye);
+    });
+
+    // Create pulsing targetable Weakpoint Crystal Gems!
+    const weakpoints = weakpointOffsets.map((wp) => {
+      const wpGroup = new THREE.Group();
+      wpGroup.position.set(wp.x, wp.y, wp.z);
+
+      const bezel = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.09, 12, 24), this.goldMat);
+      wpGroup.add(bezel);
+
+      const gem = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.36, 0),
+        new THREE.MeshPhysicalMaterial({
+          color: 0xff2266,
+          emissive: 0xff1144,
+          emissiveIntensity: 0.9,
+          roughness: 0.08,
+          clearcoat: 1.0,
+        })
+      );
+      wpGroup.add(gem);
+      root.add(wpGroup);
+      return { mesh: wpGroup, gem, pos: wp };
+    });
+
+    return { root, weakpoints };
+  }
+
   createGlassBottleMesh(radius, height, glassColorKey = 'emerald') {
     const group = new THREE.Group();
     const pal = GLASS_COLORS[glassColorKey] || GLASS_COLORS.emerald;
@@ -696,7 +945,6 @@ export class AssetFactory {
     const geoKey = `bottle_geo_${r.toFixed(2)}_${height.toFixed(2)}`;
     let bottleGeo = this.geoCache.get(geoKey);
     if (!bottleGeo) {
-      // Elegant sculpted Egyptian perfume/elixir bottle silhouette!
       const pts = [
         new THREE.Vector2(0.001, -hh),
         new THREE.Vector2(r * 0.78, -hh),
@@ -729,20 +977,13 @@ export class AssetFactory {
     bottle.castShadow = true;
     group.add(bottle);
 
-    // Glowing inner elixir core for rich jewel depth!
     const core = new THREE.Mesh(
       new THREE.CylinderGeometry(r * 0.68, r * 0.72, height * 0.44, 18),
-      new THREE.MeshStandardMaterial({
-        color: pal.core,
-        emissive: pal.glass,
-        emissiveIntensity: 0.45,
-        roughness: 0.15,
-      })
+      new THREE.MeshStandardMaterial({ color: pal.core, emissive: pal.glass, emissiveIntensity: 0.45, roughness: 0.15 })
     );
     core.position.y = -hh + height * 0.32;
     group.add(core);
 
-    // Gold decorative neck collar & royal rounded stopper cork
     const collar = new THREE.Mesh(new THREE.TorusGeometry(r * 0.42, r * 0.075, 10, 22), this.goldMat);
     collar.rotation.x = Math.PI / 2;
     collar.position.y = -hh + height * 0.77;
@@ -755,16 +996,13 @@ export class AssetFactory {
     return group;
   }
 
-  // ==================== 4. TALL PHARAONIC LOTUS COLUMN (UNLOCKED LVL 51!) ====================
   createPharaohPillarMesh(radius, height) {
     const group = new THREE.Group();
     const r = radius;
     const hh = height / 2;
-
     const geoKey = `pil_geo_${r.toFixed(2)}_${height.toFixed(2)}`;
     let geo = this.geoCache.get(geoKey);
     if (!geo) {
-      // Sculpted stepped base + tall fluted shaft + flared lotus capital!
       const pts = [
         new THREE.Vector2(0.001, -hh),
         new THREE.Vector2(r * 1.18, -hh),
@@ -779,135 +1017,79 @@ export class AssetFactory {
       geo = new THREE.LatheGeometry(pts, 24);
       this.geoCache.set(geoKey, geo);
     }
-
     let mat = this.matCache.get('pillar_mat');
     if (!mat) {
-      mat = new THREE.MeshPhysicalMaterial({
-        map: this.getPillarTexture(),
-        roughness: 0.34,
-        metalness: 0.06,
-        clearcoat: 0.25,
-        envMapIntensity: 0.55,
-      });
+      mat = new THREE.MeshPhysicalMaterial({ map: this.getPillarTexture(), roughness: 0.34, metalness: 0.06, clearcoat: 0.25, envMapIntensity: 0.55 });
       this.matCache.set('pillar_mat', mat);
     }
-
     const mesh = new THREE.Mesh(geo, mat);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     group.add(mesh);
 
-    // Metallic gold rings at base & capital neck
     [-hh + height * 0.11, hh - height * 0.16].forEach((yPos) => {
       const ring = new THREE.Mesh(new THREE.TorusGeometry(r * 0.96, r * 0.085, 10, 24), this.goldMat);
       ring.rotation.x = Math.PI / 2;
       ring.position.y = yPos;
       group.add(ring);
     });
-
     return group;
   }
 
-  // ==================== 5. TEMPLE ARCH LINTEL BEAM (UNLOCKED LVL 51!) ====================
   createTempleLintelMesh(w, h, d) {
     const bevel = 0.05;
     const shape = makeRoundedRectShape(w - bevel * 2, h - bevel * 2, 0.08);
-    const geo = new THREE.ExtrudeGeometry(shape, {
-      depth: d - bevel * 2,
-      bevelEnabled: true,
-      bevelSegments: 2,
-      bevelSize: bevel,
-      bevelThickness: bevel,
-    });
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: d - bevel * 2, bevelEnabled: true, bevelSegments: 2, bevelSize: bevel, bevelThickness: bevel });
     geo.center();
     const pos = geo.attributes.position;
     const uv = geo.attributes.uv;
-    for (let i = 0; i < pos.count; i++) {
-      uv.setXY(i, pos.getX(i) / w + 0.5, pos.getY(i) / h + 0.5);
-    }
+    for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getX(i) / w + 0.5, pos.getY(i) / h + 0.5);
     uv.needsUpdate = true;
 
     let mat = this.matCache.get('lintel_mat');
     if (!mat) {
-      mat = new THREE.MeshPhysicalMaterial({
-        map: this.getLintelTexture(),
-        roughness: 0.32,
-        metalness: 0.08,
-        clearcoat: 0.3,
-        envMapIntensity: 0.55,
-      });
+      mat = new THREE.MeshPhysicalMaterial({ map: this.getLintelTexture(), roughness: 0.32, metalness: 0.08, clearcoat: 0.3, envMapIntensity: 0.55 });
       this.matCache.set('lintel_mat', mat);
     }
-
     const mesh = new THREE.Mesh(geo, mat);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     return mesh;
   }
 
-  // ==================== 6. HEAVY 24K PHARAOH GOLD BLOCK (UNLOCKED LVL 101!) ====================
   createGoldBlockMesh(w, h, d) {
     const bevel = Math.min(w, h, d) * 0.1;
     const shape = makeRoundedRectShape(w - bevel * 2, h - bevel * 2, bevel * 1.1);
-    const geo = new THREE.ExtrudeGeometry(shape, {
-      depth: d - bevel * 2,
-      bevelEnabled: true,
-      bevelSegments: 3,
-      bevelSize: bevel,
-      bevelThickness: bevel,
-    });
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: d - bevel * 2, bevelEnabled: true, bevelSegments: 3, bevelSize: bevel, bevelThickness: bevel });
     geo.center();
     const pos = geo.attributes.position;
     const uv = geo.attributes.uv;
-    for (let i = 0; i < pos.count; i++) {
-      uv.setXY(i, pos.getX(i) / w + 0.5, pos.getY(i) / h + 0.5);
-    }
+    for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getX(i) / w + 0.5, pos.getY(i) / h + 0.5);
     uv.needsUpdate = true;
 
     let mat = this.matCache.get('gold_blk_mat');
     if (!mat) {
-      mat = new THREE.MeshPhysicalMaterial({
-        map: this.getGoldBlockTexture(),
-        roughness: 0.16,
-        metalness: 0.82,
-        clearcoat: 0.9,
-        clearcoatRoughness: 0.08,
-        envMapIntensity: 0.95,
-      });
+      mat = new THREE.MeshPhysicalMaterial({ map: this.getGoldBlockTexture(), roughness: 0.16, metalness: 0.82, clearcoat: 0.9, clearcoatRoughness: 0.08, envMapIntensity: 0.95 });
       this.matCache.set('gold_blk_mat', mat);
     }
-
     const mesh = new THREE.Mesh(geo, mat);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     return mesh;
   }
 
-  // ==================== 7. ANKH CRYSTAL OBELISK PRISM (UNLOCKED LVL 101!) ====================
   createCrystalPrismMesh(radius, height) {
     const group = new THREE.Group();
     const r = radius;
     const hh = height / 2;
-
-    // Gold pedestal base
     const base = new THREE.Mesh(new THREE.BoxGeometry(r * 1.75, height * 0.18, r * 1.75), this.goldMat);
     base.position.y = -hh + height * 0.09;
     base.castShadow = true;
     group.add(base);
 
-    // Tapered glowing turquoise crystal shaft + pyramidion tip!
     const shaft = new THREE.Mesh(
       new THREE.CylinderGeometry(r * 0.55, r * 0.82, height * 0.62, 4),
-      new THREE.MeshPhysicalMaterial({
-        color: 0x00e5ff,
-        emissive: 0x0088cc,
-        emissiveIntensity: 0.55,
-        roughness: 0.06,
-        metalness: 0.1,
-        transparent: true,
-        opacity: 0.86,
-        clearcoat: 1.0,
-      })
+      new THREE.MeshPhysicalMaterial({ color: 0x00e5ff, emissive: 0x0088cc, emissiveIntensity: 0.55, roughness: 0.06, metalness: 0.1, transparent: true, opacity: 0.86, clearcoat: 1.0 })
     );
     shaft.rotation.y = Math.PI / 4;
     shaft.position.y = -hh + height * 0.49;
@@ -918,34 +1100,21 @@ export class AssetFactory {
     tip.rotation.y = Math.PI / 4;
     tip.position.y = hh - height * 0.11;
     group.add(tip);
-
     return group;
   }
 
-  // ==================== EXPLOSIVE SCARAB TNT URN ====================
   createTNTBarrelMesh(radius, height) {
     const group = new THREE.Group();
     const r = radius;
     const hh = height / 2;
     const pts = [
-      new THREE.Vector2(0.001, -hh),
-      new THREE.Vector2(r * 0.84, -hh),
-      new THREE.Vector2(r * 0.96, -hh * 0.72),
-      new THREE.Vector2(r * 1.08, 0),
-      new THREE.Vector2(r * 0.96, hh * 0.72),
-      new THREE.Vector2(r * 0.84, hh),
+      new THREE.Vector2(0.001, -hh), new THREE.Vector2(r * 0.84, -hh),
+      new THREE.Vector2(r * 0.96, -hh * 0.72), new THREE.Vector2(r * 1.08, 0),
+      new THREE.Vector2(r * 0.96, hh * 0.72), new THREE.Vector2(r * 0.84, hh),
       new THREE.Vector2(0.001, hh),
     ];
     const geo = new THREE.LatheGeometry(pts, 28);
-    const mat = new THREE.MeshPhysicalMaterial({
-      map: this.getTNTTexture(),
-      roughness: 0.24,
-      metalness: 0.1,
-      clearcoat: 0.65,
-      envMapIntensity: 0.58,
-      emissive: 0x4a050b,
-      emissiveIntensity: 0.25,
-    });
+    const mat = new THREE.MeshPhysicalMaterial({ map: this.getTNTTexture(), roughness: 0.24, metalness: 0.1, clearcoat: 0.65, envMapIntensity: 0.58, emissive: 0x4a050b, emissiveIntensity: 0.25 });
     const barrel = new THREE.Mesh(geo, mat);
     barrel.rotation.y = Math.PI / 4;
     barrel.castShadow = true;
@@ -961,35 +1130,20 @@ export class AssetFactory {
 
     const spark = new THREE.Mesh(
       new THREE.OctahedronGeometry(r * 0.26, 1),
-      new THREE.MeshStandardMaterial({
-        color: 0xffe44d,
-        emissive: 0xff8800,
-        emissiveIntensity: 1.35,
-        roughness: 0.15,
-      })
+      new THREE.MeshStandardMaterial({ color: 0xffe44d, emissive: 0xff8800, emissiveIntensity: 1.35, roughness: 0.15 })
     );
     spark.position.y = hh + r * 0.16;
     group.add(spark);
-
     return group;
   }
 
-  // ==================== EGYPTIAN TEMPLE WOODEN/SANDSTONE TABLE ====================
   createWoodenTableGroup(width, depth, thickness = 0.36, doubleDeck = false) {
     const group = new THREE.Group();
-
     const makeDeck = (yOffset, w, d) => {
       const deckGroup = new THREE.Group();
       const bevel = 0.08;
       const shape = makeRoundedRectShape(w - bevel * 2, d - bevel * 2, 0.26);
-      const geo = new THREE.ExtrudeGeometry(shape, {
-        depth: thickness - bevel * 2,
-        bevelEnabled: true,
-        bevelSegments: 4,
-        steps: 1,
-        bevelSize: bevel,
-        bevelThickness: bevel,
-      });
+      const geo = new THREE.ExtrudeGeometry(shape, { depth: thickness - bevel * 2, bevelEnabled: true, bevelSegments: 4, steps: 1, bevelSize: bevel, bevelThickness: bevel });
       geo.rotateX(Math.PI / 2);
       geo.center();
 
@@ -998,17 +1152,10 @@ export class AssetFactory {
       slab.receiveShadow = true;
       deckGroup.add(slab);
 
-      // Gleaming cream & gold pharaonic outer trim
       const rimShape = makeRoundedRectShape(w + 0.06, d + 0.06, 0.28);
       const holePath = makeRoundedRectShape(w - 0.14, d - 0.14, 0.2);
       rimShape.holes.push(holePath);
-      const rimGeo = new THREE.ExtrudeGeometry(rimShape, {
-        depth: thickness * 0.38,
-        bevelEnabled: true,
-        bevelSegments: 2,
-        bevelSize: 0.025,
-        bevelThickness: 0.025,
-      });
+      const rimGeo = new THREE.ExtrudeGeometry(rimShape, { depth: thickness * 0.38, bevelEnabled: true, bevelSegments: 2, bevelSize: 0.025, bevelThickness: 0.025 });
       rimGeo.rotateX(Math.PI / 2);
       rimGeo.center();
       const rim = new THREE.Mesh(rimGeo, this.sandstoneCreamMat);
@@ -1021,30 +1168,21 @@ export class AssetFactory {
     };
 
     group.add(makeDeck(-thickness / 2, width, depth));
-    if (doubleDeck) {
-      group.add(makeDeck(-thickness - 0.18, width * 0.94, depth * 0.92));
-    }
+    if (doubleDeck) group.add(makeDeck(-thickness - 0.18, width * 0.94, depth * 0.92));
 
-    // Sculpted Egyptian Lotus Column Pedestal!
     const pedTop = doubleDeck ? -thickness - 0.34 : -thickness;
     const pedPts = [
-      new THREE.Vector2(0.01, -2.25),
-      new THREE.Vector2(0.95, -2.25),
-      new THREE.Vector2(0.84, -1.96),
-      new THREE.Vector2(0.46, -1.52),
-      new THREE.Vector2(0.36, -0.68),
-      new THREE.Vector2(0.62, -0.22),
-      new THREE.Vector2(0.74, 0),
-      new THREE.Vector2(0.01, 0),
+      new THREE.Vector2(0.01, -2.25), new THREE.Vector2(0.95, -2.25),
+      new THREE.Vector2(0.84, -1.96), new THREE.Vector2(0.46, -1.52),
+      new THREE.Vector2(0.36, -0.68), new THREE.Vector2(0.62, -0.22),
+      new THREE.Vector2(0.74, 0), new THREE.Vector2(0.01, 0),
     ];
-    const pedGeo = new THREE.LatheGeometry(pedPts, 28);
-    const ped = new THREE.Mesh(pedGeo, this.woodDarkMat);
+    const ped = new THREE.Mesh(new THREE.LatheGeometry(pedPts, 28), this.woodDarkMat);
     ped.position.y = pedTop;
     ped.castShadow = true;
     ped.receiveShadow = true;
     group.add(ped);
 
-    // Turquoise & Gold Lotus Pedestal Collars
     const ringTop = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.08, 12, 28), this.goldMat);
     ringTop.rotation.x = Math.PI / 2;
     ringTop.position.y = pedTop - 0.28;
@@ -1062,7 +1200,6 @@ export class AssetFactory {
     return group;
   }
 
-  // ==================== SEESAW FULCRUM & BALANCE BEAM (LEVELS 51+) ====================
   createSeesawFulcrumMesh() {
     const group = new THREE.Group();
     const pyr = new THREE.Mesh(new THREE.ConeGeometry(0.62, 0.92, 4), this.goldMat);
@@ -1075,7 +1212,6 @@ export class AssetFactory {
     axle.position.y = 0.44;
     group.add(axle);
 
-    // Sculpted sandstone & gold support column grounded cleanly on the courtyard floor!
     const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.78, 2.55, 24), this.woodDarkMat);
     ped.position.y = -1.72;
     ped.castShadow = true;
@@ -1091,163 +1227,133 @@ export class AssetFactory {
     baseRing.rotation.x = Math.PI / 2;
     baseRing.position.y = -2.85;
     group.add(baseRing);
-
     return group;
   }
 
-  // ==================== ANKH MAGIC TELEPORT PORTAL RING (LEVELS 101+) ====================
   createPortalRingMesh(isEntry = true) {
     const group = new THREE.Group();
     const glowColor = isEntry ? 0x00eaff : 0xffcc22;
-    const outerRing = new THREE.Mesh(new THREE.TorusGeometry(0.86, 0.12, 16, 36), this.goldMat);
-    group.add(outerRing);
+    group.add(new THREE.Mesh(new THREE.TorusGeometry(0.86, 0.12, 16, 36), this.goldMat));
+    group.add(new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.07, 12, 32), new THREE.MeshBasicMaterial({ color: glowColor })));
+    group.add(new THREE.Mesh(new THREE.CircleGeometry(0.7, 28), new THREE.MeshBasicMaterial({ color: glowColor, transparent: true, opacity: 0.34, side: THREE.DoubleSide })));
 
-    const innerGlow = new THREE.Mesh(
-      new THREE.TorusGeometry(0.72, 0.07, 12, 32),
-      new THREE.MeshBasicMaterial({ color: glowColor })
-    );
-    group.add(innerGlow);
-
-    const swirl = new THREE.Mesh(
-      new THREE.CircleGeometry(0.7, 28),
-      new THREE.MeshBasicMaterial({
-        color: glowColor,
-        transparent: true,
-        opacity: 0.34,
-        side: THREE.DoubleSide,
-      })
-    );
-    group.add(swirl);
-
-    // 4 ornamental golden gems around ring
     for (let i = 0; i < 4; i++) {
       const a = (i * Math.PI) / 2;
-      const gem = new THREE.Mesh(
-        new THREE.OctahedronGeometry(0.15, 0),
-        isEntry ? this.turquoiseGemMat : this.goldMat
-      );
+      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.15, 0), isEntry ? this.turquoiseGemMat : this.goldMat);
       gem.position.set(Math.cos(a) * 0.88, Math.sin(a) * 0.88, 0.06);
       group.add(gem);
     }
     return group;
   }
 
-  // ==================== LUXURY EGYPTIAN PHARAOH CANNON ====================
-  createRoyalCannonGroup() {
+  // ==================== CUSTOMIZABLE PHARAOH CANNON (4 FORGE SKINS!) ====================
+  createRoyalCannonGroup(skinId = 'giza') {
+    const skin = CANNON_SKINS.find((s) => s.id === skinId) || CANNON_SKINS[0];
     const root = new THREE.Group();
     const barrelPivot = new THREE.Group();
     barrelPivot.name = 'barrelPivot';
 
     const barrelPts = [
-      new THREE.Vector2(0.01, -1.12),
-      new THREE.Vector2(0.74, -1.06),
-      new THREE.Vector2(0.84, -0.5),
-      new THREE.Vector2(0.77, 0.2),
-      new THREE.Vector2(0.62, 0.96),
-      new THREE.Vector2(0.76, 1.12),
-      new THREE.Vector2(0.76, 1.28),
-      new THREE.Vector2(0.55, 1.28),
-      new THREE.Vector2(0.47, 0.82),
-      new THREE.Vector2(0.01, 0.82),
+      new THREE.Vector2(0.01, -1.12), new THREE.Vector2(0.74, -1.06),
+      new THREE.Vector2(0.84, -0.5), new THREE.Vector2(0.77, 0.2),
+      new THREE.Vector2(0.62, 0.96), new THREE.Vector2(0.76, 1.12),
+      new THREE.Vector2(0.76, 1.28), new THREE.Vector2(0.55, 1.28),
+      new THREE.Vector2(0.47, 0.82), new THREE.Vector2(0.01, 0.82),
     ];
     const barrelGeo = new THREE.LatheGeometry(barrelPts, 36);
     barrelGeo.rotateX(-Math.PI / 2);
 
-    const lapisMat = new THREE.MeshPhysicalMaterial({
-      color: 0x1652d8,
-      roughness: 0.2,
-      metalness: 0.16,
+    const bodyMat = new THREE.MeshPhysicalMaterial({
+      color: skin.body,
+      roughness: skinId === 'tut' ? 0.16 : 0.2,
+      metalness: skinId === 'tut' ? 0.82 : 0.22,
       clearcoat: 0.9,
-      clearcoatRoughness: 0.1,
+      envMapIntensity: 0.78,
+    });
+    const accentMat = new THREE.MeshPhysicalMaterial({
+      color: skin.accent,
+      roughness: 0.2,
+      metalness: 0.18,
+      clearcoat: 0.85,
       envMapIntensity: 0.72,
     });
-    const crimsonMat = new THREE.MeshPhysicalMaterial({
-      color: 0xd91838,
-      roughness: 0.2,
-      metalness: 0.14,
-      clearcoat: 0.85,
-      envMapIntensity: 0.7,
+    const trimMat = new THREE.MeshPhysicalMaterial({
+      color: skin.trim,
+      roughness: 0.18,
+      metalness: 0.78,
+      clearcoat: 0.65,
+    });
+    const gemMat = new THREE.MeshPhysicalMaterial({
+      color: skin.gem,
+      emissive: skin.gem,
+      emissiveIntensity: 0.45,
+      roughness: 0.08,
+      clearcoat: 1.0,
     });
 
-    const barrel = new THREE.Mesh(barrelGeo, lapisMat);
+    const barrel = new THREE.Mesh(barrelGeo, bodyMat);
     barrel.castShadow = true;
     barrelPivot.add(barrel);
 
-    // Crimson & gold decorative breech stripe
-    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 0.83, 0.44, 32), crimsonMat);
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 0.83, 0.44, 32), accentMat);
     band.rotation.x = Math.PI / 2;
     band.position.z = 0.28;
     barrelPivot.add(band);
 
-    // Flared 24K gold lotus muzzle ring + mid bands
-    const muzzleRing = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.125, 16, 36), this.goldMat);
+    const muzzleRing = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.125, 16, 36), trimMat);
     muzzleRing.position.z = -1.2;
     barrelPivot.add(muzzleRing);
 
-    const midRing = new THREE.Mesh(new THREE.TorusGeometry(0.74, 0.09, 14, 32), this.goldMat);
+    const midRing = new THREE.Mesh(new THREE.TorusGeometry(0.74, 0.09, 14, 32), trimMat);
     midRing.position.z = -0.35;
     barrelPivot.add(midRing);
 
-    const rearRing = new THREE.Mesh(new THREE.TorusGeometry(0.81, 0.085, 14, 32), this.goldMat);
+    const rearRing = new THREE.Mesh(new THREE.TorusGeometry(0.81, 0.085, 14, 32), trimMat);
     rearRing.position.z = 0.54;
     barrelPivot.add(rearRing);
 
-    // Glowing turquoise scarab gem mounted atop the cannon!
-    const topBezel = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.055, 12, 24), this.goldMat);
+    const topBezel = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.055, 12, 24), trimMat);
     topBezel.rotation.x = Math.PI / 2;
     topBezel.position.set(0, 0.73, -0.52);
     barrelPivot.add(topBezel);
 
-    const topGem = new THREE.Mesh(new THREE.SphereGeometry(0.22, 18, 16), this.turquoiseGemMat);
+    const topGem = new THREE.Mesh(new THREE.SphereGeometry(0.22, 18, 16), gemMat);
     topGem.scale.set(1, 0.62, 1.15);
     topGem.position.set(0, 0.75, -0.52);
-    topGem.name = 'chargeGem';
     barrelPivot.add(topGem);
 
-    const pommel = new THREE.Mesh(new THREE.SphereGeometry(0.26, 18, 18), this.goldMat);
+    const pommel = new THREE.Mesh(new THREE.SphereGeometry(0.26, 18, 18), trimMat);
     pommel.position.z = 1.22;
     barrelPivot.add(pommel);
 
-    const bore = new THREE.Mesh(
-      new THREE.CircleGeometry(0.53, 24),
-      new THREE.MeshBasicMaterial({ color: 0x0b1026 })
-    );
+    const bore = new THREE.Mesh(new THREE.CircleGeometry(0.53, 24), new THREE.MeshBasicMaterial({ color: 0x0b1026 }));
     bore.position.z = -1.27;
     bore.rotation.y = Math.PI;
     barrelPivot.add(bore);
 
     root.add(barrelPivot);
 
-    // Ornate golden-spoked chariot wheels
     [-0.88, 0.88].forEach((sideX) => {
       const wheel = new THREE.Group();
       const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.54, 0.54, 0.16, 28), this.woodMat);
       rim.rotation.z = Math.PI / 2;
       wheel.add(rim);
-
-      const tire = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.09, 14, 28), this.goldMat);
+      const tire = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.09, 14, 28), trimMat);
       tire.rotation.y = Math.PI / 2;
       wheel.add(tire);
-
-      const hub = new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 14), this.turquoiseGemMat);
+      const hub = new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 14), gemMat);
       hub.position.x = sideX > 0 ? 0.08 : -0.08;
       wheel.add(hub);
-
       wheel.position.set(sideX, -0.45, 0.1);
       root.add(wheel);
     });
 
-    return { root, barrelPivot };
+    return { root, barrelPivot, bodyMat, accentMat, trimMat, gemMat };
   }
 
-  // ==================== GIANT PURPLE & GOLD PHARAOH HAMMER ====================
   createSwingingHammerGroup(headRadius = 0.68, headLength = 2.0, armLength = 5.4) {
     const pivot = new THREE.Group();
-
-    const shaft = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.14, 0.17, armLength, 18),
-      this.goldMat
-    );
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.17, armLength, 18), this.goldMat);
     shaft.position.y = -armLength / 2;
     shaft.castShadow = true;
     pivot.add(shaft);
@@ -1257,57 +1363,35 @@ export class AssetFactory {
 
     const hl = headLength / 2;
     const pts = [
-      new THREE.Vector2(0.01, -hl),
-      new THREE.Vector2(headRadius * 0.85, -hl),
-      new THREE.Vector2(headRadius, -hl + 0.18),
-      new THREE.Vector2(headRadius * 1.04, 0),
-      new THREE.Vector2(headRadius, hl - 0.18),
-      new THREE.Vector2(headRadius * 0.85, hl),
+      new THREE.Vector2(0.01, -hl), new THREE.Vector2(headRadius * 0.85, -hl),
+      new THREE.Vector2(headRadius, -hl + 0.18), new THREE.Vector2(headRadius * 1.04, 0),
+      new THREE.Vector2(headRadius, hl - 0.18), new THREE.Vector2(headRadius * 0.85, hl),
       new THREE.Vector2(0.01, hl),
     ];
     const headGeo = new THREE.LatheGeometry(pts, 32);
     headGeo.rotateZ(Math.PI / 2);
 
-    const headMat = new THREE.MeshPhysicalMaterial({
-      color: 0x761fe8,
-      roughness: 0.22,
-      metalness: 0.12,
-      clearcoat: 0.85,
-      envMapIntensity: 0.68,
-    });
-    const headMesh = new THREE.Mesh(headGeo, headMat);
+    const headMesh = new THREE.Mesh(
+      headGeo,
+      new THREE.MeshPhysicalMaterial({ color: 0x761fe8, roughness: 0.22, metalness: 0.12, clearcoat: 0.85, envMapIntensity: 0.68 })
+    );
     headMesh.castShadow = true;
     headMesh.receiveShadow = true;
     headGroup.add(headMesh);
 
-    // 3D Extruded Golden Pharaoh Crown Emblem on front face!
     const crownShape = new THREE.Shape();
-    crownShape.moveTo(-0.42, -0.26);
-    crownShape.lineTo(-0.48, 0.18);
-    crownShape.lineTo(-0.18, -0.02);
-    crownShape.lineTo(0, 0.3);
-    crownShape.lineTo(0.18, -0.02);
-    crownShape.lineTo(0.48, 0.18);
-    crownShape.lineTo(0.42, -0.26);
+    crownShape.moveTo(-0.42, -0.26); crownShape.lineTo(-0.48, 0.18); crownShape.lineTo(-0.18, -0.02);
+    crownShape.lineTo(0, 0.3); crownShape.lineTo(0.18, -0.02); crownShape.lineTo(0.48, 0.18); crownShape.lineTo(0.42, -0.26);
     crownShape.closePath();
 
-    const crownGeo = new THREE.ExtrudeGeometry(crownShape, {
-      depth: 0.08,
-      bevelEnabled: true,
-      bevelThickness: 0.03,
-      bevelSize: 0.025,
-      bevelSegments: 2,
-    });
+    const crownGeo = new THREE.ExtrudeGeometry(crownShape, { depth: 0.08, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.025, bevelSegments: 2 });
     crownGeo.center();
     const crownBadge = new THREE.Mesh(crownGeo, this.goldMat);
     crownBadge.position.set(0, 0, headRadius * 0.99);
     headGroup.add(crownBadge);
 
     [-hl + 0.12, hl - 0.12].forEach((xPos) => {
-      const capRing = new THREE.Mesh(
-        new THREE.TorusGeometry(headRadius * 0.95, 0.12, 12, 28),
-        this.goldMat
-      );
+      const capRing = new THREE.Mesh(new THREE.TorusGeometry(headRadius * 0.95, 0.12, 12, 28), this.goldMat);
       capRing.rotation.y = Math.PI / 2;
       capRing.position.x = xPos;
       headGroup.add(capRing);
@@ -1316,181 +1400,111 @@ export class AssetFactory {
     const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 0.32, 18), this.goldMat);
     collar.position.y = headRadius * 0.92;
     headGroup.add(collar);
-
     pivot.add(headGroup);
     return { pivot, headGroup };
   }
 
-  // ==================== MOVING GOLDEN SCARAB SHIELD ====================
   createMovingShieldMesh(w = 1.65, h = 1.05, d = 0.36) {
     const shape = makeRoundedRectShape(w - 0.16, h - 0.16, 0.2);
-    const geo = new THREE.ExtrudeGeometry(shape, {
-      depth: d - 0.12,
-      bevelEnabled: true,
-      bevelSegments: 3,
-      bevelSize: 0.08,
-      bevelThickness: 0.06,
-    });
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: d - 0.12, bevelEnabled: true, bevelSegments: 3, bevelSize: 0.08, bevelThickness: 0.06 });
     geo.center();
     const mesh = new THREE.Mesh(geo, this.goldMat);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
-
     const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 1), this.turquoiseGemMat);
     gem.position.z = d * 0.45;
     mesh.add(gem);
     return mesh;
   }
 
-  // ==================== LUXURY SCULPTED 3D PROJECTILES (HERO UPGRADE!) ====================
-  createProjectileMesh(mode = 'normal', radius = 0.38) {
+  // ==================== SLEEK COMPACT 3D TACTICAL & BOOSTER ORBS ====================
+  createProjectileMesh(mode = 'sniper', radius = 0.27) {
     if (mode === 'rocket') {
-      // Sculpted Winged Egyptian Horus Rocket (points along +Z for lookAt!)
       const rocket = new THREE.Group();
       const bodyPts = [
-        new THREE.Vector2(0.01, -0.52),
-        new THREE.Vector2(0.26, -0.48),
-        new THREE.Vector2(0.32, -0.1),
-        new THREE.Vector2(0.29, 0.38),
-        new THREE.Vector2(0.18, 0.65),
-        new THREE.Vector2(0.001, 0.9),
+        new THREE.Vector2(0.01, -0.45), new THREE.Vector2(0.21, -0.42),
+        new THREE.Vector2(0.26, -0.08), new THREE.Vector2(0.23, 0.32),
+        new THREE.Vector2(0.14, 0.56), new THREE.Vector2(0.001, 0.78),
       ];
       const bodyGeo = new THREE.LatheGeometry(bodyPts, 28);
       bodyGeo.rotateX(Math.PI / 2);
-      const body = new THREE.Mesh(
-        bodyGeo,
-        new THREE.MeshPhysicalMaterial({ color: 0xfff5de, roughness: 0.18, clearcoat: 0.9 })
-      );
-      rocket.add(body);
+      rocket.add(new THREE.Mesh(bodyGeo, new THREE.MeshPhysicalMaterial({ color: 0xfff5de, roughness: 0.18, clearcoat: 0.9 })));
 
-      // Glossy crimson nose cone cap
-      const nose = new THREE.Mesh(
-        new THREE.ConeGeometry(0.26, 0.5, 24),
-        new THREE.MeshPhysicalMaterial({ color: 0xeb173b, roughness: 0.15, clearcoat: 1.0 })
-      );
+      const nose = new THREE.Mesh(new THREE.ConeGeometry(0.21, 0.42, 24), new THREE.MeshPhysicalMaterial({ color: 0xeb173b, roughness: 0.15, clearcoat: 1.0 }));
       nose.rotation.x = Math.PI / 2;
-      nose.position.z = 0.66;
+      nose.position.z = 0.56;
       rocket.add(nose);
 
-      // Gold nose ring & crimson belly stripe
-      const ring1 = new THREE.Mesh(new THREE.TorusGeometry(0.265, 0.045, 10, 24), this.goldMat);
-      ring1.position.z = 0.4;
+      const ring1 = new THREE.Mesh(new THREE.TorusGeometry(0.215, 0.04, 10, 24), this.goldMat);
+      ring1.position.z = 0.34;
       rocket.add(ring1);
 
-      const stripe = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.312, 0.315, 0.22, 24),
-        new THREE.MeshPhysicalMaterial({ color: 0xd91838, roughness: 0.2, clearcoat: 0.8 })
-      );
+      const stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.255, 0.258, 0.18, 24), new THREE.MeshPhysicalMaterial({ color: 0xd91838, roughness: 0.2, clearcoat: 0.8 }));
       stripe.rotation.x = Math.PI / 2;
-      stripe.position.z = -0.12;
+      stripe.position.z = -0.1;
       rocket.add(stripe);
 
-      // Turquoise sapphire porthole with gold bezel
-      const port = new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 14), this.turquoiseGemMat);
-      port.position.set(0, 0.25, 0.12);
+      const port = new THREE.Mesh(new THREE.SphereGeometry(0.095, 14, 14), this.turquoiseGemMat);
+      port.position.set(0, 0.21, 0.1);
       rocket.add(port);
 
-      // 3 Swept Golden Falcon Wings at -Z
       for (let i = 0; i < 3; i++) {
         const ang = (i * Math.PI * 2) / 3 + Math.PI / 6;
-        const fin = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.36, 0.42), this.goldMat);
-        fin.position.set(Math.cos(ang) * 0.34, Math.sin(ang) * 0.34, -0.34);
+        const fin = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.3, 0.36), this.goldMat);
+        fin.position.set(Math.cos(ang) * 0.28, Math.sin(ang) * 0.28, -0.28);
         fin.rotation.z = ang;
         rocket.add(fin);
       }
 
-      // Twin-layer glowing exhaust flame at -Z
-      const flameOuter = new THREE.Mesh(
-        new THREE.ConeGeometry(0.22, 0.62, 16),
-        new THREE.MeshBasicMaterial({ color: 0xff8800, transparent: true, opacity: 0.88 })
-      );
+      const flameOuter = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.52, 16), new THREE.MeshBasicMaterial({ color: 0xff8800, transparent: true, opacity: 0.88 }));
       flameOuter.rotation.x = -Math.PI / 2;
-      flameOuter.position.z = -0.78;
+      flameOuter.position.z = -0.66;
       rocket.add(flameOuter);
 
-      const flameCore = new THREE.Mesh(
-        new THREE.ConeGeometry(0.12, 0.4, 14),
-        new THREE.MeshBasicMaterial({ color: 0xfff59e })
-      );
+      const flameCore = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.34, 14), new THREE.MeshBasicMaterial({ color: 0xfff59e }));
       flameCore.rotation.x = -Math.PI / 2;
-      flameCore.position.z = -0.7;
+      flameCore.position.z = -0.58;
       rocket.add(flameCore);
-
       return rocket;
     }
 
-    // MULTI-PART SCULPTED 3D PHARAOH JEWELED ORB (Zero flat cheap spheres!)
     const orb = new THREE.Group();
-
     const coreMat = new THREE.MeshPhysicalMaterial({
       map: this.getPharaohOrbCoreTexture(mode),
-      roughness: 0.12,
-      metalness: 0.14,
-      clearcoat: 1.0,
+      roughness: mode === 'heavy' ? 0.38 : 0.12,
+      metalness: mode === 'heavy' ? 0.35 : 0.14,
+      clearcoat: mode === 'heavy' ? 0.35 : 1.0,
       clearcoatRoughness: 0.05,
-      emissive: mode === 'star' ? 0xc41888 : mode === 'mega' ? 0x3b0818 : 0x054659,
-      emissiveIntensity: mode === 'star' ? 0.55 : 0.24,
+      emissive:
+        mode === 'star' ? 0xc41888 : mode === 'split' ? 0x066e35 : mode === 'ricochet' ? 0x700c1e : mode === 'heavy' ? 0x101320 : 0x054659,
+      emissiveIntensity: mode === 'star' ? 0.6 : 0.26,
       envMapIntensity: 0.95,
     });
 
-    const coreMesh = new THREE.Mesh(new THREE.SphereGeometry(radius, 32, 24), coreMat);
+    const coreMesh = new THREE.Mesh(new THREE.SphereGeometry(radius, 28, 22), coreMat);
     coreMesh.castShadow = true;
     orb.add(coreMesh);
 
     if (mode === 'star') {
-      // Faceted glowing crystal star burst + dual golden gyro rings!
-      const starRing1 = new THREE.Mesh(new THREE.TorusGeometry(radius * 1.12, radius * 0.11, 14, 32), this.goldMat);
-      orb.add(starRing1);
-      const starRing2 = new THREE.Mesh(new THREE.TorusGeometry(radius * 1.12, radius * 0.1, 14, 32), this.goldMat);
-      starRing2.rotation.y = Math.PI / 2;
-      orb.add(starRing2);
-      const glow = new THREE.Mesh(
-        new THREE.OctahedronGeometry(radius * 0.95, 0),
-        new THREE.MeshPhysicalMaterial({
-          color: 0xff5ce6,
-          emissive: 0xff22cc,
-          emissiveIntensity: 0.65,
-          roughness: 0.08,
-          clearcoat: 1.0,
-        })
-      );
-      orb.add(glow);
+      orb.add(new THREE.Mesh(new THREE.TorusGeometry(radius * 1.14, radius * 0.11, 12, 28), this.goldMat));
+      const r2 = new THREE.Mesh(new THREE.TorusGeometry(radius * 1.14, radius * 0.1, 12, 28), this.goldMat);
+      r2.rotation.y = Math.PI / 2;
+      orb.add(r2);
       return orb;
     }
 
-    // Sculpted 3D Metallic Gold Armillary Equatorial & Meridian Bands!
-    const bandRadius = radius * 0.99;
-    const tube = radius * (mode === 'mega' ? 0.11 : 0.095);
-
-    const eqBand = new THREE.Mesh(new THREE.TorusGeometry(bandRadius, tube, 14, 32), this.goldMat);
+    // Crisp sculpted gold armillary rings scaled tightly to the sleeker ball!
+    const eqBand = new THREE.Mesh(new THREE.TorusGeometry(radius * 0.99, radius * 0.09, 12, 28), this.goldMat);
     eqBand.rotation.x = Math.PI / 2;
     orb.add(eqBand);
 
-    const merBand = new THREE.Mesh(new THREE.TorusGeometry(bandRadius, tube * 0.85, 12, 32), this.goldMat);
+    const merBand = new THREE.Mesh(new THREE.TorusGeometry(radius * 0.99, radius * 0.08, 10, 28), this.goldMat);
     orb.add(merBand);
 
-    // 6 Sculpted 3D Golden Medallion Studs / Star Crests mounted on cardinal axes!
-    const studGeo = new THREE.CylinderGeometry(radius * 0.24, radius * 0.28, radius * 0.12, 6);
-    const gemGeo = new THREE.SphereGeometry(radius * 0.14, 12, 10);
-    const axes = [
-      [1, 0, 0, 0, 0, -Math.PI / 2],
-      [-1, 0, 0, 0, 0, Math.PI / 2],
-      [0, 1, 0, 0, 0, 0],
-      [0, -1, 0, Math.PI, 0, 0],
-      [0, 0, 1, Math.PI / 2, 0, 0],
-      [0, 0, -1, -Math.PI / 2, 0, 0],
-    ];
-    axes.forEach(([ax, ay, az, rx, ry, rz]) => {
-      const stud = new THREE.Mesh(studGeo, this.goldMat);
-      stud.position.set(ax * radius * 0.95, ay * radius * 0.95, az * radius * 0.95);
-      stud.rotation.set(rx, ry, rz);
-      orb.add(stud);
-
-      const jewel = new THREE.Mesh(
-        gemGeo,
-        mode === 'mega' ? this.goldMat : this.turquoiseGemMat
-      );
-      jewel.position.set(ax * radius * 1.02, ay * radius * 1.02, az * radius * 1.02);
+    const studGeo = new THREE.SphereGeometry(radius * 0.15, 10, 8);
+    [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]].forEach(([ax, ay, az]) => {
+      const jewel = new THREE.Mesh(studGeo, mode === 'split' ? this.emeraldGemMat : mode === 'heavy' ? this.goldMat : this.turquoiseGemMat);
+      jewel.position.set(ax * radius * 0.98, ay * radius * 0.98, az * radius * 0.98);
       orb.add(jewel);
     });
 

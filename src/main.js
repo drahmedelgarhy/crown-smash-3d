@@ -1,7 +1,11 @@
 import { store } from './state/Store.js';
 import { sound } from './audio/SoundEngine.js';
 import { GameEngine } from './game/GameEngine.js';
+import { CANNON_SKINS } from './game/AssetFactory.js';
 import { getLevelConfig, getChapterInfo, MAX_LEVEL } from './game/Levels.js';
+import { LANGUAGES, createTranslator } from './i18n/Translations.js';
+
+const t = createTranslator(() => store.state.lang);
 
 // ==================== DOM ELEMENTS ====================
 const screens = {
@@ -13,6 +17,7 @@ const screens = {
 const loadingBarFill = document.getElementById('loading-bar-fill');
 const lobbyCoins = document.getElementById('lobby-coins');
 const hudStreakNum = document.getElementById('hud-streak-num');
+const langQuickCode = document.getElementById('lang-quick-code');
 const lobbyPlayLabel = document.getElementById('lobby-play-label');
 const lobbyPlaySub = document.getElementById('lobby-play-sub');
 const lobbySuperHard = document.getElementById('lobby-super-hard');
@@ -29,7 +34,9 @@ const gameLevelBadge = document.getElementById('game-level-badge');
 const gameLeftBadge = document.getElementById('game-left-badge');
 const gameWorldSub = document.getElementById('game-world-sub');
 const gameProgressFill = document.getElementById('game-progress-fill');
-const aimHintToast = document.getElementById('aim-hint-toast');
+const gameObjectivePill = document.getElementById('game-objective-pill');
+const gameObjectiveText = document.getElementById('game-objective-text');
+const splitAirPrompt = document.getElementById('split-air-prompt');
 const comboBanner = document.getElementById('combo-banner');
 const boosterActiveBanner = document.getElementById('booster-active-banner');
 
@@ -52,10 +59,83 @@ let engine = null;
 let activeScreen = 'loading';
 let activeLevelId = 1;
 let leaderboardScope = 'GLOBAL';
+let shopSubTab = 'boosters'; // 'boosters' | 'cannons'
 let selectedChapter = 0; // 0 = 1..50, 1 = 51..100, 2 = 101..150
+let lastHud = null;
+let settingsInGame = false;
 let fireworksRaf = null;
-let hintTimer = null;
+let comboTimer = null;
 
+function hexToCss(num) {
+  return `#${num.toString(16).padStart(6, '0')}`;
+}
+
+function getModeObjectiveKey(mode) {
+  if (mode === 'protect') return 'objProtect';
+  if (mode === 'hunt') return 'objHunt';
+  if (mode === 'boss') return 'objBoss';
+  return 'objClear';
+}
+
+function getModeShortTag(mode) {
+  if (mode === 'protect') return t('tagProtect');
+  if (mode === 'hunt') return t('tagHunt');
+  if (mode === 'boss') return t('tagBoss');
+  return t('tagArena');
+}
+
+// ==================== MULTI-LANGUAGE & RTL ENGINE ====================
+function applyLanguage() {
+  const code = store.state.lang || 'ar';
+  const langObj = LANGUAGES.find((l) => l.code === code) || LANGUAGES[0];
+
+  document.documentElement.lang = langObj.code;
+  document.documentElement.dir = langObj.dir;
+  if (langQuickCode) langQuickCode.textContent = langObj.code.toUpperCase();
+
+  document.querySelectorAll('[data-i18n]').forEach((el) => {
+    const key = el.dataset.i18n;
+    if (key) el.textContent = t(key);
+  });
+
+  const jumpInput = document.getElementById('jump-level-input');
+  if (jumpInput) jumpInput.placeholder = t('jumpPlaceholder');
+
+  renderLanguageGrid();
+  refreshLobbyUI();
+  refreshSettingsButtons();
+
+  if (!panels.shop.classList.contains('hidden')) renderShop();
+  if (!panels.leaderboard.classList.contains('hidden')) renderLeaderboard();
+  if (!panels.levels.classList.contains('hidden')) renderLevelsGrid();
+  if (!modalMissions.classList.contains('hidden')) renderMissions();
+  if (!modalSettings.classList.contains('hidden')) {
+    document.getElementById('settings-title').textContent = settingsInGame ? t('pausedTitle') : t('settingsTitle');
+  }
+  if (activeScreen === 'game' && lastHud) {
+    updateGameHud(lastHud);
+  }
+}
+
+function renderLanguageGrid() {
+  const grid = document.getElementById('lang-grid');
+  if (!grid) return;
+  grid.innerHTML = '';
+
+  LANGUAGES.forEach((lang) => {
+    const btn = document.createElement('button');
+    btn.className = `lang-chip ${store.state.lang === lang.code ? 'active' : ''}`;
+    btn.textContent = lang.label;
+    btn.addEventListener('click', () => {
+      sound.playButton();
+      store.setLang(lang.code);
+      applyLanguage();
+    });
+    grid.appendChild(btn);
+  });
+}
+
+// ==================== SCREEN & ENGINE LIFECYCLE ====================
 function showScreen(name) {
   activeScreen = name;
   Object.entries(screens).forEach(([key, el]) => {
@@ -63,6 +143,7 @@ function showScreen(name) {
   });
   if (name === 'lobby') {
     stopFireworks();
+    splitAirPrompt.classList.add('hidden');
     if (engine) engine.stop();
     refreshLobbyUI();
   }
@@ -76,7 +157,10 @@ function closeAllPanels() {
 }
 
 function ensureEngine() {
-  if (engine) return engine;
+  if (engine) {
+    engine.setCannonSkin(store.state.equippedCannon);
+    return engine;
+  }
   engine = new GameEngine(webglContainer, {
     onHudUpdate: (hud) => updateGameHud(hud),
     onConsumeBooster: (type) => {
@@ -85,16 +169,33 @@ function ensureEngine() {
       return ok;
     },
     onBlastTriggered: () => store.incrementMission('tnt', 1),
+    onSplitPrompt: (show) => {
+      splitAirPrompt.classList.toggle('hidden', !show);
+    },
+    onSkillShot: (i18nKey) => {
+      showComboBanner(t(i18nKey));
+    },
+    onComboKey: (i18nKey) => {
+      showComboBanner(t(i18nKey));
+    },
     onFloatingText: (text) => showComboBanner(text),
     onLevelWin: (res) => {
-      const reward = store.recordLevelWin(res.levelId, res.piecesSmashed, res.ballsLeft, res.isSuperHard);
+      const reward = store.recordLevelWin(
+        res.levelId,
+        res.piecesSmashed,
+        res.ballsLeft,
+        res.isSuperHard,
+        res.stars,
+        res.skillBonusCoins
+      );
       openWinModal(reward);
     },
     onLevelFail: (res) => {
       store.recordLevelFail(res.piecesSmashed);
-      openLoseModal(res.remaining);
+      openLoseModal(res);
     },
   });
+  engine.setCannonSkin(store.state.equippedCannon);
   return engine;
 }
 
@@ -106,6 +207,7 @@ function startLevel(rawLevelNum) {
   modalWin.classList.add('hidden');
   modalLose.classList.add('hidden');
   modalSettings.classList.add('hidden');
+  splitAirPrompt.classList.add('hidden');
   stopFireworks();
 
   activeLevelId = levelNum;
@@ -118,19 +220,13 @@ function startLevel(rawLevelNum) {
     eng.handleResize();
     eng.loadLevel(levelNum);
     refreshBoosterBadges();
-
-    clearTimeout(hintTimer);
-    if (cfg.introBanner) {
-      aimHintToast.textContent = cfg.introBanner;
-      aimHintToast.classList.remove('hidden');
-      hintTimer = setTimeout(() => aimHintToast.classList.add('hidden'), 4600);
-    } else {
-      aimHintToast.classList.add('hidden');
-    }
   });
 }
 
+// ==================== GAMEPLAY HUD & TACTICAL ORB BAR ====================
 function updateGameHud(hud) {
+  lastHud = hud;
+
   const prevBalls = parseInt(gameBallsNum.textContent || '0', 10);
   gameBallsNum.textContent = String(hud.balls);
   if (hud.balls !== prevBalls) {
@@ -140,25 +236,52 @@ function updateGameHud(hud) {
   }
   ballsCounterCard.classList.toggle('low', hud.balls <= 3 && hud.balls > 0);
 
-  gameLevelBadge.textContent = `Level ${hud.levelId.toLocaleString()}`;
-  gameLeftBadge.textContent = `${hud.remaining} left`;
-  gameWorldSub.textContent = `${hud.worldName} • ${hud.levelName}`;
+  gameLevelBadge.textContent = `${t('levelLabel')} ${hud.levelId.toLocaleString()}`;
+  if (hud.mode === 'boss') {
+    gameLeftBadge.textContent = `${hud.remaining} ${t('bossHpLbl')}`;
+  } else if (hud.mode === 'hunt') {
+    gameLeftBadge.textContent = `${hud.remaining} ${t('targetsLbl')}`;
+  } else {
+    gameLeftBadge.textContent = `${hud.remaining} ${t('leftLbl')}`;
+  }
+
+  gameWorldSub.textContent = t(hud.worldKey);
 
   const pct = hud.total > 0 ? ((hud.total - hud.remaining) / hud.total) * 100 : 0;
   gameProgressFill.style.width = `${Math.min(100, Math.round(pct))}%`;
 
+  // Active Mission Mode Objective Pill
+  gameObjectivePill.className = `game-objective-pill mode-${hud.mode || 'clear'}`;
+  gameObjectiveText.textContent = t(getModeObjectiveKey(hud.mode));
+
+  // Tactical Orb Deck Switcher
+  const counts = hud.tacticalCounts || { split: 0, ricochet: 0, heavy: 0 };
+  ['split', 'ricochet', 'heavy'].forEach((orb) => {
+    const qtyEl = document.getElementById(`tqty-${orb}`);
+    const val = counts[orb] || 0;
+    if (qtyEl) qtyEl.textContent = String(val);
+    const btn = document.querySelector(`.tactical-orb-btn[data-orb="${orb}"]`);
+    if (btn) btn.classList.toggle('empty', val <= 0);
+  });
+
+  document.querySelectorAll('.tactical-orb-btn').forEach((btn) => {
+    const isSel = !hud.activeBooster && btn.dataset.orb === hud.selectedOrb;
+    btn.classList.toggle('active', isSel);
+  });
+
+  // Corner Booster Dock
   document.querySelectorAll('.booster-btn').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.booster === hud.activeBooster);
   });
 
   if (hud.activeBooster) {
-    const labels = {
-      star: 'Tap anywhere to unleash STAR BLAST!',
-      infinity: 'Tap anywhere for 3x JEWEL VOLLEY!',
-      mega: 'Tap anywhere for MEGA PHARAOH ORB!',
-      rocket: 'Tap anywhere to launch HORUS ROCKET!',
+    const promptKeys = {
+      star: 'boosterStarPrompt',
+      infinity: 'boosterTriplePrompt',
+      mega: 'boosterMegaPrompt',
+      rocket: 'boosterRocketPrompt',
     };
-    boosterActiveBanner.textContent = labels[hud.activeBooster] || '';
+    boosterActiveBanner.textContent = t(promptKeys[hud.activeBooster] || 'boosterStarPrompt');
     boosterActiveBanner.classList.remove('hidden');
   } else {
     boosterActiveBanner.classList.add('hidden');
@@ -178,52 +301,126 @@ function refreshBoosterBadges() {
 }
 
 function showComboBanner(text) {
+  clearTimeout(comboTimer);
   comboBanner.textContent = text;
   comboBanner.classList.remove('hidden');
   comboBanner.style.animation = 'none';
   void comboBanner.offsetWidth;
   comboBanner.style.animation = '';
-  setTimeout(() => comboBanner.classList.add('hidden'), 1050);
+  comboTimer = setTimeout(() => comboBanner.classList.add('hidden'), 1050);
 }
 
+// ==================== LOBBY REFRESH ====================
 function refreshLobbyUI() {
   const s = store.state;
   lobbyCoins.textContent = s.coins.toLocaleString();
   hudStreakNum.textContent = String(s.streak);
 
   const cfg = getLevelConfig(s.currentLevel);
-  lobbyPlayLabel.textContent = `Level ${s.currentLevel.toLocaleString()}`;
-  lobbyPlaySub.textContent = `${cfg.worldName} • ${cfg.name}`;
+  lobbyPlayLabel.textContent = `${t('levelLabel')} ${s.currentLevel.toLocaleString()}`;
+  lobbyPlaySub.textContent = `${t(cfg.worldKey)} • ${getModeShortTag(cfg.mode)}`;
   lobbySuperHard.classList.toggle('hidden', !cfg.superHard);
 
   dotMissions.classList.toggle('hidden', !store.hasUnclaimedMissions());
   dotDaily.classList.toggle('hidden', !store.canClaimDailyGift());
-  badgeChestTag.textContent = `CHEST ${s.chestProgress}/5`;
+  badgeChestTag.textContent = `${t('chestTag')} ${s.chestProgress}/5`;
 
   refreshSettingsButtons();
 }
 
-// ==================== SHOP PANEL ====================
+// ==================== SHOP & PHARAOH CANNON FORGE ====================
 const SHOP_ITEMS = [
-  { id: 'star', icon: './assets/icons/ico_star.png', title: 'Star Blast x3', desc: 'Shockwave scarab orb', cost: 450, qty: 3 },
-  { id: 'infinity', icon: './assets/icons/ico_triple.png', title: 'Triple Volley x3', desc: 'Fire 3 jeweled orbs at once', cost: 400, qty: 3 },
-  { id: 'mega', icon: './assets/icons/ico_mega.png', title: 'Mega Orb x3', desc: 'Giant royal wrecking boulder', cost: 500, qty: 3 },
-  { id: 'rocket', icon: './assets/icons/ico_rocket.png', title: 'Horus Rocket x3', desc: 'Straight high-explosive rocket', cost: 550, qty: 3 },
-  { id: 'bundle', icon: './assets/icons/ico_chest.png', title: 'Pharaoh Mega Pack', desc: '+2 of ALL 4 Boosters', cost: 1100, qty: 2 },
+  { id: 'star', icon: './assets/icons/ico_star.png', titleKey: 'shopStarTitle', descKey: 'shopStarDesc', cost: 450, qty: 3 },
+  { id: 'infinity', icon: './assets/icons/ico_triple.png', titleKey: 'shopTripleTitle', descKey: 'shopTripleDesc', cost: 400, qty: 3 },
+  { id: 'mega', icon: './assets/icons/ico_mega.png', titleKey: 'shopMegaTitle', descKey: 'shopMegaDesc', cost: 500, qty: 3 },
+  { id: 'rocket', icon: './assets/icons/ico_rocket.png', titleKey: 'shopRocketTitle', descKey: 'shopRocketDesc', cost: 550, qty: 3 },
+  { id: 'bundle', icon: './assets/icons/ico_chest.png', titleKey: 'shopBundleTitle', descKey: 'shopBundleDesc', cost: 1100, qty: 2 },
 ];
+
+const SKIN_KEYS = {
+  giza: { nameKey: 'skinGiza', descKey: 'skinGizaDesc' },
+  tut: { nameKey: 'skinTut', descKey: 'skinTutDesc' },
+  crystal: { nameKey: 'skinCrystal', descKey: 'skinCrystalDesc' },
+  ramses: { nameKey: 'skinRamses', descKey: 'skinRamsesDesc' },
+};
 
 function renderShop() {
   const container = document.getElementById('shop-list');
   container.innerHTML = '';
 
+  document.querySelectorAll('.shop-subtab').forEach((tab) => {
+    tab.classList.toggle('active', tab.dataset.shoptab === shopSubTab);
+  });
+
+  if (shopSubTab === 'cannons') {
+    CANNON_SKINS.forEach((skin) => {
+      const owned = store.state.ownedCannons.includes(skin.id);
+      const equipped = store.state.equippedCannon === skin.id;
+      const meta = SKIN_KEYS[skin.id] || { nameKey: 'skinGiza', descKey: 'skinGizaDesc' };
+
+      const bodyCss = hexToCss(skin.body);
+      const accentCss = hexToCss(skin.accent);
+      const gemCss = hexToCss(skin.gem);
+      const trimCss = hexToCss(skin.trim);
+
+      const row = document.createElement('div');
+      row.className = 'shop-item';
+
+      let actionHtml = '';
+      if (equipped) {
+        actionHtml = `<span class="btn-equipped">${t('equipped')}</span>`;
+      } else if (owned) {
+        actionHtml = `<button class="btn-glossy-blue shop-buy-btn">${t('equipBtn')}</button>`;
+      } else {
+        actionHtml = `<button class="btn-glossy-green shop-buy-btn">${skin.cost.toLocaleString()} <img src="./assets/icons/ico_coin.png" alt="" class="btn-coin-tiny" /></button>`;
+      }
+
+      row.innerHTML = `
+        <div class="shop-left">
+          <div class="cannon-swatch" style="background:linear-gradient(145deg, ${bodyCss} 30%, ${accentCss} 100%); border-color:${trimCss};">
+            <span class="cannon-swatch-gem" style="background:${gemCss}; color:${gemCss};"></span>
+          </div>
+          <div>
+            <div class="shop-title">${t(meta.nameKey)}</div>
+            <div class="shop-desc">${t(meta.descKey)}</div>
+          </div>
+        </div>
+        ${actionHtml}
+      `;
+
+      const btn = row.querySelector('button');
+      if (btn) {
+        btn.addEventListener('click', () => {
+          if (owned) {
+            sound.playButton();
+            store.equipCannon(skin.id);
+            if (engine) engine.setCannonSkin(skin.id);
+            renderShop();
+          } else if (store.buyCannon(skin.id, skin.cost)) {
+            sound.playCoin();
+            if (engine) engine.setCannonSkin(skin.id);
+            refreshLobbyUI();
+            renderShop();
+          } else {
+            sound.playLoseJingle();
+          }
+        });
+      }
+
+      container.appendChild(row);
+    });
+    return;
+  }
+
+  // Boosters Tab
   const bonusRow = document.createElement('div');
   bonusRow.className = 'shop-item';
   bonusRow.innerHTML = `
     <div class="shop-left">
       <div class="shop-ico"><img src="./assets/icons/ico_coin.png" alt="" /></div>
       <div>
-        <div class="shop-title">Nile Treasure Drop</div>
-        <div class="shop-desc">Claim +300 bonus gold coins!</div>
+        <div class="shop-title">${t('nileDropTitle')}</div>
+        <div class="shop-desc">${t('nileDropDesc')}</div>
       </div>
     </div>
     <button class="btn-glossy-orange shop-buy-btn">+300 <img src="./assets/icons/ico_coin.png" alt="" class="btn-coin-tiny" /></button>
@@ -242,8 +439,8 @@ function renderShop() {
       <div class="shop-left">
         <div class="shop-ico"><img src="${item.icon}" alt="" /></div>
         <div>
-          <div class="shop-title">${item.title}</div>
-          <div class="shop-desc">${item.desc}</div>
+          <div class="shop-title">${t(item.titleKey)}</div>
+          <div class="shop-desc">${t(item.descKey)}</div>
         </div>
       </div>
       <button class="btn-glossy-green shop-buy-btn">${item.cost} <img src="./assets/icons/ico_coin.png" alt="" class="btn-coin-tiny" /></button>
@@ -268,7 +465,7 @@ function renderShop() {
 // ==================== LEADERBOARD PANEL ====================
 function renderLeaderboard() {
   const container = document.getElementById('leaderboard-list');
-  const rows = store.getLeaderboard(leaderboardScope);
+  const rows = store.getLeaderboard(leaderboardScope, t('heroName'));
   container.innerHTML = '';
 
   rows.forEach((entry, idx) => {
@@ -279,7 +476,7 @@ function renderLeaderboard() {
     el.innerHTML = `
       <span class="lb-rank ${rankCls}">${rank}</span>
       <span class="lb-avatar"><img src="${entry.badge}" alt="" /></span>
-      <span class="lb-name">${entry.name}${entry.isMe ? ' (You)' : ''}</span>
+      <span class="lb-name">${entry.name}${entry.isMe ? ` ${t('youTag')}` : ''}</span>
       <span class="lb-score">${entry.score}</span>
     `;
     container.appendChild(el);
@@ -295,23 +492,45 @@ function renderLevelsGrid() {
   const startLv = selectedChapter * 50 + 1;
   const endLv = startLv + 49;
   const chInfo = getChapterInfo(startLv);
-  unlockPill.textContent = `${chInfo.worldName} (${startLv}–${endLv}) — ${chInfo.unlockNote}`;
+  const unlockKey = selectedChapter === 0 ? 'ch1Unlock' : selectedChapter === 1 ? 'ch2Unlock' : 'ch3Unlock';
+  unlockPill.textContent = `${t(chInfo.worldKey)} (${startLv}–${endLv}) — ${t(unlockKey)}`;
 
   document.querySelectorAll('.chap-tab').forEach((tab) => {
     tab.classList.toggle('active', Number(tab.dataset.chap) === selectedChapter);
   });
 
   for (let i = startLv; i <= endLv; i++) {
-    const isBoss = i % 10 === 0;
-    const isHard = !isBoss && i % 5 === 0;
+    const cfg = getLevelConfig(i);
     const done = store.state.completedLevels.includes(i);
-    const label = isBoss ? 'BOSS' : isHard ? 'HARD' : i === 51 ? 'GLASS!' : i === 55 ? 'SEESAW' : i === 101 ? 'PORTAL' : i <= 10 ? 'EASY' : 'ARENA';
+    const earnedStars = store.state.levelStars[i] || 0;
+
+    let cls = '';
+    let tagText = i <= 10 ? t('tagEasy') : t('tagArena');
+
+    if (cfg.mode === 'boss') {
+      cls = 'boss';
+      tagText = t('tagBoss');
+    } else if (cfg.mode === 'protect') {
+      cls = 'protect';
+      tagText = t('tagProtect');
+    } else if (cfg.mode === 'hunt') {
+      cls = 'hunt';
+      tagText = t('tagHunt');
+    } else if (cfg.difficulty === 'hard') {
+      cls = 'hard';
+      tagText = t('tagHard');
+    }
+
+    const starsHtml = done
+      ? `<span class="lvl-stars-mini">${[1, 2, 3].map((s) => `<span class="lvl-star-dot ${s <= earnedStars ? '' : 'off'}"></span>`).join('')}</span>`
+      : '';
 
     const card = document.createElement('button');
-    card.className = `lvl-card ${isBoss ? 'boss' : isHard ? 'hard' : ''} ${done ? 'done' : ''}`;
+    card.className = `lvl-card ${cls} ${done ? 'done' : ''}`;
     card.innerHTML = `
       <span class="lvl-num">${i}</span>
-      <span class="lvl-tag-mini">${done ? 'WON' : label}</span>
+      <span class="lvl-tag-mini">${done ? t('tagWon') : tagText}</span>
+      ${starsHtml}
     `;
     card.addEventListener('click', () => startLevel(i));
     grid.appendChild(card);
@@ -319,17 +538,20 @@ function renderLevelsGrid() {
 }
 
 // ==================== DAILY GIFT 9-CARD PICKER ====================
-const DAILY_POOL = [
-  { kind: 'coins', amount: 150, icon: './assets/icons/ico_coin.png', label: '150 Gold' },
-  { kind: 'coins', amount: 250, icon: './assets/icons/ico_coin.png', label: '250 Gold' },
-  { kind: 'coins', amount: 500, icon: './assets/icons/ico_chest.png', label: '500 Gold' },
-  { kind: 'booster', booster: 'star', amount: 2, icon: './assets/icons/ico_star.png', label: 'x2 Star' },
-  { kind: 'booster', booster: 'rocket', amount: 2, icon: './assets/icons/ico_rocket.png', label: 'x2 Rocket' },
-  { kind: 'booster', booster: 'mega', amount: 2, icon: './assets/icons/ico_mega.png', label: 'x2 Mega' },
-  { kind: 'booster', booster: 'infinity', amount: 2, icon: './assets/icons/ico_triple.png', label: 'x2 Volley' },
-  { kind: 'coins', amount: 100, icon: './assets/icons/ico_coin.png', label: '100 Gold' },
-  { kind: 'coins', amount: 350, icon: './assets/icons/ico_coin.png', label: '350 Gold' },
-];
+function buildDailyPool() {
+  const g = t('goldUnit');
+  return [
+    { kind: 'coins', amount: 150, icon: './assets/icons/ico_coin.png', label: `150 ${g}` },
+    { kind: 'coins', amount: 250, icon: './assets/icons/ico_coin.png', label: `250 ${g}` },
+    { kind: 'coins', amount: 500, icon: './assets/icons/ico_chest.png', label: `500 ${g}` },
+    { kind: 'booster', booster: 'star', amount: 2, icon: './assets/icons/ico_star.png', label: '×2 Star' },
+    { kind: 'booster', booster: 'rocket', amount: 2, icon: './assets/icons/ico_rocket.png', label: '×2 Rocket' },
+    { kind: 'booster', booster: 'mega', amount: 2, icon: './assets/icons/ico_mega.png', label: '×2 Mega' },
+    { kind: 'booster', booster: 'infinity', amount: 2, icon: './assets/icons/ico_triple.png', label: '×2 Volley' },
+    { kind: 'coins', amount: 100, icon: './assets/icons/ico_coin.png', label: `100 ${g}` },
+    { kind: 'coins', amount: 350, icon: './assets/icons/ico_coin.png', label: `350 ${g}` },
+  ];
+}
 
 function openDailyGiftModal() {
   sound.playButton();
@@ -339,12 +561,10 @@ function openDailyGiftModal() {
   grid.innerHTML = '';
 
   const canClaim = store.canClaimDailyGift();
-  sub.textContent = canClaim
-    ? 'Choose your royal card and claim your prize!'
-    : "You've already claimed today's royal gift — come back tomorrow!";
+  sub.textContent = canClaim ? t('dailySub') : t('dailyClaimed');
   contBtn.classList.toggle('hidden', canClaim);
 
-  const shuffled = [...DAILY_POOL].sort(() => Math.random() - 0.5);
+  const shuffled = buildDailyPool().sort(() => Math.random() - 0.5);
   let picked = !canClaim;
 
   shuffled.forEach((reward, idx) => {
@@ -371,7 +591,7 @@ function openDailyGiftModal() {
         c.innerHTML = `<img src="${r.icon}" alt="" class="mc-art-ico" /><span class="mc-val">${r.label}</span>`;
       });
 
-      sub.textContent = `Royal Prize Unlocked: ${reward.label}!`;
+      sub.textContent = `${t('dailyWon')} ${reward.label}`;
       contBtn.classList.remove('hidden');
     });
 
@@ -400,14 +620,14 @@ function renderMissions() {
     card.innerHTML = `
       <div class="mission-ico-wrap"><img src="${m.icon}" alt="" /></div>
       <div class="mission-info">
-        <div class="mission-title">${m.title}</div>
+        <div class="mission-title">${t(m.titleKey)}</div>
         <div class="mission-bar">
           <div class="mission-bar-fill" style="width:${pct}%"></div>
           <div class="mission-bar-txt">${m.progress} / ${m.target}</div>
         </div>
       </div>
       <button class="${ready ? 'btn-glossy-green' : 'btn-glossy-orange'} shop-buy-btn" ${!ready ? 'disabled style="opacity:0.6;cursor:default;"' : ''}>
-        ${m.claimed ? 'Done' : `${m.reward} <img src="./assets/icons/ico_coin.png" alt="" class="btn-coin-tiny" />`}
+        ${m.claimed ? t('doneTag') : `${m.reward} <img src="./assets/icons/ico_coin.png" alt="" class="btn-coin-tiny" />`}
       </button>
     `;
     const btn = card.querySelector('button');
@@ -428,7 +648,7 @@ function renderMissions() {
 function openProfileModal() {
   sound.playButton();
   const s = store.state;
-  document.getElementById('profile-lvl-chip').textContent = `Level ${s.currentLevel.toLocaleString()}`;
+  document.getElementById('profile-lvl-chip').textContent = `${t('levelLabel')} ${s.currentLevel.toLocaleString()}`;
   document.getElementById('stat-wins').textContent = String(s.completedLevels.length);
   document.getElementById('stat-streak').textContent = String(s.bestStreak);
   document.getElementById('stat-smashed').textContent = String(s.totalSmashed);
@@ -443,43 +663,62 @@ function refreshSettingsButtons() {
   const bMusic = document.getElementById('toggle-music');
   const bHapt = document.getElementById('toggle-haptics');
 
-  bSound.textContent = cfg.sound ? 'Sound Effects: ON' : 'Sound Effects: OFF';
+  bSound.textContent = cfg.sound ? t('soundOn') : t('soundOff');
   bSound.classList.toggle('off', !cfg.sound);
-  bMusic.textContent = cfg.music ? 'Egyptian Music: ON' : 'Egyptian Music: OFF';
+  bMusic.textContent = cfg.music ? t('musicOn') : t('musicOff');
   bMusic.classList.toggle('off', !cfg.music);
-  bHapt.textContent = cfg.haptics ? 'Vibration Haptics: ON' : 'Vibration Haptics: OFF';
+  bHapt.textContent = cfg.haptics ? t('hapticsOn') : t('hapticsOff');
   bHapt.classList.toggle('off', !cfg.haptics);
 }
 
 function openSettingsModal(inGame = false) {
   sound.playButton();
-  document.getElementById('settings-title').textContent = inGame ? 'PAUSED' : 'SETTINGS';
+  settingsInGame = inGame;
+  document.getElementById('settings-title').textContent = inGame ? t('pausedTitle') : t('settingsTitle');
   document.getElementById('settings-game-actions').classList.toggle('hidden', !inGame);
   if (inGame && engine) engine.setPaused(true);
+  renderLanguageGrid();
   refreshSettingsButtons();
   modalSettings.classList.remove('hidden');
 }
 
 // ==================== WIN & LOSE MODALS + FIREWORKS ====================
 function openWinModal(reward) {
+  const stars = reward.stars || 3;
+  document.getElementById('win-star-1').classList.toggle('dimmed', stars < 1);
+  document.getElementById('win-star-2').classList.toggle('dimmed', stars < 2);
+  document.getElementById('win-star-3').classList.toggle('dimmed', stars < 3);
+
   const total = reward.totalEarned + reward.chestBonus;
   document.getElementById('win-coins-num').textContent = `+${total}`;
-  document.getElementById('win-breakdown').textContent =
-    reward.chestBonus > 0
-      ? `Arena +${reward.baseCoins}  •  Orbs +${reward.bonusBalls}  •  Chest +300!`
-      : `Arena +${reward.baseCoins}  •  Orbs Bonus +${reward.bonusBalls}`;
+
+  const parts = [`${t('arenaRewardLbl')} +${reward.baseCoins}`, `${t('orbsBonusLbl')} +${reward.bonusBalls}`];
+  if (reward.skillBonus > 0) parts.push(`${t('skillBonusLbl')} +${reward.skillBonus}`);
+  if (reward.chestBonus > 0) parts.push(`+${reward.chestBonus}`);
+  document.getElementById('win-breakdown').textContent = parts.join(' • ');
 
   const cp = store.state.chestProgress;
-  document.getElementById('win-chest-text').textContent = reward.chestBonus > 0 ? '5 / 5 UNLOCKED!' : `${cp} / 5`;
-  document.getElementById('win-chest-fill').style.width = reward.chestBonus > 0 ? '100%' : `${(cp / 5) * 100}%`;
+  document.getElementById('win-chest-text').textContent =
+    reward.chestBonus > 0 ? `5 / 5 ${t('chestUnlocked')}` : `${cp} / 5`;
+  document.getElementById('win-chest-fill').style.width =
+    reward.chestBonus > 0 ? '100%' : `${(cp / 5) * 100}%`;
 
   modalWin.classList.remove('hidden');
   startFireworks();
 }
 
-function openLoseModal(remaining) {
-  document.getElementById('lose-sub').textContent =
-    remaining === 1 ? 'Only 1 piece left — SO close!' : `${remaining} pieces left in the temple!`;
+function openLoseModal(res) {
+  const isRelic = res && res.reason === 'relic';
+  const remaining = res ? res.remaining : 0;
+
+  document.getElementById('lose-title').textContent = isRelic ? t('loseRelicTitle') : t('loseTitle');
+  document.getElementById('lose-sub').textContent = isRelic
+    ? t('loseRelicSub')
+    : remaining === 1
+    ? t('loseOneLeft')
+    : t('loseManyLeft', { n: remaining });
+
+  document.getElementById('btn-buy-extra-balls').classList.toggle('hidden', isRelic);
   modalLose.classList.remove('hidden');
 }
 
@@ -547,10 +786,12 @@ function stopFireworks() {
 function bindUIEvents() {
   document.getElementById('btn-play-current').addEventListener('click', () => startLevel(store.state.currentLevel));
 
-  // Instant Chapter Discovery Shortcuts!
+  // Instant Discovery Shortcuts for V3 Boss, Nubia & Karnak!
+  document.getElementById('btn-quick-boss').addEventListener('click', () => startLevel(10));
   document.getElementById('btn-quick-ch2').addEventListener('click', () => startLevel(51));
   document.getElementById('btn-quick-ch3').addEventListener('click', () => startLevel(101));
 
+  document.getElementById('btn-lang-quick').addEventListener('click', () => openSettingsModal(false));
   document.getElementById('btn-open-daily').addEventListener('click', openDailyGiftModal);
   document.getElementById('btn-open-missions').addEventListener('click', openMissionsModal);
   document.getElementById('btn-open-profile').addEventListener('click', openProfileModal);
@@ -580,6 +821,14 @@ function bindUIEvents() {
     });
   });
 
+  document.querySelectorAll('.shop-subtab').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      sound.playButton();
+      shopSubTab = btn.dataset.shoptab;
+      renderShop();
+    });
+  });
+
   document.querySelectorAll('[data-close-panel]').forEach((btn) => {
     btn.addEventListener('click', () => {
       sound.playButton();
@@ -587,7 +836,6 @@ function bindUIEvents() {
     });
   });
 
-  // Chapter Tabs inside 100K Map
   document.querySelectorAll('.chap-tab').forEach((tab) => {
     tab.addEventListener('click', () => {
       sound.playButton();
@@ -596,7 +844,6 @@ function bindUIEvents() {
     });
   });
 
-  // Jump to ANY Level (1 – 100,000!)
   const jumpInput = document.getElementById('jump-level-input');
   document.getElementById('btn-jump-go').addEventListener('click', () => {
     const val = parseInt(jumpInput.value, 10);
@@ -607,11 +854,11 @@ function bindUIEvents() {
     }
   });
 
-  document.querySelectorAll('.lb-tab').forEach((btn) => {
+  document.querySelectorAll('.lb-tab[data-scope]').forEach((btn) => {
     btn.addEventListener('click', () => {
       sound.playButton();
       leaderboardScope = btn.dataset.scope;
-      document.querySelectorAll('.lb-tab').forEach((b) => b.classList.toggle('active', b === btn));
+      document.querySelectorAll('.lb-tab[data-scope]').forEach((b) => b.classList.toggle('active', b === btn));
       renderLeaderboard();
     });
   });
@@ -647,6 +894,22 @@ function bindUIEvents() {
     showScreen('lobby');
   });
 
+  // Tactical Orb Deck Switcher (Sniper / Split / Ricochet / Heavy)
+  document.querySelectorAll('.tactical-orb-btn').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      sound.unlock();
+      if (!engine) return;
+      const orbType = btn.dataset.orb;
+      if (engine.selectOrb(orbType)) {
+        sound.playButton();
+      } else {
+        sound.playLoseJingle();
+      }
+    });
+  });
+
+  // 4 Corner Boosters
   document.querySelectorAll('.booster-btn').forEach((btn) => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -688,10 +951,10 @@ function bindUIEvents() {
 function boot() {
   sound.configure(store.state.settings);
   bindUIEvents();
-  refreshLobbyUI();
+  applyLanguage();
 
-  let progress = 15;
-  loadingBarFill.style.width = '15%';
+  let progress = 18;
+  loadingBarFill.style.width = '18%';
   const timer = setInterval(() => {
     progress += 18 + Math.random() * 14;
     if (progress >= 100) {
@@ -703,11 +966,11 @@ function boot() {
         if (!store.state.welcomeClaimed) {
           modalWelcome.classList.remove('hidden');
         }
-      }, 280);
+      }, 260);
     } else {
       loadingBarFill.style.width = `${progress}%`;
     }
-  }, 185);
+  }, 180);
 }
 
 boot();
