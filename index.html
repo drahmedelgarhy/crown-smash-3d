@@ -6,14 +6,14 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
     />
-    <meta name="theme-color" content="#1255d8" />
+    <meta name="theme-color" content="#0e3ca6" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta
       name="description"
-      content="Crown Smash 3D — Launch star cannonballs, dodge the giant swinging crown hammer, trigger TNT blasts, and topple colorful 3D toy towers!"
+      content="EGY SMASH — Luxury Egyptian 3D physics cannon-knockdown game with Giza Pyramids, Nubian Village, Karnak Temples, glass bottles, pharaonic columns, seesaws, portals & 100,000 levels!"
     />
-    <title>Crown Smash 3D</title>
+    <title>EGY SMASH 3D</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -26,126 +26,136 @@
     <div id="app-frame">
       <!-- ==================== SPLASH / LOADING SCREEN ==================== -->
       <section id="screen-loading" class="screen active">
-        <img src="./assets/loading_mascot.jpg" alt="King Leo Magician" class="full-bg-img" />
+        <img src="./assets/egy_loading_mascot.jpg" alt="Pharaoh Cub Magician" class="full-bg-img" />
         <div class="loading-overlay">
           <div class="loading-logo-wrap">
-            <div class="crown-icon-top">👑</div>
-            <h1 class="game-title-3d">
-              <span class="title-line-1">CROWN</span>
-              <span class="title-line-2">SMASH</span>
-            </h1>
-            <div class="mascot-name-pill">LEO THE ROYAL MAGICIAN</div>
+            <img src="./assets/egy_logo.png" alt="EGY SMASH" class="splash-logo-img" />
           </div>
           <div class="loading-bottom">
             <p class="loading-tip" id="loading-tip">
-              A magician never reveals the trick.<br />Okay, fine... it's gravity!
+              A pharaoh never reveals the temple's secret.<br />Okay, fine... it's gravity!
             </p>
             <div class="loading-bar-track">
               <div class="loading-bar-fill" id="loading-bar-fill"></div>
             </div>
-            <div class="loading-status">Loading Arena...</div>
+            <div class="loading-status">Entering Giza Oasis...</div>
           </div>
         </div>
       </section>
 
       <!-- ==================== MAIN LOBBY SCREEN ==================== -->
       <section id="screen-lobby" class="screen">
-        <img src="./assets/lobby_hero.jpg" alt="Royal Castle Lobby" class="full-bg-img lobby-bg-zoom" />
+        <img src="./assets/egy_lobby_hero.jpg" alt="Egy Smash Royal Oasis Lobby" class="full-bg-img lobby-bg-zoom" />
         <div class="lobby-vignette"></div>
 
-        <!-- Top Status Bar -->
+        <!-- Top Status Bar (100% Custom 3D Glossy PNG Icons — ZERO Emojis!) -->
         <header class="lobby-topbar">
           <button class="avatar-btn" id="btn-open-profile" aria-label="Profile">
-            <img src="./assets/avatar_leo.jpg" alt="Leo Avatar" />
-            <span class="streak-mini" id="hud-streak-badge">🔥 0</span>
+            <img src="./assets/egy_avatar.jpg" alt="Pharaoh Avatar" class="avatar-face" />
+            <span class="streak-mini">
+              <img src="./assets/icons/ico_flame.png" alt="" class="mini-inline-ico" />
+              <span id="hud-streak-num">0</span>
+            </span>
           </button>
 
-          <div class="stat-pill coins-pill" id="btn-coins-quick">
-            <span class="pill-coin-icon">🪙</span>
+          <button class="stat-pill coins-pill" id="btn-coins-quick">
+            <img src="./assets/icons/ico_coin.png" alt="Coins" class="pill-art-ico" />
             <span class="pill-value" id="lobby-coins">2,500</span>
             <span class="pill-plus">+</span>
-          </div>
+          </button>
 
           <div class="stat-pill lives-pill">
-            <span class="pill-heart-icon">❤️</span>
+            <img src="./assets/icons/ico_heart.png" alt="Lives" class="pill-art-ico" />
             <span class="pill-value">∞</span>
           </div>
 
-          <button class="icon-circle-btn" id="btn-lobby-settings" aria-label="Settings">⚙️</button>
+          <button class="icon-circle-btn" id="btn-lobby-settings" aria-label="Settings">
+            <img src="./assets/icons/ico_gear.png" alt="Settings" class="circle-art-ico" />
+          </button>
         </header>
 
-        <!-- Lobby Title Banner (Subtle Floating Crest) -->
-        <div class="lobby-crest-banner">
-          <span class="lobby-crest-text">CROWN SMASH</span>
+        <!-- Authentic 3D Rendered EGY SMASH Logo -->
+        <div class="lobby-logo-banner">
+          <img src="./assets/egy_logo.png" alt="EGY SMASH" class="lobby-logo-img" />
         </div>
 
-        <!-- Left Floating Event Icons -->
+        <!-- Left Floating 3D Event Medallions -->
         <aside class="lobby-side-col left">
           <button class="event-badge-btn" id="btn-open-missions">
-            <span class="eb-icon">📋</span>
-            <span class="eb-tag" id="badge-missions-tag">MISSIONS</span>
+            <span class="eb-icon blue-orb">
+              <img src="./assets/icons/ico_missions.png" alt="Missions" />
+            </span>
+            <span class="eb-tag">MISSIONS</span>
             <span class="notif-dot hidden" id="dot-missions">!</span>
           </button>
 
           <button class="event-badge-btn" id="btn-open-daily">
-            <span class="eb-icon purple-card-ico">🎁</span>
-            <span class="eb-tag" id="badge-daily-tag">DAILY GIFT</span>
+            <span class="eb-icon purple-orb">
+              <img src="./assets/icons/ico_gift.png" alt="Daily Gift" />
+            </span>
+            <span class="eb-tag">DAILY GIFT</span>
             <span class="notif-dot" id="dot-daily">!</span>
           </button>
 
-          <button class="event-badge-btn" id="btn-quick-hammer">
-            <span class="eb-icon">🔨</span>
-            <span class="eb-tag gold-tag">HAMMER LVL</span>
+          <button class="event-badge-btn" id="btn-quick-ch2">
+            <span class="eb-icon teal-orb">
+              <img src="./assets/icons/ico_hammer.png" alt="Chapter 2" />
+            </span>
+            <span class="eb-tag gold-tag">LVL 51 NUBIA</span>
           </button>
         </aside>
 
-        <!-- Right Floating Event Icons -->
+        <!-- Right Floating 3D Event Medallions -->
         <aside class="lobby-side-col right">
-          <button class="event-badge-btn" id="btn-quick-boss">
-            <span class="eb-icon">🏰</span>
-            <span class="eb-tag red-tag">BOSS LVL 10</span>
+          <button class="event-badge-btn" id="btn-quick-ch3">
+            <span class="eb-icon crimson-orb">
+              <img src="./assets/icons/ico_pyramid.png" alt="Chapter 3 Karnak" />
+            </span>
+            <span class="eb-tag red-tag">LVL 101 KARNAK</span>
           </button>
 
           <button class="event-badge-btn" id="btn-open-chest-info">
-            <span class="eb-icon">🧰</span>
+            <span class="eb-icon gold-orb">
+              <img src="./assets/icons/ico_chest.png" alt="Royal Chest" />
+            </span>
             <span class="eb-tag" id="badge-chest-tag">CHEST 0/5</span>
           </button>
         </aside>
 
         <!-- Center Bottom Primary Play Button -->
         <div class="lobby-play-area">
-          <div class="super-hard-ribbon hidden" id="lobby-super-hard">🔥 SUPER HARD! 🔥</div>
+          <div class="super-hard-ribbon hidden" id="lobby-super-hard">SUPER HARD BOSS!</div>
           <button class="btn-glossy-green btn-play-main" id="btn-play-current">
             <span class="play-level-label" id="lobby-play-label">Level 1</span>
-            <span class="play-level-sub" id="lobby-play-sub">Royal Warmup</span>
+            <span class="play-level-sub" id="lobby-play-sub">Giza Oasis • Easy</span>
           </button>
         </div>
 
-        <!-- Bottom Tab Navigation Bar -->
+        <!-- Bottom Tab Navigation Bar (3D Glossy Icons!) -->
         <nav class="bottom-nav">
           <button class="nav-tab" data-tab="shop">
-            <span class="nav-ico">🏪</span>
+            <img src="./assets/icons/ico_shop.png" alt="Shop" class="nav-art-ico" />
             <span class="nav-lbl">Shop</span>
           </button>
           <button class="nav-tab" data-tab="leaderboard">
-            <span class="nav-ico">🏆</span>
+            <img src="./assets/icons/ico_trophy.png" alt="Ranks" class="nav-art-ico" />
             <span class="nav-lbl">Ranks</span>
           </button>
           <button class="nav-tab active" data-tab="home">
-            <span class="nav-ico">🏰</span>
+            <img src="./assets/icons/ico_pyramid.png" alt="Home" class="nav-art-ico" />
             <span class="nav-lbl">Home</span>
           </button>
           <button class="nav-tab" data-tab="levels">
-            <span class="nav-ico">🗺️</span>
-            <span class="nav-lbl">Levels</span>
+            <img src="./assets/icons/ico_map.png" alt="Levels" class="nav-art-ico" />
+            <span class="nav-lbl">100K Map</span>
           </button>
         </nav>
 
-        <!-- Sub-Tab Drawer Overlays (Shop / Leaderboard / Levels) -->
+        <!-- Sub-Tab Drawer Overlays -->
         <div class="tab-panel hidden" id="panel-shop">
           <div class="royal-sheet">
             <div class="sheet-header">
-              <h2>ROYAL SHOP</h2>
+              <h2>EGY BAZAAR</h2>
               <button class="close-x-btn" data-close-panel>✕</button>
             </div>
             <div class="sheet-body" id="shop-list"></div>
@@ -155,12 +165,12 @@
         <div class="tab-panel hidden" id="panel-leaderboard">
           <div class="royal-sheet">
             <div class="sheet-header">
-              <h2>LEADERBOARD</h2>
+              <h2>PHARAOH RANKS</h2>
               <button class="close-x-btn" data-close-panel>✕</button>
             </div>
             <div class="lb-switch">
-              <button class="lb-tab active" data-scope="GLOBAL">🌍 World</button>
-              <button class="lb-tab" data-scope="LOCAL">🇪🇬 Local</button>
+              <button class="lb-tab active" data-scope="GLOBAL">World League</button>
+              <button class="lb-tab" data-scope="LOCAL">Egypt League</button>
             </div>
             <div class="sheet-body" id="leaderboard-list"></div>
           </div>
@@ -169,10 +179,33 @@
         <div class="tab-panel hidden" id="panel-levels">
           <div class="royal-sheet">
             <div class="sheet-header">
-              <h2>SELECT ARENA</h2>
+              <h2>EGYPT 100K MAP</h2>
               <button class="close-x-btn" data-close-panel>✕</button>
             </div>
-            <p class="sheet-hint">Tap any arena to jump in immediately &amp; test all mechanics!</p>
+
+            <!-- Chapter Selector Tabs (Every 50 Levels Unlocks New Egyptian Shapes!) -->
+            <div class="chapter-tabs" id="chapter-tabs">
+              <button class="chap-tab active" data-chap="0">Ch 1: Giza<small>1–50</small></button>
+              <button class="chap-tab" data-chap="1">Ch 2: Nubia<small>51–100</small></button>
+              <button class="chap-tab" data-chap="2">Ch 3: Karnak<small>101–150</small></button>
+            </div>
+
+            <div class="chapter-unlock-pill" id="chapter-unlock-pill">
+              Canisters • Pharaoh Stones • TNT Urns
+            </div>
+
+            <!-- Direct Jump to ANY Level up to 100,000! -->
+            <div class="jump-level-bar">
+              <input
+                type="number"
+                id="jump-level-input"
+                min="1"
+                max="100000"
+                placeholder="Jump 1 – 100,000..."
+              />
+              <button class="btn-glossy-orange btn-jump-go" id="btn-jump-go">PLAY</button>
+            </div>
+
             <div class="sheet-body levels-grid" id="levels-grid"></div>
           </div>
         </div>
@@ -181,8 +214,8 @@
       <!-- ==================== 3D GAMEPLAY SCREEN ==================== -->
       <section id="screen-game" class="screen">
         <img
-          src="./assets/gameplay_bg.jpg"
-          alt="Fairytale Arena Backdrop"
+          src="./assets/egy_bg_giza.jpg"
+          alt="Egyptian Arena Backdrop"
           class="full-bg-img"
           id="game-bg-img"
         />
@@ -191,59 +224,54 @@
         <!-- Gameplay Top HUD -->
         <div class="game-topbar">
           <div class="balls-counter-card" id="balls-counter-card">
-            <span class="balls-lbl">Balls</span>
-            <span class="balls-num" id="game-balls-num">12</span>
+            <span class="balls-lbl">Orbs</span>
+            <span class="balls-num" id="game-balls-num">10</span>
           </div>
 
           <div class="level-progress-pill">
             <div class="lp-top">
               <span id="game-level-badge">Level 1</span>
-              <span id="game-left-badge">15 left</span>
+              <span id="game-left-badge">6 left</span>
             </div>
             <div class="lp-track">
               <div class="lp-fill" id="game-progress-fill"></div>
             </div>
+            <div class="lp-world" id="game-world-sub">Giza Oasis</div>
           </div>
 
-          <button class="icon-circle-btn game-gear-btn" id="btn-game-pause" aria-label="Pause">⚙️</button>
+          <button class="icon-circle-btn game-gear-btn" id="btn-game-pause" aria-label="Pause">
+            <img src="./assets/icons/ico_gear.png" alt="Pause" class="circle-art-ico" />
+          </button>
         </div>
 
-        <!-- Subtle First-Level Aim Hint -->
-        <div class="aim-hint-toast hidden" id="aim-hint-toast">
-          👆 Tap or Drag to Aim &amp; Smash!
-        </div>
+        <!-- Intro / Unlock Discovery Banner -->
+        <div class="aim-hint-toast hidden" id="aim-hint-toast"></div>
 
         <!-- Floating Combo Shoutout -->
-        <div class="combo-banner hidden" id="combo-banner">ROYAL SMASH!</div>
+        <div class="combo-banner hidden" id="combo-banner">EGY SMASH!</div>
 
         <!-- Active Booster Banner -->
-        <div class="booster-active-banner hidden" id="booster-active-banner">
-          ⭐ Tap anywhere to unleash STAR BLAST!
-        </div>
+        <div class="booster-active-banner hidden" id="booster-active-banner"></div>
 
-        <!-- 4 Corner Glossy Booster Buttons (matching Royal Smash layout!) -->
+        <!-- 4 Corner Glossy 3D Booster Buttons (100% Custom 3D Art!) -->
         <div class="boosters-dock left">
           <button class="booster-btn booster-star" data-booster="star" aria-label="Star Blast">
-            <span class="b-emoji">⭐</span>
-            <span class="b-name">Star</span>
+            <img src="./assets/icons/ico_star.png" alt="Star Blast" class="booster-art-ico" />
             <span class="b-count" id="count-star">5</span>
           </button>
           <button class="booster-btn booster-infinity" data-booster="infinity" aria-label="Triple Volley">
-            <span class="b-emoji">♾️</span>
-            <span class="b-name">3x Ball</span>
+            <img src="./assets/icons/ico_triple.png" alt="3x Volley" class="booster-art-ico" />
             <span class="b-count" id="count-infinity">5</span>
           </button>
         </div>
 
         <div class="boosters-dock right">
-          <button class="booster-btn booster-mega" data-booster="mega" aria-label="Mega Ball">
-            <span class="b-emoji">💥</span>
-            <span class="b-name">Mega</span>
+          <button class="booster-btn booster-mega" data-booster="mega" aria-label="Mega Cannonball">
+            <img src="./assets/icons/ico_mega.png" alt="Mega Orb" class="booster-art-ico" />
             <span class="b-count" id="count-mega">5</span>
           </button>
-          <button class="booster-btn booster-rocket" data-booster="rocket" aria-label="Royal Rocket">
-            <span class="b-emoji">🚀</span>
-            <span class="b-name">Rocket</span>
+          <button class="booster-btn booster-rocket" data-booster="rocket" aria-label="Horus Rocket">
+            <img src="./assets/icons/ico_rocket.png" alt="Horus Rocket" class="booster-art-ico" />
             <span class="b-count" id="count-rocket">5</span>
           </button>
         </div>
@@ -251,25 +279,26 @@
 
       <!-- ==================== MODAL OVERLAYS ==================== -->
 
-      <!-- Welcome Royal Gift Popup -->
+      <!-- Welcome Pharaoh Gift Popup -->
       <div class="modal-backdrop hidden" id="modal-welcome">
         <div class="welcome-card">
-          <h2 class="cartoon-headline">Welcome<br />Royal Hero!</h2>
+          <img src="./assets/egy_logo.png" alt="EGY SMASH" class="welcome-logo-img" />
+          <h2 class="gold-headline small">Royal Welcome Gift!</h2>
           <div class="welcome-rewards-row">
             <div class="reward-tile">
-              <span class="rt-ico">🪙</span>
+              <img src="./assets/icons/ico_coin.png" alt="Coins" class="rt-art-ico" />
               <span class="rt-val">10,000</span>
             </div>
             <div class="reward-tile">
-              <span class="rt-ico">❤️</span>
+              <img src="./assets/icons/ico_heart.png" alt="Hearts" class="rt-art-ico" />
               <span class="rt-val">∞ Free</span>
             </div>
           </div>
           <div class="welcome-boosters-row">
-            <div class="reward-mini"><span>⭐</span><b>x3</b></div>
-            <div class="reward-mini"><span>♾️</span><b>x3</b></div>
-            <div class="reward-mini"><span>💥</span><b>x3</b></div>
-            <div class="reward-mini"><span>🚀</span><b>x3</b></div>
+            <div class="reward-mini"><img src="./assets/icons/ico_star.png" alt="" /><b>x3</b></div>
+            <div class="reward-mini"><img src="./assets/icons/ico_triple.png" alt="" /><b>x3</b></div>
+            <div class="reward-mini"><img src="./assets/icons/ico_mega.png" alt="" /><b>x3</b></div>
+            <div class="reward-mini"><img src="./assets/icons/ico_rocket.png" alt="" /><b>x3</b></div>
           </div>
           <button class="btn-glossy-green btn-claim-welcome" id="btn-claim-welcome">
             Tap to Claim!
@@ -281,8 +310,8 @@
       <div class="modal-backdrop hidden" id="modal-daily">
         <div class="daily-modal">
           <button class="close-x-btn float-x" id="btn-close-daily">✕</button>
-          <h2 class="cartoon-headline small">Daily Gift</h2>
-          <p class="daily-sub" id="daily-sub">Choose your card and claim your reward!</p>
+          <h2 class="gold-headline small">Daily Gift</h2>
+          <p class="daily-sub" id="daily-sub">Choose your royal card and claim your prize!</p>
           <div class="daily-cards-grid" id="daily-cards-grid"></div>
           <button class="btn-glossy-green hidden" id="btn-daily-continue">Continue</button>
         </div>
@@ -292,7 +321,7 @@
       <div class="modal-backdrop hidden" id="modal-missions">
         <div class="royal-modal-box">
           <div class="sheet-header">
-            <h2>DAILY GAINS</h2>
+            <h2>ROYAL MISSIONS</h2>
             <button class="close-x-btn" id="btn-close-missions">✕</button>
           </div>
           <div class="missions-list" id="missions-list"></div>
@@ -303,29 +332,29 @@
       <div class="modal-backdrop hidden" id="modal-profile">
         <div class="royal-modal-box">
           <div class="sheet-header">
-            <h2>PROFILE</h2>
+            <h2>PHARAOH PROFILE</h2>
             <button class="close-x-btn" id="btn-close-profile">✕</button>
           </div>
           <div class="profile-hero-row">
-            <img src="./assets/avatar_leo.jpg" alt="Profile" class="profile-big-avatar" />
+            <img src="./assets/egy_avatar.jpg" alt="Profile" class="profile-big-avatar" />
             <div>
-              <div class="profile-name">Royal Hero</div>
+              <div class="profile-name">Pharaoh Hero</div>
               <div class="profile-lvl-chip" id="profile-lvl-chip">Level 1</div>
             </div>
           </div>
           <div class="profile-stats-grid">
             <div class="pstat-card">
-              <span class="pstat-ico">🎯</span>
+              <img src="./assets/icons/ico_trophy.png" alt="" class="pstat-art" />
               <b id="stat-wins">0</b>
-              <small>Levels Won</small>
+              <small>Arenas Won</small>
             </div>
             <div class="pstat-card">
-              <span class="pstat-ico">🔥</span>
+              <img src="./assets/icons/ico_flame.png" alt="" class="pstat-art" />
               <b id="stat-streak">0</b>
               <small>Best Streak</small>
             </div>
             <div class="pstat-card">
-              <span class="pstat-ico">💥</span>
+              <img src="./assets/icons/ico_hammer.png" alt="" class="pstat-art" />
               <b id="stat-smashed">0</b>
               <small>Smashed</small>
             </div>
@@ -341,13 +370,13 @@
             <button class="close-x-btn" id="btn-close-settings">✕</button>
           </div>
           <div class="settings-toggles">
-            <button class="toggle-pill" id="toggle-sound">🔊 Sound: ON</button>
-            <button class="toggle-pill" id="toggle-music">🎵 Music: ON</button>
-            <button class="toggle-pill" id="toggle-haptics">📳 Haptics: ON</button>
+            <button class="toggle-pill" id="toggle-sound">Sound Effects: ON</button>
+            <button class="toggle-pill" id="toggle-music">Egyptian Music: ON</button>
+            <button class="toggle-pill" id="toggle-haptics">Vibration Haptics: ON</button>
           </div>
           <div class="settings-game-actions hidden" id="settings-game-actions">
-            <button class="btn-glossy-orange" id="btn-restart-level">🔄 Restart Level</button>
-            <button class="btn-glossy-red" id="btn-quit-lobby">🏰 Quit to Lobby</button>
+            <button class="btn-glossy-orange" id="btn-restart-level">Restart Arena</button>
+            <button class="btn-glossy-red" id="btn-quit-lobby">Quit to Lobby</button>
           </div>
         </div>
       </div>
@@ -356,16 +385,20 @@
       <div class="modal-backdrop hidden" id="modal-win">
         <canvas id="fireworks-canvas"></canvas>
         <div class="win-card">
-          <h2 class="cartoon-headline">Well Done!</h2>
-          <div class="win-stars-row">⭐ ⭐ ⭐</div>
+          <h2 class="gold-headline">Well Done!</h2>
+          <div class="win-stars-row">
+            <img src="./assets/icons/ico_star.png" alt="" class="win-star-art" />
+            <img src="./assets/icons/ico_star.png" alt="" class="win-star-art big" />
+            <img src="./assets/icons/ico_star.png" alt="" class="win-star-art" />
+          </div>
           <div class="win-coins-burst">
-            <span class="big-coin">🪙</span>
+            <img src="./assets/icons/ico_coin.png" alt="Coins" class="win-coin-art" />
             <span class="win-coins-num" id="win-coins-num">+85</span>
           </div>
-          <p class="win-breakdown" id="win-breakdown">Level Reward + Balls Bonus</p>
+          <p class="win-breakdown" id="win-breakdown">Arena Reward + Orbs Bonus</p>
           <div class="win-chest-box">
             <div class="wcb-lbl">
-              <span>Royal Chest Bonus (300 🪙)</span>
+              <span>Pharaoh Chest Bonus (+300)</span>
               <b id="win-chest-text">1 / 5</b>
             </div>
             <div class="wcb-track">
@@ -373,22 +406,22 @@
             </div>
           </div>
           <div class="win-btn-row">
-            <button class="btn-glossy-green btn-win-next" id="btn-win-next">Next Level ▶</button>
-            <button class="btn-glossy-blue btn-win-home" id="btn-win-home">🏰 Lobby</button>
+            <button class="btn-glossy-green btn-win-next" id="btn-win-next">Next Level</button>
+            <button class="btn-glossy-blue btn-win-home" id="btn-win-home">Back to Lobby</button>
           </div>
         </div>
       </div>
 
-      <!-- Defeat ("Out of Balls!") Modal -->
+      <!-- Defeat ("Out of Orbs!") Modal -->
       <div class="modal-backdrop hidden" id="modal-lose">
         <div class="royal-modal-box compact center-text">
-          <h2 class="cartoon-headline small red-title">Out of Balls!</h2>
+          <h2 class="gold-headline small red-title">Out of Orbs!</h2>
           <p class="lose-sub" id="lose-sub">Only 3 pieces left — so close!</p>
-          <button class="btn-glossy-green full-w" id="btn-buy-extra-balls">
-            +5 Extra Balls (🪙 200)
+          <button class="btn-glossy-green full-w inline-flex-btn" id="btn-buy-extra-balls">
+            +5 Extra Orbs (200 <img src="./assets/icons/ico_coin.png" alt="" class="btn-coin-tiny" />)
           </button>
-          <button class="btn-glossy-orange full-w" id="btn-lose-retry">🔄 Try Again</button>
-          <button class="btn-glossy-blue full-w" id="btn-lose-lobby">🏰 Back to Lobby</button>
+          <button class="btn-glossy-orange full-w" id="btn-lose-retry">Try Again</button>
+          <button class="btn-glossy-blue full-w" id="btn-lose-lobby">Back to Lobby</button>
         </div>
       </div>
     </div>

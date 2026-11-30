@@ -1,26 +1,28 @@
-const STORAGE_KEY = 'crown_smash_3d_v1';
+import { MAX_LEVEL } from '../game/Levels.js';
+
+const STORAGE_KEY = 'egy_smash_3d_v2';
 
 const DEFAULT_MISSIONS = [
-  { id: 'levels', title: 'Complete Levels', icon: '🏆', progress: 0, target: 3, reward: 250, claimed: false },
-  { id: 'smash', title: 'Smash 40 Pieces', icon: '💥', progress: 0, target: 40, reward: 200, claimed: false },
-  { id: 'boosters', title: 'Use 3 Boosters', icon: '🚀', progress: 0, target: 3, reward: 180, claimed: false },
-  { id: 'tnt', title: 'Trigger 2 Blasts', icon: '🧨', progress: 0, target: 2, reward: 150, claimed: false },
+  { id: 'levels', title: 'Complete 3 Arenas', icon: './assets/icons/ico_trophy.png', progress: 0, target: 3, reward: 300, claimed: false },
+  { id: 'smash', title: 'Smash 40 Pieces', icon: './assets/icons/ico_hammer.png', progress: 0, target: 40, reward: 250, claimed: false },
+  { id: 'boosters', title: 'Use 3 Boosters', icon: './assets/icons/ico_rocket.png', progress: 0, target: 3, reward: 200, claimed: false },
+  { id: 'tnt', title: 'Trigger 2 Blasts', icon: './assets/icons/ico_mega.png', progress: 0, target: 2, reward: 180, claimed: false },
 ];
 
 const MOCK_PLAYERS = [
-  { name: 'RoyalNova', score: 1420, country: 'GLOBAL', avatar: '🦁' },
-  { name: 'KingBlaze', score: 1180, country: 'GLOBAL', avatar: '👑' },
-  { name: 'StarStriker', score: 960, country: 'GLOBAL', avatar: '⭐' },
-  { name: 'NileKnight', score: 780, country: 'LOCAL', avatar: '🛡️' },
-  { name: 'CairoAce', score: 620, country: 'LOCAL', avatar: '⚡' },
-  { name: 'GoldenPaw', score: 490, country: 'LOCAL', avatar: '🎯' },
-  { name: 'PixelDuke', score: 340, country: 'GLOBAL', avatar: '🎲' },
-  { name: 'LunaSmash', score: 210, country: 'LOCAL', avatar: '🌙' },
+  { name: 'PharaohNova', score: 2450, country: 'GLOBAL', badge: './assets/icons/ico_trophy.png' },
+  { name: 'CairoLegend', score: 1920, country: 'LOCAL', badge: './assets/icons/ico_pyramid.png' },
+  { name: 'NileKing', score: 1580, country: 'LOCAL', badge: './assets/icons/ico_star.png' },
+  { name: 'LuxorBlaze', score: 1240, country: 'LOCAL', badge: './assets/icons/ico_flame.png' },
+  { name: 'AlexandriaAce', score: 980, country: 'LOCAL', badge: './assets/icons/ico_rocket.png' },
+  { name: 'GoldenScarab', score: 740, country: 'GLOBAL', badge: './assets/icons/ico_mega.png' },
+  { name: 'SphinxStrike', score: 520, country: 'GLOBAL', badge: './assets/icons/ico_hammer.png' },
+  { name: 'NubiaStar', score: 310, country: 'LOCAL', badge: './assets/icons/ico_triple.png' },
 ];
 
 function createDefaultState() {
   return {
-    playerName: 'Royal Hero',
+    playerName: 'Pharaoh Hero',
     currentLevel: 1,
     completedLevels: [],
     coins: 2500,
@@ -29,7 +31,7 @@ function createDefaultState() {
     bestStreak: 0,
     totalSmashed: 0,
     firstTryWins: 0,
-    chestProgress: 0, // 0..5 levels to earn 300 bonus coins
+    chestProgress: 0,
     boosters: {
       star: 5,
       infinity: 5,
@@ -76,14 +78,9 @@ class GameStore {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(this.state));
     } catch {
-      // Ignore storage quota errors in restricted browsing modes
+      // Ignore restricted storage mode
     }
     this.listeners.forEach((fn) => fn(this.state));
-  }
-
-  subscribe(fn) {
-    this.listeners.add(fn);
-    return () => this.listeners.delete(fn);
   }
 
   claimWelcomeGift() {
@@ -160,7 +157,7 @@ class GameStore {
   }
 
   recordLevelWin(levelNum, piecesSmashed, ballsLeft, isSuperHard) {
-    const baseCoins = isSuperHard ? 120 : 50;
+    const baseCoins = isSuperHard ? 150 : 60;
     const bonusBalls = ballsLeft * 5;
     const totalEarned = baseCoins + bonusBalls;
 
@@ -168,7 +165,7 @@ class GameStore {
       this.state.completedLevels.push(levelNum);
       this.state.firstTryWins += 1;
     }
-    if (levelNum >= this.state.currentLevel) {
+    if (levelNum >= this.state.currentLevel && levelNum < MAX_LEVEL) {
       this.state.currentLevel = levelNum + 1;
     }
 
@@ -207,15 +204,17 @@ class GameStore {
   }
 
   getLeaderboard(scope = 'GLOBAL') {
-    const playerScore = this.state.completedLevels.length * 120 + this.state.totalSmashed * 2 + this.state.bestStreak * 35;
-    const list = MOCK_PLAYERS
-      .filter((p) => scope === 'GLOBAL' || p.country === 'LOCAL')
-      .map((p) => ({ ...p, isMe: false }));
+    const playerScore =
+      this.state.completedLevels.length * 140 + this.state.totalSmashed * 2 + this.state.bestStreak * 40;
+    const list = MOCK_PLAYERS.filter((p) => scope === 'GLOBAL' || p.country === 'LOCAL').map((p) => ({
+      ...p,
+      isMe: false,
+    }));
     list.push({
       name: this.state.playerName,
-      score: Math.max(85, playerScore),
+      score: Math.max(120, playerScore),
       country: 'LOCAL',
-      avatar: 'LEO',
+      badge: './assets/egy_avatar.jpg',
       isMe: true,
     });
     list.sort((a, b) => b.score - a.score);

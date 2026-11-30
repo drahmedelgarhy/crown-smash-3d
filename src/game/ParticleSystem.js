@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 const CONFETTI_COLORS = [
-  0xff3355, 0xffcc22, 0x22ccff, 0x33e075, 0xb84dff, 0xff7722, 0xffffff,
+  0xffd536, 0x0ee3e3, 0xff3355, 0x29a3ff, 0xa84dff, 0x33e075, 0xffffff,
 ];
 
 export class ParticleSystem {
@@ -11,19 +11,57 @@ export class ParticleSystem {
     this.rings = [];
 
     this.cubeGeo = new THREE.BoxGeometry(1, 1, 1);
+    this.shardGeo = new THREE.OctahedronGeometry(0.55, 0);
     this.confettiGeo = new THREE.PlaneGeometry(0.22, 0.13);
     this.sphereGeo = new THREE.SphereGeometry(1, 10, 8);
     this.ringGeo = new THREE.RingGeometry(0.65, 1.0, 28);
   }
 
-  burstShatter(pos, colorHex = 0x3377ff, count = 14) {
+  burstGlassShatter(pos, colorHex = 0x16e07b, count = 18) {
+    const baseColor = new THREE.Color(colorHex);
+    for (let i = 0; i < count; i++) {
+      const c = baseColor.clone().offsetHSL(0, 0, (Math.random() - 0.15) * 0.25);
+      const mat = new THREE.MeshPhysicalMaterial({
+        color: c,
+        roughness: 0.05,
+        metalness: 0.1,
+        transparent: true,
+        opacity: 0.85,
+        clearcoat: 1.0,
+        emissive: c,
+        emissiveIntensity: 0.25,
+      });
+      const mesh = new THREE.Mesh(this.shardGeo, mat);
+      const s = 0.14 + Math.random() * 0.18;
+      mesh.scale.set(s * 0.65, s * 1.45, s * 0.35);
+      mesh.position.copy(pos).add(
+        new THREE.Vector3((Math.random() - 0.5) * 0.4, (Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.4)
+      );
+      this.scene.add(mesh);
+
+      const angle = Math.random() * Math.PI * 2;
+      const spd = 2.6 + Math.random() * 6.0;
+      this.particles.push({
+        mesh,
+        vel: new THREE.Vector3(Math.cos(angle) * spd, 2.8 + Math.random() * 5.2, Math.sin(angle) * spd + 1.4),
+        rotVel: new THREE.Vector3((Math.random() - 0.5) * 20, (Math.random() - 0.5) * 20, (Math.random() - 0.5) * 20),
+        gravity: -18,
+        life: 0.72 + Math.random() * 0.45,
+        maxLife: 1.18,
+        shrink: true,
+      });
+    }
+    this.burstSparkles(pos, 0xffffff, 10);
+  }
+
+  burstShatter(pos, colorHex = 0x2b75ff, count = 14) {
     const baseColor = new THREE.Color(colorHex);
     for (let i = 0; i < count; i++) {
       const c = baseColor.clone().offsetHSL((Math.random() - 0.5) * 0.08, 0, (Math.random() - 0.3) * 0.18);
       const mat = new THREE.MeshStandardMaterial({
         color: c,
         roughness: 0.25,
-        metalness: 0.1,
+        metalness: 0.12,
       });
       const mesh = new THREE.Mesh(this.cubeGeo, mat);
       const s = 0.13 + Math.random() * 0.16;
@@ -37,23 +75,14 @@ export class ParticleSystem {
       const spd = 2.8 + Math.random() * 5.6;
       this.particles.push({
         mesh,
-        vel: new THREE.Vector3(
-          Math.cos(angle) * spd,
-          3.2 + Math.random() * 5.2,
-          Math.sin(angle) * spd * 0.8 + 1.5
-        ),
-        rotVel: new THREE.Vector3(
-          (Math.random() - 0.5) * 14,
-          (Math.random() - 0.5) * 14,
-          (Math.random() - 0.5) * 14
-        ),
+        vel: new THREE.Vector3(Math.cos(angle) * spd, 3.2 + Math.random() * 5.2, Math.sin(angle) * spd * 0.8 + 1.5),
+        rotVel: new THREE.Vector3((Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14),
         gravity: -19,
         life: 0.75 + Math.random() * 0.45,
         maxLife: 1.2,
         shrink: true,
       });
     }
-    // Add bright gold crown sparkles
     this.burstSparkles(pos, 0xffdc3d, 8);
   }
 
@@ -61,7 +90,7 @@ export class ParticleSystem {
     for (let i = 0; i < count; i++) {
       const mat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 1 });
       const mesh = new THREE.Mesh(this.sphereGeo, mat);
-      const s = 0.07 + Math.random() * 0.09;
+      const s = 0.065 + Math.random() * 0.085;
       mesh.scale.setScalar(s);
       mesh.position.copy(pos);
       this.scene.add(mesh);
@@ -78,6 +107,21 @@ export class ParticleSystem {
         shrink: true,
       });
     }
+  }
+
+  burstPortalFlash(pos, colorHex = 0x00eaff) {
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: colorHex,
+      transparent: true,
+      opacity: 0.95,
+      side: THREE.DoubleSide,
+    });
+    const ring = new THREE.Mesh(this.ringGeo, ringMat);
+    ring.position.copy(pos);
+    ring.scale.setScalar(0.35);
+    this.scene.add(ring);
+    this.rings.push({ mesh: ring, life: 0.32, maxLife: 0.32, targetScale: 2.3 });
+    this.burstSparkles(pos, colorHex, 14);
   }
 
   burstConfetti(pos, count = 26, spread = 5.5) {
@@ -97,11 +141,7 @@ export class ParticleSystem {
       this.particles.push({
         mesh,
         vel: new THREE.Vector3(Math.cos(a) * spd, 3.8 + Math.random() * 5.2, Math.sin(a) * spd * 0.7),
-        rotVel: new THREE.Vector3(
-          (Math.random() - 0.5) * 16,
-          (Math.random() - 0.5) * 16,
-          (Math.random() - 0.5) * 16
-        ),
+        rotVel: new THREE.Vector3((Math.random() - 0.5) * 16, (Math.random() - 0.5) * 16, (Math.random() - 0.5) * 16),
         gravity: -7.5,
         drag: 0.965,
         life: 1.2 + Math.random() * 0.8,
@@ -111,12 +151,11 @@ export class ParticleSystem {
     }
   }
 
-  burstExplosion(pos, scale = 1.0) {
-    // Shockwave ring
+  burstExplosion(pos, scale = 1.0, ringHex = 0xffe047) {
     const ringMat = new THREE.MeshBasicMaterial({
-      color: 0xffe047,
+      color: ringHex,
       transparent: true,
-      opacity: 0.92,
+      opacity: 0.94,
       side: THREE.DoubleSide,
     });
     const ring = new THREE.Mesh(this.ringGeo, ringMat);
@@ -126,13 +165,12 @@ export class ParticleSystem {
     this.scene.add(ring);
     this.rings.push({
       mesh: ring,
-      life: 0.38,
-      maxLife: 0.38,
-      targetScale: 3.4 * scale,
+      life: 0.4,
+      maxLife: 0.4,
+      targetScale: 3.6 * scale,
     });
 
-    // Cartoon fire & golden puffs
-    const fireColors = [0xfff282, 0xffa61a, 0xff3b30, 0xffffff];
+    const fireColors = [0xfff282, 0xffa61a, 0xff3b30, 0x0ee8e8];
     for (let i = 0; i < 18; i++) {
       const mat = new THREE.MeshBasicMaterial({
         color: fireColors[i % fireColors.length],
@@ -140,7 +178,7 @@ export class ParticleSystem {
         opacity: 0.95,
       });
       const mesh = new THREE.Mesh(this.sphereGeo, mat);
-      const s = (0.26 + Math.random() * 0.3) * scale;
+      const s = (0.24 + Math.random() * 0.3) * scale;
       mesh.scale.setScalar(s);
       mesh.position.copy(pos);
       this.scene.add(mesh);
@@ -164,10 +202,9 @@ export class ParticleSystem {
   }
 
   burstMuzzle(pos, dir) {
-    // Cartoon white smoke puff + bright yellow flash
     const flashMat = new THREE.MeshBasicMaterial({ color: 0xfff078, transparent: true, opacity: 0.95 });
     const flash = new THREE.Mesh(this.sphereGeo, flashMat);
-    flash.scale.setScalar(0.45);
+    flash.scale.setScalar(0.42);
     flash.position.copy(pos);
     this.scene.add(flash);
     this.particles.push({
@@ -180,42 +217,44 @@ export class ParticleSystem {
       shrink: true,
     });
 
-    for (let i = 0; i < 8; i++) {
-      const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.78 });
+    for (let i = 0; i < 7; i++) {
+      const mat = new THREE.MeshBasicMaterial({ color: 0xfff8e6, transparent: true, opacity: 0.72 });
       const puff = new THREE.Mesh(this.sphereGeo, mat);
-      puff.scale.setScalar(0.16 + Math.random() * 0.16);
+      puff.scale.setScalar(0.14 + Math.random() * 0.14);
       puff.position.copy(pos);
       this.scene.add(puff);
       this.particles.push({
         mesh: puff,
         vel: new THREE.Vector3(
-          dir.x * 2 + (Math.random() - 0.5) * 3.2,
-          dir.y * 2 + 0.8 + Math.random() * 2.2,
-          dir.z * 2 + (Math.random() - 0.5) * 2.2
+          dir.x * 2 + (Math.random() - 0.5) * 3.0,
+          dir.y * 2 + 0.8 + Math.random() * 2.0,
+          dir.z * 2 + (Math.random() - 0.5) * 2.0
         ),
         rotVel: new THREE.Vector3(),
         gravity: 1.5,
         drag: 0.91,
-        life: 0.34 + Math.random() * 0.2,
-        maxLife: 0.54,
+        life: 0.32 + Math.random() * 0.18,
+        maxLife: 0.5,
         shrink: true,
       });
     }
   }
 
-  spawnTrailDot(pos, colorHex = 0xfff07c, size = 0.12) {
-    const mat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.85 });
-    const mesh = new THREE.Mesh(this.sphereGeo, mat);
+  spawnTrailSpark(pos, colorHex = 0xffe46b, size = 0.09) {
+    const mat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.9 });
+    const mesh = new THREE.Mesh(this.shardGeo, mat);
     mesh.scale.setScalar(size);
-    mesh.position.copy(pos);
+    mesh.position.copy(pos).add(
+      new THREE.Vector3((Math.random() - 0.5) * 0.14, (Math.random() - 0.5) * 0.14, (Math.random() - 0.5) * 0.14)
+    );
     this.scene.add(mesh);
     this.particles.push({
       mesh,
-      vel: new THREE.Vector3((Math.random() - 0.5) * 0.6, (Math.random() - 0.5) * 0.6, 0),
-      rotVel: new THREE.Vector3(),
+      vel: new THREE.Vector3((Math.random() - 0.5) * 0.9, (Math.random() - 0.5) * 0.9, 0),
+      rotVel: new THREE.Vector3(8, 10, 6),
       gravity: -1.5,
-      life: 0.22,
-      maxLife: 0.22,
+      life: 0.24,
+      maxLife: 0.24,
       shrink: true,
     });
   }
