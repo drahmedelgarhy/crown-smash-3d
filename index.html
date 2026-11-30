@@ -11,7 +11,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta
       name="description"
-      content="EGY SMASH 3D — AAA Egyptian 3D physics cannon game with illustrated journey map, progressive castles up to 100,000 levels, Cannon Forge & realistic foley audio!"
+      content="EGY SMASH 3D V5 — Pixar-gloss Egyptian 3D physics cannon game with Glass & Bouncy Rubber materials, Moving Stages, Interactive Gift Chests & 1,000,000 progressive levels!"
     />
     <title>EGY SMASH 3D</title>
     <link
@@ -22,13 +22,17 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@600;700;800&family=Rubik:wght@600;700;800;900&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Alexandria:wght@600;700;800;900&family=Baloo+Bhaijaan+2:wght@600;700;800&family=Rubik:wght@600;700;800;900&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="./src/styles.css" />
   </head>
   <body>
     <div id="app-frame">
+      <!-- Flying Animated Reward Coins & Sparkle Toast Layer (Global Across All Screens!) -->
+      <div id="flying-coins-layer" aria-hidden="true"></div>
+      <div class="reward-toast hidden" id="reward-toast"></div>
+
       <!-- ==================== SPLASH / LOADING SCREEN ==================== -->
       <section id="screen-loading" class="screen active">
         <img src="./assets/egy_loading_mascot.jpg" alt="Pharaoh Cub Magician" class="full-bg-img" />
@@ -51,7 +55,7 @@
         <img src="./assets/egy_lobby_hero.jpg" alt="Egy Smash Royal Oasis Lobby" class="full-bg-img lobby-bg-zoom" />
         <div class="lobby-vignette"></div>
 
-        <!-- Top Status Bar (100% Custom 3D Glossy PNG Icons + Crisp SVG — ZERO Emojis!) -->
+        <!-- Top Status Bar -->
         <header class="lobby-topbar">
           <button class="avatar-btn" id="btn-open-profile" aria-label="Profile">
             <img src="./assets/egy_avatar.jpg" alt="Pharaoh Avatar" class="avatar-face" />
@@ -90,7 +94,7 @@
           <img src="./assets/egy_logo.png" alt="EGY SMASH" class="lobby-logo-img" />
         </div>
 
-        <!-- Left Floating 3D Event Medallions -->
+        <!-- Left Floating 3D Interactive Event Medallions -->
         <aside class="lobby-side-col left">
           <button class="event-badge-btn" id="btn-open-missions">
             <span class="eb-icon blue-orb">
@@ -116,31 +120,31 @@
           </button>
         </aside>
 
-        <!-- Right Floating 3D Event Medallions -->
+        <!-- Right Floating 3D Era Discovery Medallions (Glass Lv11, Rubber Lv21, Moving Stage Lv51!) -->
         <aside class="lobby-side-col right">
-          <button class="event-badge-btn" id="btn-quick-ch2">
+          <button class="event-badge-btn" id="btn-quick-glass">
             <span class="eb-icon teal-orb">
-              <img src="./assets/icons/ico_hammer.png" alt="Chapter 2 Nubia" />
+              <img src="./assets/icons/ico_star.png" alt="Level 11 Glass" />
+            </span>
+            <span class="eb-tag teal-tag" data-i18n="lvl11Tag"></span>
+          </button>
+
+          <button class="event-badge-btn" id="btn-quick-rubber">
+            <span class="eb-icon emerald-orb">
+              <img src="./assets/icons/ico_triple.png" alt="Level 21 Rubber" />
+            </span>
+            <span class="eb-tag green-tag" data-i18n="lvl21Tag"></span>
+          </button>
+
+          <button class="event-badge-btn" id="btn-quick-moving">
+            <span class="eb-icon gold-orb">
+              <img src="./assets/icons/ico_rocket.png" alt="Level 51 Moving Stage" />
             </span>
             <span class="eb-tag gold-tag" data-i18n="lvl51Tag"></span>
           </button>
-
-          <button class="event-badge-btn" id="btn-quick-ch3">
-            <span class="eb-icon purple-orb">
-              <img src="./assets/icons/ico_pyramid.png" alt="Chapter 3 Karnak" />
-            </span>
-            <span class="eb-tag gold-tag" data-i18n="lvl101Tag"></span>
-          </button>
-
-          <button class="event-badge-btn" id="btn-open-chest-info">
-            <span class="eb-icon gold-orb">
-              <img src="./assets/icons/ico_chest.png" alt="Royal Chest" />
-            </span>
-            <span class="eb-tag" id="badge-chest-tag"></span>
-          </button>
         </aside>
 
-        <!-- Center Bottom Primary Play Button (Opens Sculpted Pre-Level Royal Card!) -->
+        <!-- Center Bottom Primary Play Button -->
         <div class="lobby-play-area">
           <div class="super-hard-ribbon hidden" id="lobby-super-hard" data-i18n="superHard"></div>
           <button class="btn-glossy-green btn-play-main" id="btn-play-current">
@@ -164,8 +168,9 @@
             <span class="nav-lbl" data-i18n="navHome"></span>
           </button>
           <button class="nav-tab" data-tab="levels">
-            <img src="./assets/icons/ico_map.png" alt="Journey Map" class="nav-art-ico" />
+            <img src="./assets/icons/ico_map.png" alt="1M Map" class="nav-art-ico" />
             <span class="nav-lbl" data-i18n="navMap"></span>
+            <span class="notif-dot nav-dot hidden" id="dot-map-chests">!</span>
           </button>
         </nav>
 
@@ -211,14 +216,17 @@
           </div>
         </div>
 
-        <!-- ==================== SCENIC ILLUSTRATED WINDING JOURNEY MAP (1 → 100,000!) ==================== -->
+        <!-- ==================== INTERACTIVE LIVING 1,000,000-LEVEL JOURNEY MAP ==================== -->
         <div class="tab-panel map-tab-panel hidden" id="panel-levels">
           <div class="scenic-map-shell">
             <img src="./assets/egy_map_road.jpg" alt="Egyptian Winding Adventure Road" class="scenic-map-bg" />
             <div class="scenic-map-top-grad"></div>
             <div class="scenic-map-bot-grad"></div>
 
-            <!-- Floating Scenic Map Header -->
+            <!-- Glowing Animated SVG Path Connecting Stepping Stones -->
+            <svg class="map-path-svg" id="map-path-svg" viewBox="0 0 100 100" preserveAspectRatio="none"></svg>
+
+            <!-- Floating Scenic Map Header + Scrollable Era Cycle Strip (1 → 1,000,000!) -->
             <div class="map-floating-header">
               <div class="map-title-row">
                 <div class="map-plaque-badge">
@@ -228,27 +236,48 @@
                 <button class="close-x-btn" data-close-panel>✕</button>
               </div>
 
-              <div class="chapter-tabs scenic-chaps" id="chapter-tabs">
-                <button class="chap-tab active" data-chap="0">
-                  <span data-i18n="ch1Title"></span>
-                  <small>1–50</small>
+              <div class="era-strip" id="era-strip">
+                <button class="era-pill active" data-start="1">
+                  <img src="./assets/icons/ico_pyramid.png" alt="" />
+                  <div><b data-i18n="era1Title"></b><small>1–10</small></div>
                 </button>
-                <button class="chap-tab" data-chap="1">
-                  <span data-i18n="ch2Title"></span>
-                  <small>51–100</small>
+                <button class="era-pill" data-start="11">
+                  <img src="./assets/icons/ico_star.png" alt="" />
+                  <div><b data-i18n="era2Title"></b><small>11–20</small></div>
                 </button>
-                <button class="chap-tab" data-chap="2">
-                  <span data-i18n="ch3Title"></span>
-                  <small>101+</small>
+                <button class="era-pill" data-start="21">
+                  <img src="./assets/icons/ico_triple.png" alt="" />
+                  <div><b data-i18n="era3Title"></b><small>21–30</small></div>
+                </button>
+                <button class="era-pill" data-start="31">
+                  <img src="./assets/icons/ico_hammer.png" alt="" />
+                  <div><b data-i18n="era4Title"></b><small>31–40</small></div>
+                </button>
+                <button class="era-pill" data-start="41">
+                  <img src="./assets/icons/ico_coin.png" alt="" />
+                  <div><b data-i18n="era5Title"></b><small>41–50</small></div>
+                </button>
+                <button class="era-pill" data-start="51">
+                  <img src="./assets/icons/ico_rocket.png" alt="" />
+                  <div><b data-i18n="era6Title"></b><small>51+</small></div>
+                </button>
+                <button class="era-pill" data-start="9991">
+                  <img src="./assets/icons/ico_flame.png" alt="" />
+                  <div><b data-i18n="era10kTitle"></b><small>10,000</small></div>
+                </button>
+                <button class="era-pill" data-start="999991">
+                  <img src="./assets/icons/ico_trophy.png" alt="" />
+                  <div><b data-i18n="era1mTitle"></b><small>1,000,000</small></div>
                 </button>
               </div>
+
               <div class="chapter-unlock-pill scenic-unlock" id="chapter-unlock-pill"></div>
             </div>
 
-            <!-- 10 Sculpted 3D Golden Stepping-Stone Nodes Positioned Directly on the Winding Road! -->
+            <!-- 10 Sculpted Interactive Road Medallions + Hero Avatar Pin + Clickable Gift Chests! -->
             <div class="map-road-nodes" id="map-road-nodes"></div>
 
-            <!-- Floating Scenic Bottom Pager + 100K Jump Bar -->
+            <!-- Floating Scenic Bottom Pager + 1,000,000 Jump Bar -->
             <div class="map-floating-footer">
               <div class="map-stage-pager">
                 <button class="pager-btn" id="btn-map-prev" aria-label="Previous 10">◀</button>
@@ -256,7 +285,7 @@
                 <button class="pager-btn" id="btn-map-next" aria-label="Next 10">▶</button>
               </div>
               <div class="jump-level-bar scenic-jump">
-                <input type="number" id="jump-level-input" min="1" max="100000" />
+                <input type="number" id="jump-level-input" min="1" max="1000000" />
                 <button class="btn-glossy-orange btn-jump-go" id="btn-jump-go" data-i18n="playBtn"></button>
               </div>
             </div>
@@ -264,7 +293,7 @@
         </div>
       </section>
 
-      <!-- ==================== 3D GAMEPLAY SCREEN (CLEAN UNOBSTRUCTED CANNON LAYOUT!) ==================== -->
+      <!-- ==================== 3D GAMEPLAY SCREEN ==================== -->
       <section id="screen-game" class="screen">
         <img
           src="./assets/egy_bg_giza.jpg"
@@ -273,6 +302,9 @@
           id="game-bg-img"
         />
         <div id="webgl-container"></div>
+
+        <!-- 3D-Projected Floating Interactive Impact Callouts Layer! -->
+        <div id="world-fx-layer" aria-hidden="true"></div>
 
         <!-- Clean Top HUD -->
         <div class="game-topbar">
@@ -314,6 +346,7 @@
             <span class="chip-lbl" data-i18n="orbHeavy"></span>
             <span class="chip-qty" id="tqty-heavy">2</span>
           </button>
+          <span class="moving-pill hidden" id="moving-stage-pill" data-i18n="movingStageBadge"></span>
         </div>
 
         <!-- Mid-Air Split Prompt -->
@@ -325,7 +358,7 @@
         <!-- Active Booster Prompt Banner -->
         <div class="booster-active-banner hidden" id="booster-active-banner"></div>
 
-        <!-- 4 Corner Glossy 3D Booster Buttons (Framing Big Unobstructed 3D Cannon!) -->
+        <!-- 4 Corner Glossy 3D Booster Buttons -->
         <div class="boosters-dock left">
           <button class="booster-btn booster-star" data-booster="star" aria-label="Star Blast">
             <img src="./assets/icons/ico_star.png" alt="Star Blast" class="booster-art-ico" />
@@ -351,7 +384,7 @@
 
       <!-- ==================== MODAL OVERLAYS ==================== -->
 
-      <!-- Sculpted Royal Pre-Level Popup Card (Inspired by Royal Smash Reference!) -->
+      <!-- Sculpted Royal Pre-Level Popup Card with New Unlock Showcase! -->
       <div class="modal-backdrop hidden" id="modal-prelevel">
         <div class="prelevel-card">
           <div class="prelevel-arch-header">
@@ -361,7 +394,15 @@
           <div class="prelevel-body">
             <div class="prelevel-diff-badge" id="prelevel-diff-badge">سهل</div>
             <div class="prelevel-world-line" id="prelevel-world-line">واحة الجيزة</div>
-            <p class="prelevel-goal-txt" data-i18n="preLevelGoal"></p>
+
+            <!-- Interactive Cycle / New Feature Showcase Strip! -->
+            <div class="prelevel-unlock-strip" id="prelevel-unlock-strip">
+              <img src="./assets/icons/ico_pyramid.png" alt="" id="prelevel-unlock-ico" />
+              <div class="prelevel-unlock-txt">
+                <span class="unlock-new-tag hidden" id="prelevel-new-tag" data-i18n="unlockBadgeNew"></span>
+                <span id="prelevel-unlock-desc"></span>
+              </div>
+            </div>
 
             <div class="prelevel-stats-row">
               <div class="pre-stat-pill">

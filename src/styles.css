@@ -29,8 +29,14 @@
   --red-2: #e01a35;
   --red-3: #96091e;
   --cream: #fff7e6;
-  --font-display: 'Rubik', 'Baloo Bhaijaan 2', system-ui, -apple-system, sans-serif;
-  --font-ui: 'Rubik', 'Baloo Bhaijaan 2', system-ui, -apple-system, sans-serif;
+  --font-display: 'Rubik', system-ui, -apple-system, sans-serif;
+  --font-ui: 'Rubik', system-ui, -apple-system, sans-serif;
+}
+
+/* Dedicated AAA Arabic Mobile Game Typography: Playful Rounded Baloo Bhaijaan 2 + Crisp Modern Egyptian Alexandria! */
+[dir='rtl'] {
+  --font-display: 'Baloo Bhaijaan 2', 'Alexandria', system-ui, sans-serif;
+  --font-ui: 'Alexandria', 'Baloo Bhaijaan 2', system-ui, sans-serif;
 }
 
 html,
@@ -1781,8 +1787,307 @@ body {
 
 [dir='rtl'] .float-x { right: auto; left: -10px; }
 
+/* ==================== V5 INTERACTIVE LIVING MAP, GIFT CHESTS & JUICY FX ==================== */
+.eb-icon.emerald-orb { background: radial-gradient(circle at 32% 25%, #7aff9e, #12b84a 72%, #076326); }
+.eb-tag.teal-tag { background: linear-gradient(180deg, #1ad4db, #067887); }
+.eb-tag.green-tag { background: linear-gradient(180deg, #2be058, #0c8a2c); }
+
+.nav-tab { position: relative; }
+.nav-dot { top: 2px; right: 12%; width: 18px; height: 18px; font-size: 0.68rem; }
+
+/* Animated SVG Golden Path Connecting Road Nodes */
+.map-path-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.map-seg {
+  fill: none;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.map-seg.seg-todo {
+  stroke: rgba(255, 240, 170, 0.55);
+  stroke-width: 4;
+  stroke-dasharray: 6 7;
+}
+
+.map-seg.seg-done {
+  stroke: #ffe047;
+  stroke-width: 6;
+  filter: drop-shadow(0 0 5px rgba(255, 212, 46, 0.9));
+}
+
+/* Scrollable Horizontal Era Cycle Strip (1..1,000,000!) */
+.era-strip {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 2px 2px 4px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.era-strip::-webkit-scrollbar { display: none; }
+
+.era-pill {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px 4px 6px;
+  border-radius: 14px;
+  border: 2px solid rgba(255, 215, 74, 0.65);
+  background: rgba(14, 34, 86, 0.86);
+  backdrop-filter: blur(4px);
+  color: #fff2cc;
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.15s ease;
+}
+
+.era-pill:active { transform: scale(0.94); }
+
+.era-pill img {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.era-pill div {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.08;
+}
+
+.era-pill b { font-family: var(--font-display); font-size: clamp(0.68rem, 2.8cqi, 0.78rem); font-weight: 800; white-space: nowrap; }
+.era-pill small { font-family: var(--font-ui); font-size: clamp(0.54rem, 2.1cqi, 0.62rem); opacity: 0.9; direction: ltr; }
+
+.era-pill.active {
+  background: linear-gradient(180deg, #ffd43b, #e68600);
+  color: #4f1c00;
+  border-color: #ffffff;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.4);
+}
+
+.road-node-num.tiny-num { font-size: clamp(0.56rem, 2.35cqi, 0.68rem); }
+
+/* Live Bouncing Pharaoh Cub Avatar Pin right on Current Level! */
+.map-hero-pin {
+  position: absolute;
+  top: -38px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 3px solid #ffe45c;
+  background: #1452c8;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55), 0 0 14px rgba(255, 224, 72, 0.85);
+  overflow: hidden;
+  animation: heroPinBob 1.3s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.map-hero-pin img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+/* Interactive Clickable Milestone Gift Chests on the Winding Map Road! */
+.map-chest-btn {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  width: clamp(42px, 11.5cqi, 50px);
+  height: clamp(42px, 11.5cqi, 50px);
+  border-radius: 14px;
+  border: 2.5px solid #ffd84a;
+  background: radial-gradient(circle at 35% 25%, #ffda66, #c96400 78%);
+  padding: 4px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 0 #703200, 0 8px 16px rgba(0, 0, 0, 0.5);
+  z-index: 4;
+}
+
+.map-chest-btn img { width: 105%; height: 105%; object-fit: contain; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.45)); }
+.map-chest-btn.locked { opacity: 0.78; filter: saturate(0.7); }
+.map-chest-btn.claimed { opacity: 0.55; filter: grayscale(0.4); border-color: #66e65c; background: rgba(20, 92, 24, 0.8); }
+
+.map-chest-btn.ready {
+  border-color: #ffffff;
+  box-shadow: 0 4px 0 #703200, 0 0 0 4px rgba(255, 224, 72, 0.85), 0 0 24px #ffe047;
+  animation: chestShake 1.25s ease-in-out infinite;
+}
+
+.chest-notif,
+.chest-done-mark {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 2px solid #ffffff;
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.chest-notif { background: #ff2244; }
+.chest-done-mark { background: #1db824; }
+
+/* Pre-Level Cycle Unlock Showcase Strip */
+.prelevel-unlock-strip {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 10px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #fff5d6, #ffe399);
+  border: 2.5px solid #e6a829;
+  color: #522006;
+}
+
+.prelevel-unlock-strip.is-debut {
+  background: linear-gradient(135deg, #fff099, #ffbe26);
+  border-color: #d91c48;
+  box-shadow: 0 0 18px rgba(255, 196, 36, 0.7);
+}
+
+.prelevel-unlock-strip img { width: 34px; height: 34px; object-fit: contain; flex-shrink: 0; }
+.prelevel-unlock-txt { display: flex; flex-direction: column; gap: 2px; font-size: clamp(0.7rem, 2.95cqi, 0.8rem); font-weight: 800; line-height: 1.28; }
+
+.unlock-new-tag {
+  display: inline-block;
+  align-self: flex-start;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #d9143c;
+  color: #fff6b8;
+  font-size: clamp(0.6rem, 2.4cqi, 0.68rem);
+  font-weight: 900;
+}
+
+/* Moving Stage Indicator Badge in Gameplay Top Bar */
+.moving-pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #00e5ff, #008eb3);
+  border: 1.5px solid #ffffff;
+  color: #032638;
+  font-size: clamp(0.58rem, 2.35cqi, 0.68rem);
+  font-weight: 900;
+  white-space: nowrap;
+  animation: pulsePop 1.4s ease-in-out infinite;
+}
+
+/* 3D-Projected Floating Interactive Impact Callouts */
+#world-fx-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.world-fx-pop {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  font-family: var(--font-display);
+  font-size: clamp(0.95rem, 4.4cqi, 1.25rem);
+  font-weight: 900;
+  white-space: nowrap;
+  padding: 3px 11px;
+  border-radius: 999px;
+  border: 2px solid #ffffff;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.42);
+  animation: worldPopFloat 0.96s cubic-bezier(0.18, 0.95, 0.32, 1) forwards;
+}
+
+.world-fx-pop.fx-glass { background: linear-gradient(180deg, #3bf2ff, #088eb8); color: #ffffff; text-shadow: 0 2px 0 #044a66; }
+.world-fx-pop.fx-bounce { background: linear-gradient(180deg, #52ff72, #0ca635); color: #ffffff; text-shadow: 0 2px 0 #055218; }
+.world-fx-pop.fx-boom { background: linear-gradient(180deg, #ff7d24, #d4142e); color: #fff6b3; text-shadow: 0 2px 0 #660612; }
+.world-fx-pop.fx-gift { background: linear-gradient(180deg, #ffe44d, #e68200); color: #521a00; font-size: clamp(1.08rem, 5cqi, 1.38rem); }
+
+/* Animated Flying Reward Coins & Global Toast */
+#flying-coins-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.flying-coin {
+  position: absolute;
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+  transform: translate(-50%, -50%);
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.45));
+  animation: flyToWallet 0.85s cubic-bezier(0.25, 0.9, 0.35, 1) forwards;
+}
+
+.coin-bump { animation: pulsePop 0.32s ease; }
+
+.reward-toast {
+  position: absolute;
+  top: 76px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 65;
+  padding: 8px 18px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ffda47, #e68000);
+  border: 2.5px solid #ffffff;
+  color: #4a1700;
+  font-family: var(--font-display);
+  font-size: clamp(0.84rem, 3.6cqi, 0.98rem);
+  font-weight: 900;
+  white-space: nowrap;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.52);
+  pointer-events: none;
+  animation: toastSlide 2.05s ease forwards;
+}
+
 /* ==================== KEYFRAMES ==================== */
 @keyframes floatBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+@keyframes heroPinBob { 0%, 100% { transform: translate(-50%, 0); } 50% { transform: translate(-50%, -7px); } }
+@keyframes chestShake {
+  0%, 100% { transform: translate(-50%, -50%) rotate(0deg) scale(1); }
+  20% { transform: translate(-50%, -50%) rotate(-8deg) scale(1.08); }
+  40% { transform: translate(-50%, -50%) rotate(8deg) scale(1.08); }
+  60% { transform: translate(-50%, -50%) rotate(-5deg) scale(1.04); }
+  80% { transform: translate(-50%, -50%) rotate(0deg) scale(1); }
+}
+@keyframes worldPopFloat {
+  0% { transform: translate(-50%, -20%) scale(0.45); opacity: 0; }
+  22% { transform: translate(-50%, -65%) scale(1.15); opacity: 1; }
+  75% { transform: translate(-50%, -115%) scale(1); opacity: 1; }
+  100% { transform: translate(-50%, -165%) scale(0.88); opacity: 0; }
+}
+@keyframes flyToWallet {
+  0% { transform: translate(-50%, -50%) scale(0.5); opacity: 0.4; }
+  25% { transform: translate(calc(-50% + var(--sx)), calc(-50% + var(--sy))) scale(1.18); opacity: 1; }
+  100% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(0.62); opacity: 0; }
+}
+@keyframes toastSlide {
+  0% { transform: translate(-50%, -16px) scale(0.85); opacity: 0; }
+  14% { transform: translate(-50%, 0) scale(1.04); opacity: 1; }
+  84% { transform: translate(-50%, 0) scale(1); opacity: 1; }
+  100% { transform: translate(-50%, -12px) scale(0.95); opacity: 0; }
+}
 @keyframes pulsePop { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
 @keyframes nodePulse {
   0%, 100% { box-shadow: 0 5px 0 #0a3d0c, 0 0 0 4px rgba(255, 224, 72, 0.78), 0 0 20px rgba(255, 224, 72, 0.85); }

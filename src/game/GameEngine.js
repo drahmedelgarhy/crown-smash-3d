@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
-import { AssetFactory, GLASS_COLORS } from './AssetFactory.js';
+import { AssetFactory, GLASS_COLORS, RUBBER_COLORS, createStudioSoftboxEnv } from './AssetFactory.js';
 import { ParticleSystem } from './ParticleSystem.js';
 import { getLevelConfig } from './Levels.js';
 import { sound } from '../audio/SoundEngine.js';
@@ -19,6 +19,7 @@ export class GameEngine {
     this._ccdResult = new CANNON.RaycastResult();
     this._ccdFrom = new CANNON.Vec3();
     this._ccdTo = new CANNON.Vec3();
+    this._projVec = new THREE.Vector3();
     this.simElapsed = 0;
 
     this.running = false;
@@ -28,6 +29,7 @@ export class GameEngine {
     this.elapsed = 0;
 
     this.levelConfig = null;
+    this.currentStageWidth = 5.6;
     this.cannonSkin = 'giza';
     this.ballsLeft = 0;
     this.initialBalls = 10;
@@ -51,6 +53,7 @@ export class GameEngine {
     this.targets = [];
     this.projectiles = [];
     this.obstacles = [];
+    this.movingTables = [];
     this.seesaws = [];
     this.portals = [];
     this.staticWalls = [];
@@ -99,8 +102,9 @@ export class GameEngine {
 
   initScene() {
     this.scene = new THREE.Scene();
-    // NO milky RoomEnvironment white wash — pure vibrant studio 3-point sunlight!
-    this.scene.environment = null;
+    // Custom procedural dark-studio softbox reflections -> rich Pixar specular gloss WITHOUT white wash!
+    this.envTexture = createStudioSoftboxEnv(this.renderer);
+    this.scene.environment = this.envTexture;
 
     this.camera = new THREE.PerspectiveCamera(44, 9 / 16, 0.2, 80);
     this.baseCameraPos = new THREE.Vector3(0, 2.75, 12.6);
@@ -109,24 +113,24 @@ export class GameEngine {
     this.camera.lookAt(this.cameraLookAt);
 
     // Crisp sunlit studio hemisphere + directional key + warm golden rim!
-    this.hemiLight = new THREE.HemisphereLight(0xf2f8ff, 0x455a2a, 0.78);
+    this.hemiLight = new THREE.HemisphereLight(0xf2f8ff, 0x455a2a, 0.72);
     this.scene.add(this.hemiLight);
 
-    this.sunLight = new THREE.DirectionalLight(0xfff5e4, 2.08);
+    this.sunLight = new THREE.DirectionalLight(0xfff5e4, 2.02);
     this.sunLight.position.set(5.5, 12.5, 9.5);
     this.sunLight.castShadow = true;
     this.sunLight.shadow.mapSize.set(512, 512);
     this.sunLight.shadow.camera.near = 2;
-    this.sunLight.shadow.camera.far = 28;
-    const d = 5.8;
+    this.sunLight.shadow.camera.far = 30;
+    const d = 6.9;
     this.sunLight.shadow.camera.left = -d;
     this.sunLight.shadow.camera.right = d;
-    this.sunLight.shadow.camera.top = 7.4;
+    this.sunLight.shadow.camera.top = 7.8;
     this.sunLight.shadow.camera.bottom = -3.8;
     this.sunLight.shadow.bias = -0.001;
     this.scene.add(this.sunLight);
 
-    this.rimLight = new THREE.DirectionalLight(0xffb85c, 0.56);
+    this.rimLight = new THREE.DirectionalLight(0xffb85c, 0.62);
     this.rimLight.position.set(-6.5, 5.5, -5.5);
     this.scene.add(this.rimLight);
 
@@ -275,36 +279,71 @@ export class GameEngine {
     const aspect = w / h;
     this.camera.aspect = aspect;
 
-    const targetHalfWidth = 3.85;
+    // Auto-frame expanded & moving stages cleanly so ALL towers stay 100% inside viewport even at peak swing!
+    const maxExtent = this.currentStageMaxHalfExtent || (this.currentStageWidth * 0.52);
+    const targetHalfWidth = Math.max(3.85, maxExtent + 0.62);
     const baseDist = 12.6;
     const neededTanHalfVFov = targetHalfWidth / (baseDist * aspect);
     const computedVFov = THREE.MathUtils.radToDeg(2 * Math.atan(neededTanHalfVFov));
-    this.camera.fov = Math.min(64, Math.max(43, computedVFov));
+
+    const cappedFov = Math.min(70, Math.max(43, computedVFov));
+    this.camera.fov = cappedFov;
+
+    // If a wide moving stage on a narrow portrait phone needs even wider framing than 70deg FOV,
+    // smoothly pull the camera back instead of distorting FOV (zero edge clipping & zero fisheye!).
+    const tanHalfFov = Math.tan(THREE.MathUtils.degToRad(cappedFov * 0.5));
+    const neededDist = targetHalfWidth / (aspect * tanHalfFov);
+    const camZ = Math.min(16.2, Math.max(baseDist, neededDist));
+    const extraZ = camZ - baseDist;
+    this.baseCameraPos.set(0, 2.75 + extraZ * 0.14, camZ);
+    this.camera.position.copy(this.baseCameraPos);
+    this.camera.lookAt(this.cameraLookAt);
     this.camera.updateProjectionMatrix();
+  }
+
+  projectToScreen(worldPos) {
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    this._projVec.copy(worldPos).project(this.camera);
+    return {
+      x: (this._projVec.x * 0.5 + 0.5) * rect.width,
+      y: (-this._projVec.y * 0.5 + 0.5) * rect.height,
+    };
+  }
+
+  emitWorldPopup(worldPos, kind, text = '') {
+    if (!this.callbacks.onWorldPopup) return;
+    const screenPos = this.projectToScreen(worldPos);
+    this.callbacks.onWorldPopup({ ...screenPos, kind, text });
   }
 
   initPhysicsWorld() {
     this.world = new CANNON.World();
     this.world.gravity.set(0, GRAVITY, 0);
-    // NaiveBroadphase checks every body pair directly -> 100% immune to fast-ball axis-sweep misses!
     this.world.broadphase = new CANNON.NaiveBroadphase();
     this.world.allowSleep = true;
     this.world.solver.iterations = 8;
     this.world.solver.tolerance = 0.001;
 
     this.matPiece = new CANNON.Material('piece');
+    this.matRubber = new CANNON.Material('rubber');
     this.matTable = new CANNON.Material('table');
     this.matBall = new CANNON.Material('ball');
     this.matBounceBall = new CANNON.Material('bounceBall');
     this.matObstacle = new CANNON.Material('obstacle');
     this.matWall = new CANNON.Material('wall');
 
-    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matPiece, this.matTable, { friction: 0.66, restitution: 0.06 }));
+    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matPiece, this.matTable, { friction: 0.68, restitution: 0.06 }));
     this.world.addContactMaterial(new CANNON.ContactMaterial(this.matPiece, this.matPiece, { friction: 0.6, restitution: 0.08 }));
     this.world.addContactMaterial(new CANNON.ContactMaterial(this.matBall, this.matPiece, { friction: 0.25, restitution: 0.34 }));
     this.world.addContactMaterial(new CANNON.ContactMaterial(this.matBall, this.matTable, { friction: 0.3, restitution: 0.42 }));
     this.world.addContactMaterial(new CANNON.ContactMaterial(this.matBall, this.matObstacle, { friction: 0.15, restitution: 0.72 }));
     this.world.addContactMaterial(new CANNON.ContactMaterial(this.matBall, this.matWall, { friction: 0.12, restitution: 0.7 }));
+
+    // SUPER-BOUNCY PHARAOH RUBBER PHYSICS (Unlocked Lv 21+!)
+    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matRubber, this.matTable, { friction: 0.75, restitution: 0.35 }));
+    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matRubber, this.matPiece, { friction: 0.45, restitution: 0.85 }));
+    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matBall, this.matRubber, { friction: 0.05, restitution: 1.24 }));
+    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matBounceBall, this.matRubber, { friction: 0.02, restitution: 1.32 }));
 
     // High-energy billiard Ricochet bounces!
     this.world.addContactMaterial(new CANNON.ContactMaterial(this.matBounceBall, this.matWall, { friction: 0.02, restitution: 0.96 }));
@@ -324,6 +363,7 @@ export class GameEngine {
       }
     });
     this.obstacles.forEach((o) => this.scene.remove(o.mesh));
+    this.movingTables.forEach((mt) => this.scene.remove(mt.mesh));
     this.seesaws.forEach((s) => {
       this.scene.remove(s.plankMesh);
       this.scene.remove(s.fulcrumMesh);
@@ -342,6 +382,7 @@ export class GameEngine {
     this.targets = [];
     this.projectiles = [];
     this.obstacles = [];
+    this.movingTables = [];
     this.seesaws = [];
     this.portals = [];
     this.staticWalls = [];
@@ -361,6 +402,16 @@ export class GameEngine {
 
     const cfg = getLevelConfig(levelNum);
     this.levelConfig = cfg;
+    this.currentStageWidth = cfg.stageWidth || 5.8;
+    let maxHalfExtent = this.currentStageWidth * 0.5;
+    if (cfg.tables && cfg.tables.length > 0) {
+      for (const tbl of cfg.tables) {
+        const swing = tbl.motion && tbl.motion.rangeX ? tbl.motion.rangeX : 0;
+        const ext = Math.abs(tbl.x || 0) + (tbl.width || 5.2) * 0.5 + swing;
+        if (ext > maxHalfExtent) maxHalfExtent = ext;
+      }
+    }
+    this.currentStageMaxHalfExtent = maxHalfExtent;
     this.ballsLeft = cfg.balls;
     this.initialBalls = cfg.balls;
     this.selectedOrb = 'sniper';
@@ -379,37 +430,40 @@ export class GameEngine {
     this.recentClears = 0;
     this.paused = false;
 
+    this.handleResize();
+
     if (cfg.theme === 'karnak') {
       this.sunLight.color.setHex(0xffda9e);
-      this.sunLight.intensity = 2.18;
+      this.sunLight.intensity = 2.12;
       this.hemiLight.color.setHex(0xffd8b5);
       this.hemiLight.groundColor.setHex(0x523916);
-      this.hemiLight.intensity = 0.72;
+      this.hemiLight.intensity = 0.7;
     } else if (cfg.theme === 'nubia') {
       this.sunLight.color.setHex(0xfff7e6);
-      this.sunLight.intensity = 2.12;
+      this.sunLight.intensity = 2.08;
       this.hemiLight.color.setHex(0xd8f6ff);
       this.hemiLight.groundColor.setHex(0x6b5228);
-      this.hemiLight.intensity = 0.76;
+      this.hemiLight.intensity = 0.74;
     } else {
       this.sunLight.color.setHex(0xfff5e4);
-      this.sunLight.intensity = 2.08;
+      this.sunLight.intensity = 2.04;
       this.hemiLight.color.setHex(0xf0f8ff);
       this.hemiLight.groundColor.setHex(0x425924);
-      this.hemiLight.intensity = 0.76;
+      this.hemiLight.intensity = 0.72;
     }
 
-    // 1. Tables + Solid Supporting Pedestal Columns (1:1 collision coverage!)
+    // 1. Static OR Dynamic Moving Stages (Lv 51+ Gliding, Waving & Twin Counter-Moving Platforms!)
     (cfg.tables || []).forEach((tb) => {
       const thickness = 0.36;
-      const mesh = this.assets.createWoodenTableGroup(tb.width, tb.depth, thickness, tb.doubleDeck);
+      const isMoving = Boolean(tb.motion);
+      const mesh = this.assets.createWoodenTableGroup(tb.width, tb.depth, thickness, tb.doubleDeck, isMoving);
       mesh.position.set(tb.x, tb.y, tb.z);
       this.scene.add(mesh);
-      this.staticMeshes.push(mesh);
 
       const deckH = tb.doubleDeck ? thickness * 1.9 : thickness;
       const body = new CANNON.Body({
         mass: 0,
+        type: isMoving ? CANNON.Body.KINEMATIC : CANNON.Body.STATIC,
         material: this.matTable,
         collisionFilterGroup: GROUP_SOLID,
         collisionFilterMask: GROUP_SOLID | GROUP_PROJECTILE,
@@ -418,11 +472,10 @@ export class GameEngine {
       });
       body.userData = { type: 'table' };
       this.world.addBody(body);
-      this.staticBodies.push(body);
 
-      // Solid pedestal column under tabletop so low shots physically bounce off it!
       const pedBody = new CANNON.Body({
         mass: 0,
+        type: isMoving ? CANNON.Body.KINEMATIC : CANNON.Body.STATIC,
         material: this.matWall,
         collisionFilterGroup: GROUP_SOLID,
         collisionFilterMask: GROUP_SOLID | GROUP_PROJECTILE,
@@ -431,7 +484,27 @@ export class GameEngine {
       });
       pedBody.userData = { type: 'wall' };
       this.world.addBody(pedBody);
-      this.staticBodies.push(pedBody);
+
+      if (isMoving) {
+        this.movingTables.push({
+          cfg: tb,
+          motion: tb.motion,
+          deckH,
+          mesh,
+          body,
+          pedBody,
+          baseX: tb.x,
+          baseY: tb.y,
+          baseZ: tb.z,
+          currX: tb.x,
+          currY: tb.y,
+          minX: tb.x - tb.width / 2 - 0.3,
+          maxX: tb.x + tb.width / 2 + 0.3,
+        });
+      } else {
+        this.staticMeshes.push(mesh);
+        this.staticBodies.push(body, pedBody);
+      }
     });
 
     // 2. Indestructible Carved Granite Guard Walls (solid thickness + CCD-guarded!)
@@ -691,7 +764,57 @@ export class GameEngine {
       });
       colorHex = (GLASS_COLORS[p.glassColor] || GLASS_COLORS.emerald).glass;
       hp = 1;
-      if (this.levelConfig.mode === 'hunt') isMissionTarget = false;
+    } else if (p.kind === 'glassBlock') {
+      mesh = this.assets.createGlassBlockMesh(p.w, p.h, p.d, p.glassColor);
+      body = new CANNON.Body({
+        mass: 1.05,
+        material: this.matPiece,
+        shape: new CANNON.Box(new CANNON.Vec3(p.w / 2, p.h / 2, p.d / 2)),
+        linearDamping: 0.08,
+        angularDamping: 0.18,
+        sleepSpeedLimit: 0.28,
+        sleepTimeLimit: 0.35,
+      });
+      colorHex = (GLASS_COLORS[p.glassColor] || GLASS_COLORS.sapphire).glass;
+      hp = 1;
+    } else if (p.kind === 'rubberBlock') {
+      mesh = this.assets.createRubberBlockMesh(p.w, p.h, p.d, p.rubberColor);
+      body = new CANNON.Body({
+        mass: 1.85,
+        material: this.matRubber,
+        shape: new CANNON.Box(new CANNON.Vec3(p.w / 2, p.h / 2, p.d / 2)),
+        linearDamping: 0.08,
+        angularDamping: 0.18,
+        sleepSpeedLimit: 0.28,
+        sleepTimeLimit: 0.35,
+      });
+      colorHex = (RUBBER_COLORS[p.rubberColor] || RUBBER_COLORS.lime).hex;
+    } else if (p.kind === 'rubberBumper') {
+      mesh = this.assets.createRubberBumperMesh(p.radius, p.height, p.rubberColor);
+      body = new CANNON.Body({
+        mass: 2.3,
+        material: this.matRubber,
+        shape: new CANNON.Cylinder(p.radius * 1.05, p.radius * 1.05, p.height, 14),
+        linearDamping: 0.1,
+        angularDamping: 0.2,
+        sleepSpeedLimit: 0.28,
+        sleepTimeLimit: 0.35,
+      });
+      colorHex = (RUBBER_COLORS[p.rubberColor] || RUBBER_COLORS.hotpink).hex;
+    } else if (p.kind === 'giftBox') {
+      mesh = this.assets.createGiftBoxMesh(p.size || 0.74);
+      const hs = (p.size || 0.74) / 2;
+      body = new CANNON.Body({
+        mass: 1.15,
+        material: this.matPiece,
+        shape: new CANNON.Box(new CANNON.Vec3(hs, hs, hs)),
+        linearDamping: 0.08,
+        angularDamping: 0.18,
+        sleepSpeedLimit: 0.28,
+        sleepTimeLimit: 0.35,
+      });
+      colorHex = 0xffd233;
+      hp = 1;
     } else if (p.kind === 'pillar') {
       mesh = this.assets.createPharaohPillarMesh(p.radius, p.height);
       body = new CANNON.Body({
@@ -704,7 +827,6 @@ export class GameEngine {
         sleepTimeLimit: 0.35,
       });
       colorHex = 0xe8c488;
-      if (this.levelConfig.mode === 'hunt') isMissionTarget = false;
     } else if (p.kind === 'lintel') {
       mesh = this.assets.createTempleLintelMesh(p.w, p.h, p.d);
       body = new CANNON.Body({
@@ -717,11 +839,10 @@ export class GameEngine {
         sleepTimeLimit: 0.35,
       });
       colorHex = 0xe6bc78;
-      if (this.levelConfig.mode === 'hunt') isMissionTarget = false;
     } else if (p.kind === 'goldBlock') {
       mesh = this.assets.createGoldBlockMesh(p.w, p.h, p.d);
       body = new CANNON.Body({
-        mass: 5.5, // Truly heavy 24K solid gold!
+        mass: 5.5,
         material: this.matPiece,
         shape: new CANNON.Box(new CANNON.Vec3(p.w / 2, p.h / 2, p.d / 2)),
         linearDamping: 0.14,
@@ -730,7 +851,6 @@ export class GameEngine {
         sleepTimeLimit: 0.35,
       });
       colorHex = 0xffcb2b;
-      if (this.levelConfig.mode === 'hunt') isMissionTarget = false;
     } else if (p.kind === 'crystalPrism') {
       mesh = this.assets.createCrystalPrismMesh(p.radius, p.height);
       body = new CANNON.Body({
@@ -744,7 +864,6 @@ export class GameEngine {
       });
       colorHex = 0x00e5ff;
       hp = 1;
-      if (this.levelConfig.mode === 'hunt') isMissionTarget = false;
     } else if (p.kind === 'tnt') {
       mesh = this.assets.createTNTBarrelMesh(p.radius, p.height);
       body = new CANNON.Body({
@@ -758,7 +877,6 @@ export class GameEngine {
       });
       colorHex = 0xff3344;
       hp = 1;
-      if (this.levelConfig.mode === 'hunt') isMissionTarget = false;
     }
 
     body.collisionFilterGroup = GROUP_SOLID;
@@ -766,6 +884,18 @@ export class GameEngine {
     body.position.set(p.x, p.y, p.z);
     mesh.position.set(p.x, p.y, p.z);
     body.sleep();
+
+    // Bind piece cleanly to its supporting Moving Stage (if any) so towers ride smoothly until hit!
+    let homeTable = null;
+    for (const mt of this.movingTables) {
+      if (p.x >= mt.minX && p.x <= mt.maxX) {
+        homeTable = mt;
+        break;
+      }
+    }
+
+    // Playful staggered elastic entrance animation (row-ordered, snappy <= 0.12s!)
+    const spawnDelay = Math.min(0.12, Math.max(0, p.y) * 0.028);
 
     const target = {
       id: idx,
@@ -775,10 +905,15 @@ export class GameEngine {
       isMissionTarget,
       mesh,
       body,
+      homeTable,
+      hitByPlayer: false,
       cleared: false,
       removed: false,
       hitFlash: 0,
+      wobble: 0,
+      spawnAge: -spawnDelay,
       lastDamageTime: -1,
+      lastBounceTime: -1,
     };
 
     if (p.kind === 'sacredCat') {
@@ -794,11 +929,32 @@ export class GameEngine {
       const isProjectile = otherData && otherData.type === 'projectile';
       const isObstacle = otherData && otherData.type === 'obstacle';
 
-      if (relVel > 2.2) {
+      if (isProjectile || isObstacle) {
+        target.hitByPlayer = true;
+      }
+
+      // JUICY BOUNCY RUBBER REACTION (Squash-and-stretch + Pinball fling + Boing SFX!)
+      if ((target.kind === 'rubberBlock' || target.kind === 'rubberBumper') && relVel > 2.4) {
+        const now = this.elapsed;
+        if (now - target.lastBounceTime > 0.1) {
+          target.lastBounceTime = now;
+          target.wobble = 1.0;
+          const hitPos = new THREE.Vector3(body.position.x, body.position.y, body.position.z);
+          sound.playRubberBounce(Math.min(1.25, relVel / 9));
+          this.particles.burstPortalFlash(hitPos, target.colorHex);
+          if (isProjectile) {
+            // Super pinball ricochet boost into surrounding pieces!
+            ev.body.velocity.scale(1.16, ev.body.velocity);
+            ev.body.velocity.y = Math.max(ev.body.velocity.y, 4.2);
+            this.wakeNearby(body.position, 3.8);
+            this.emitWorldPopup(hitPos, 'bounce');
+            this.skillBonusCoins += 20;
+          }
+        }
+      } else if (relVel > 2.2) {
         sound.playBlockHit(relVel, target.kind);
       }
 
-      // Realistic dust + contact spark burst on direct orb impact!
       if (isProjectile && relVel > 3.5) {
         const hitPos = new THREE.Vector3(body.position.x, body.position.y, body.position.z);
         this.particles.burstContactHit(hitPos, target.colorHex, Math.min(1.4, relVel / 14));
@@ -808,11 +964,13 @@ export class GameEngine {
         }
       }
 
-      if (target.kind === 'tnt' && (isProjectile || relVel > 6.4)) {
+      if (target.kind === 'giftBox' && (isProjectile || isObstacle || relVel > 4.2)) {
+        this.smashGiftBox(target);
+      } else if (target.kind === 'tnt' && (isProjectile || relVel > 6.4)) {
         this.detonateTNT(target);
       } else if (target.kind === 'scarabTarget' && (isProjectile || relVel > 4.8)) {
         this.collectScarabTarget(target);
-      } else if (target.kind === 'glassBottle' && (isProjectile || isObstacle || relVel > 4.4)) {
+      } else if ((target.kind === 'glassBottle' || target.kind === 'glassBlock') && (isProjectile || isObstacle || relVel > 4.4)) {
         this.shatterGlassBottle(target);
       } else if (target.kind === 'crystalPrism' && (isProjectile || relVel > 6.5)) {
         this.detonateCrystalPrism(target);
@@ -1223,7 +1381,10 @@ export class GameEngine {
       const dx = t.body.position.x - centerVec3.x;
       const dy = t.body.position.y - centerVec3.y;
       const dz = t.body.position.z - centerVec3.z;
-      if (dx * dx + dy * dy + dz * dz <= r2) t.body.wakeUp();
+      if (dx * dx + dy * dy + dz * dz <= r2) {
+        t.hitByPlayer = true;
+        t.body.wakeUp();
+      }
     }
   }
 
@@ -1285,6 +1446,37 @@ export class GameEngine {
     this.checkWinCondition();
   }
 
+  // INTERACTIVE GOLDEN GIFT BOX SMASH -> Flying Gold Coins + Confetti + Instant Bonus!
+  smashGiftBox(target) {
+    if (target.removed || target.cleared) return;
+    target.cleared = true;
+    target.removed = true;
+    if (target.isMissionTarget) this.clearedTargets += 1;
+    this.piecesSmashedThisRun += 1;
+
+    const pos = new THREE.Vector3(target.body.position.x, target.body.position.y, target.body.position.z);
+    this.scene.remove(target.mesh);
+    this.queueBodyRemoval(target.body);
+
+    this.particles.burstPortalFlash(pos, 0xffe44d);
+    this.particles.burstConfetti(pos, 24, 5.8);
+    this.particles.burstSparkles(pos, 0xffe44d, 16);
+    this.wakeNearby(target.body.position, 3.2);
+    this.shakeAmount = Math.max(this.shakeAmount, 0.12);
+    sound.playGiftOpen();
+
+    const bonus = 150;
+    this.skillBonusCoins += bonus;
+    const screenPos = this.projectToScreen(pos);
+    if (this.callbacks.onGiftBoxSmashed) {
+      this.callbacks.onGiftBoxSmashed(screenPos, bonus);
+    }
+    this.emitWorldPopup(pos, 'gift', `+${bonus}`);
+    this.registerClearCombo(pos);
+    this.notifyHud();
+    this.checkWinCondition();
+  }
+
   shatterGlassBottle(target) {
     if (target.removed || target.cleared) return;
     target.cleared = true;
@@ -1296,10 +1488,11 @@ export class GameEngine {
     this.scene.remove(target.mesh);
     this.queueBodyRemoval(target.body);
 
-    this.particles.burstGlassShatter(pos, target.colorHex, 20);
-    this.wakeNearby(target.body.position, 3.6);
+    this.particles.burstGlassShatter(pos, target.colorHex, 16);
+    this.wakeNearby(target.body.position, 3.8);
     this.shakeAmount = Math.max(this.shakeAmount, 0.08);
     sound.playGlassBreak();
+    this.emitWorldPopup(pos, 'glass');
     this.registerClearCombo(pos);
     this.notifyHud();
     this.checkWinCondition();
@@ -1316,7 +1509,7 @@ export class GameEngine {
     this.scene.remove(target.mesh);
     this.queueBodyRemoval(target.body);
 
-    this.particles.burstGlassShatter(pos, 0x00eeff, 20);
+    this.particles.burstGlassShatter(pos, 0x00eeff, 18);
     this.applyRadialBlast(pos, 2.35, 16, true, 0x00eeff);
     this.registerClearCombo(pos);
     this.notifyHud();
@@ -1365,7 +1558,7 @@ export class GameEngine {
 
     if (this.callbacks.onBlastTriggered) this.callbacks.onBlastTriggered();
     this.hitStopTimer = 0.035;
-    // Balanced tactical blast (radius 2.25, force 15.5) — thrilling WITHOUT wiping whole levels!
+    this.emitWorldPopup(pos, 'boom');
     this.applyRadialBlast(pos, 2.25, 15.5, true);
     this.registerClearCombo(pos);
     this.notifyHud();
@@ -1383,6 +1576,7 @@ export class GameEngine {
       const diff = p.clone().sub(origin);
       const dist = diff.length();
       if (dist < radius) {
+        t.hitByPlayer = true;
         t.body.wakeUp();
         const falloff = 1 - dist / radius;
 
@@ -1390,7 +1584,11 @@ export class GameEngine {
           setTimeout(() => this.detonateTNT(t), 95);
           continue;
         }
-        if (t.kind === 'glassBottle' && dist < radius * 0.9) {
+        if (t.kind === 'giftBox' && dist < radius * 0.92) {
+          this.smashGiftBox(t);
+          continue;
+        }
+        if ((t.kind === 'glassBottle' || t.kind === 'glassBlock') && dist < radius * 0.9) {
           this.shatterGlassBottle(t);
           continue;
         }
@@ -1521,6 +1719,52 @@ export class GameEngine {
 
   setPaused(flag) {
     this.paused = flag;
+  }
+
+  // MOVING DYNAMIC STAGES (Lv 51 → 1,000,000): Gliding, Waving, Orbiting & Twin Counter-Moving Platforms!
+  stepMovingTables(simTime, stepDt) {
+    if (this.movingTables.length === 0) return;
+    const invDt = stepDt > 0 ? 1 / stepDt : 0;
+
+    for (const mt of this.movingTables) {
+      const m = mt.motion;
+      const phase = m.phase || 0;
+      const ang = simTime * m.speed + phase;
+
+      let newX = mt.baseX;
+      let newY = mt.baseY;
+
+      if (m.kind === 'slideX') {
+        newX = mt.baseX + Math.sin(ang) * m.rangeX;
+      } else if (m.kind === 'wave') {
+        newX = mt.baseX + Math.sin(ang) * m.rangeX;
+        newY = mt.baseY + Math.sin(ang * 2) * (m.rangeY || 0.25);
+      } else if (m.kind === 'orbit') {
+        newX = mt.baseX + Math.sin(ang) * m.rangeX;
+        newY = mt.baseY + Math.cos(ang) * (m.rangeY || 0.28);
+      }
+
+      const dx = newX - mt.currX;
+      const dy = newY - mt.currY;
+      mt.currX = newX;
+      mt.currY = newY;
+
+      mt.mesh.position.set(newX, newY, mt.baseZ);
+      mt.body.position.set(newX, newY - mt.deckH / 2, mt.baseZ);
+      mt.body.velocity.set(dx * invDt, dy * invDt, 0);
+      mt.pedBody.position.set(newX, newY - mt.deckH - 1.25, mt.baseZ);
+      mt.pedBody.velocity.set(dx * invDt, dy * invDt, 0);
+
+      // Carry resting unbroken tower pieces smoothly with the moving stage until struck by player!
+      for (let i = 0; i < this.targets.length; i++) {
+        const t = this.targets[i];
+        if (t.removed || t.cleared || t.homeTable !== mt) continue;
+        if (!t.hitByPlayer || t.body.sleepState === CANNON.Body.SLEEPING) {
+          t.body.position.x += dx;
+          t.body.position.y += dy;
+        }
+      }
+    }
   }
 
   stepObstacles(simTime) {
@@ -1741,6 +1985,7 @@ export class GameEngine {
       const stepDt = dt / numSubsteps;
       for (let s = 0; s < numSubsteps; s++) {
         this.simElapsed += stepDt;
+        this.stepMovingTables(this.simElapsed, stepDt);
         this.stepObstacles(this.simElapsed);
         // Keep Horus Rockets laser-straight inside every substep!
         for (let k = 0; k < this.projectiles.length; k++) {
@@ -1767,12 +2012,39 @@ export class GameEngine {
       t.mesh.position.copy(t.body.position);
       t.mesh.quaternion.copy(t.body.quaternion);
 
-      if (t.hitFlash > 0) {
+      // 1. Snappy Staggered Elastic Pop-In Entrance Animation (0.22s juicy bounce!)
+      let sx = 1;
+      let sy = 1;
+      let sz = 1;
+      if (t.spawnAge < 0.22) {
+        t.spawnAge += rawDt;
+        if (t.spawnAge <= 0) {
+          sx = sy = sz = 0.72;
+        } else {
+          const u = Math.min(1, t.spawnAge / 0.22);
+          // Smooth 0.72 -> 1.07 -> 1.00 elastic pop!
+          const sc = u < 0.6
+            ? 0.72 + (u / 0.6) * 0.35
+            : 1.07 - ((u - 0.6) / 0.4) * 0.07;
+          sx = sy = sz = sc;
+        }
+      } else if (t.wobble > 0) {
+        // 2. Juicy Rubber Squash-and-Stretch Oscillation!
+        t.wobble = Math.max(0, t.wobble - rawDt * 2.4);
+        const w = Math.sin(t.wobble * Math.PI * 5) * t.wobble * 0.24;
+        sx = 1 + w;
+        sy = 1 - w * 1.15;
+        sz = 1 + w;
+      } else if (t.hitFlash > 0) {
         t.hitFlash -= rawDt;
-        const s = 1 + Math.sin((t.hitFlash / 0.14) * Math.PI) * 0.12;
-        t.mesh.scale.setScalar(s);
-        if (t.hitFlash <= 0) t.mesh.scale.setScalar(1);
+        const f = 1 + Math.sin((Math.max(0, t.hitFlash) / 0.14) * Math.PI) * 0.12;
+        sx = sy = sz = f;
+      } else if (t.kind === 'giftBox' && !t.cleared) {
+        // 3. Inviting Golden Gift Box Shimmer Pulse!
+        const gPulse = 1 + Math.sin(this.elapsed * 5.2 + t.id) * 0.055;
+        sx = sy = sz = gPulse;
       }
+      t.mesh.scale.set(sx, sy, sz);
 
       // Check if Sacred Golden Cat fell off the table -> MISSION FAILED!
       if (t.kind === 'sacredCat' && t.body.position.y < -1.2 && !this.outcome) {

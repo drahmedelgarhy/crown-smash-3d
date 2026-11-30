@@ -2,24 +2,23 @@ import { store } from './state/Store.js';
 import { sound } from './audio/SoundEngine.js';
 import { GameEngine } from './game/GameEngine.js';
 import { CANNON_SKINS } from './game/AssetFactory.js';
-import { getLevelConfig, getChapterInfo, MAX_LEVEL } from './game/Levels.js';
+import { getLevelConfig, getChapterInfo, getCycleUnlock, MAX_LEVEL } from './game/Levels.js';
 import { LANGUAGES, createTranslator } from './i18n/Translations.js';
 
 const t = createTranslator(() => store.state.lang);
 
-// Exact 10 Stepping-Stone Coordinates along the painted winding S-curve road in egy_map_road.jpg!
-// Goes bottom Oasis (node 1) → Nile Bridge → Nubian Village → Dunes → Pyramids & Sphinx (node 10 Citadel!)
+// 10 Cleanly Spaced Stepping-Stone Coordinates tracing the painted winding road in egy_map_road.jpg!
 const ROAD_SPOTS = [
-  { x: 50.0, y: 84.5 }, // 1 — Bottom Oasis Fork
-  { x: 70.5, y: 78.0 }, // 2 — Palm Curve
-  { x: 75.5, y: 69.5 }, // 3 — Eastern Bend
-  { x: 50.5, y: 65.8 }, // 4 — Southern Dune Road
-  { x: 26.5, y: 63.2 }, // 5 — Before Nile Bridge (Hard)
-  { x: 30.5, y: 44.5 }, // 6 — Past Nile Bridge & Nubian Village
-  { x: 49.5, y: 38.2 }, // 7 — Mid Desert Ridge
-  { x: 67.5, y: 32.5 }, // 8 — Upper Dunes Turn
-  { x: 34.5, y: 29.8 }, // 9 — Approach to Pyramids
-  { x: 51.5, y: 22.8 }, // 10 — Grand Citadel before Sphinx & Karnak!
+  { x: 50.0, y: 80.2, cpX: 65, cpY: 79 }, // 1 — Bottom Oasis Fork (clean gap above pager!)
+  { x: 70.5, y: 74.6, cpX: 78, cpY: 71 }, // 2 — Palm Curve
+  { x: 75.5, y: 66.8, cpX: 65, cpY: 63 }, // 3 — Eastern Bend
+  { x: 50.5, y: 63.6, cpX: 37, cpY: 63 }, // 4 — Southern Dune Road
+  { x: 26.8, y: 60.6, cpX: 43, cpY: 51 }, // 5 — Before Nile Bridge -> curves across stone bridge!
+  { x: 30.2, y: 44.2, cpX: 37, cpY: 40 }, // 6 — Past Nile Bridge & Nubian Village
+  { x: 49.0, y: 38.0, cpX: 60, cpY: 36 }, // 7 — Mid Desert Ridge
+  { x: 66.8, y: 32.4, cpX: 52, cpY: 27 }, // 8 — Upper Dunes Turn
+  { x: 34.5, y: 29.4, cpX: 39, cpY: 23 }, // 9 — Approach to Pyramids
+  { x: 51.5, y: 22.4 },                   // 10 — Grand Citadel before Sphinx & Karnak
 ];
 
 // ==================== DOM ELEMENTS ====================
@@ -29,8 +28,14 @@ const screens = {
   game: document.getElementById('screen-game'),
 };
 
+const appFrame = document.getElementById('app-frame');
+const flyingCoinsLayer = document.getElementById('flying-coins-layer');
+const rewardToast = document.getElementById('reward-toast');
+const worldFxLayer = document.getElementById('world-fx-layer');
+
 const loadingBarFill = document.getElementById('loading-bar-fill');
 const lobbyCoins = document.getElementById('lobby-coins');
+const coinsPillBtn = document.getElementById('btn-coins-quick');
 const hudStreakNum = document.getElementById('hud-streak-num');
 const langQuickCode = document.getElementById('lang-quick-code');
 const lobbyPlayLabel = document.getElementById('lobby-play-label');
@@ -38,7 +43,7 @@ const lobbyPlaySub = document.getElementById('lobby-play-sub');
 const lobbySuperHard = document.getElementById('lobby-super-hard');
 const dotMissions = document.getElementById('dot-missions');
 const dotDaily = document.getElementById('dot-daily');
-const badgeChestTag = document.getElementById('badge-chest-tag');
+const dotMapChests = document.getElementById('dot-map-chests');
 
 // Gameplay HUD
 const gameBgImg = document.getElementById('game-bg-img');
@@ -49,6 +54,7 @@ const gameLevelBadge = document.getElementById('game-level-badge');
 const gameLeftBadge = document.getElementById('game-left-badge');
 const gameWorldSub = document.getElementById('game-world-sub');
 const gameProgressFill = document.getElementById('game-progress-fill');
+const movingStagePill = document.getElementById('moving-stage-pill');
 const splitAirPrompt = document.getElementById('split-air-prompt');
 const comboBanner = document.getElementById('combo-banner');
 const boosterActiveBanner = document.getElementById('booster-active-banner');
@@ -76,11 +82,12 @@ let prelevelTargetId = 1;
 let prelevelSelectedBooster = null;
 let leaderboardScope = 'GLOBAL';
 let shopSubTab = 'boosters';
-let mapPageStart = 1; // Scenic Journey Map shows 10 milestones per illustrated road (1–10, 11–20, ... up to 100,000!)
+let mapPageStart = 1;
 let lastHud = null;
 let settingsInGame = false;
 let fireworksRaf = null;
 let comboTimer = null;
+let toastTimer = null;
 
 function hexToCss(num) {
   return `#${num.toString(16).padStart(6, '0')}`;
@@ -92,6 +99,74 @@ function getDiffLabelKey(cfg) {
   if (cfg.difficulty === 'medium') return 'diffMedium';
   if (cfg.difficulty === 'normal') return 'diffNormal';
   return 'diffEasy';
+}
+
+// ==================== JUICY GLOBAL REWARD ANIMATIONS (Flying Coins + Floating Popups + Toast!) ====================
+function showRewardToast(text) {
+  clearTimeout(toastTimer);
+  rewardToast.textContent = text;
+  rewardToast.classList.remove('hidden');
+  rewardToast.style.animation = 'none';
+  void rewardToast.offsetWidth;
+  rewardToast.style.animation = '';
+  toastTimer = setTimeout(() => rewardToast.classList.add('hidden'), 2100);
+}
+
+function spawnFlyingCoins(originX, originY, count = 8) {
+  if (!flyingCoinsLayer) return;
+  const frameRect = appFrame.getBoundingClientRect();
+  const targetRect = coinsPillBtn ? coinsPillBtn.getBoundingClientRect() : null;
+
+  const endX = targetRect && activeScreen === 'lobby'
+    ? targetRect.left - frameRect.left + targetRect.width * 0.45
+    : frameRect.width * 0.5;
+  const endY = targetRect && activeScreen === 'lobby'
+    ? targetRect.top - frameRect.top + targetRect.height * 0.5
+    : 34;
+
+  for (let i = 0; i < count; i++) {
+    const img = document.createElement('img');
+    img.src = './assets/icons/ico_coin.png';
+    img.className = 'flying-coin';
+    const spreadX = (Math.random() - 0.5) * 70;
+    const spreadY = (Math.random() - 0.5) * 50;
+    img.style.left = `${originX}px`;
+    img.style.top = `${originY}px`;
+    img.style.setProperty('--sx', `${spreadX}px`);
+    img.style.setProperty('--sy', `${spreadY}px`);
+    img.style.setProperty('--dx', `${endX - originX}px`);
+    img.style.setProperty('--dy', `${endY - originY}px`);
+    img.style.animationDelay = `${i * 42}ms`;
+    flyingCoinsLayer.appendChild(img);
+    setTimeout(() => img.remove(), 900 + i * 42);
+  }
+
+  if (coinsPillBtn && activeScreen === 'lobby') {
+    setTimeout(() => {
+      coinsPillBtn.classList.remove('coin-bump');
+      void coinsPillBtn.offsetWidth;
+      coinsPillBtn.classList.add('coin-bump');
+    }, 450);
+  }
+}
+
+function spawnWorldPopup({ x, y, kind, text }) {
+  if (!worldFxLayer) return;
+  const el = document.createElement('div');
+  el.className = `world-fx-pop fx-${kind}`;
+
+  if (kind === 'glass') el.textContent = t('fxGlass');
+  else if (kind === 'bounce') el.textContent = t('fxBounce');
+  else if (kind === 'boom') el.textContent = t('fxBoom');
+  else if (kind === 'gift') el.textContent = `${t('fxGift')} ${text || '+150'}`;
+  else el.textContent = text || '';
+
+  const clampedX = Math.max(58, Math.min(appFrame.clientWidth - 58, x));
+  const clampedY = Math.max(115, Math.min(appFrame.clientHeight - 130, y));
+  el.style.left = `${clampedX}px`;
+  el.style.top = `${clampedY}px`;
+  worldFxLayer.appendChild(el);
+  setTimeout(() => el.remove(), 980);
 }
 
 // ==================== MULTI-LANGUAGE & RTL ENGINE ====================
@@ -155,6 +230,7 @@ function showScreen(name) {
   if (name === 'lobby') {
     stopFireworks();
     splitAirPrompt.classList.add('hidden');
+    if (worldFxLayer) worldFxLayer.innerHTML = '';
     if (engine) engine.stop();
     refreshLobbyUI();
   }
@@ -183,12 +259,13 @@ function ensureEngine() {
     onSplitPrompt: (show) => {
       splitAirPrompt.classList.toggle('hidden', !show);
     },
-    onSkillShot: (i18nKey) => {
-      showComboBanner(t(i18nKey));
+    onWorldPopup: (info) => spawnWorldPopup(info),
+    onGiftBoxSmashed: (screenPos, bonus) => {
+      store.addCoins(bonus);
+      spawnFlyingCoins(screenPos.x, screenPos.y, 9);
     },
-    onComboKey: (i18nKey) => {
-      showComboBanner(t(i18nKey));
-    },
+    onSkillShot: (i18nKey) => showComboBanner(t(i18nKey)),
+    onComboKey: (i18nKey) => showComboBanner(t(i18nKey)),
     onFloatingText: (text) => showComboBanner(text),
     onLevelWin: (res) => {
       const reward = store.recordLevelWin(
@@ -210,14 +287,19 @@ function ensureEngine() {
   return engine;
 }
 
-// ==================== SCULPTED ROYAL PRE-LEVEL POPUP ====================
+// ==================== SCULPTED ROYAL PRE-LEVEL POPUP WITH CYCLE UNLOCK SHOWCASE ====================
 function openPreLevelModal(rawLevelNum, silent = false) {
   const levelNum = Math.max(1, Math.min(MAX_LEVEL, Math.floor(rawLevelNum)));
-  if (!silent) sound.playButton();
+  const cfg = getLevelConfig(levelNum);
+  const unlock = cfg.unlock || getCycleUnlock(levelNum);
+
+  if (!silent) {
+    if (unlock.isDebut) sound.playUnlockFanfare();
+    else sound.playButton();
+  }
   prelevelTargetId = levelNum;
   if (!silent) prelevelSelectedBooster = null;
 
-  const cfg = getLevelConfig(levelNum);
   document.getElementById('prelevel-title').textContent = `${t('levelLabel')} ${levelNum.toLocaleString()}`;
 
   const diffBadge = document.getElementById('prelevel-diff-badge');
@@ -227,6 +309,18 @@ function openPreLevelModal(rawLevelNum, silent = false) {
   document.getElementById('prelevel-world-line').textContent = t(cfg.worldKey);
   document.getElementById('prelevel-balls-val').textContent = String(cfg.balls);
   document.getElementById('prelevel-pieces-val').textContent = String(cfg.pieces ? cfg.pieces.length : 10);
+
+  // Showcase Cycle Material / New Unlock Strip!
+  const unlockStrip = document.getElementById('prelevel-unlock-strip');
+  const unlockIco = document.getElementById('prelevel-unlock-ico');
+  const unlockNewTag = document.getElementById('prelevel-new-tag');
+  const unlockDesc = document.getElementById('prelevel-unlock-desc');
+  if (unlockStrip) {
+    unlockIco.src = unlock.icon;
+    unlockDesc.textContent = t(unlock.key);
+    unlockNewTag.classList.toggle('hidden', !unlock.isDebut);
+    unlockStrip.classList.toggle('is-debut', Boolean(unlock.isDebut));
+  }
 
   ['star', 'mega', 'rocket'].forEach((k) => {
     const qty = store.state.boosters[k] || 0;
@@ -252,11 +346,15 @@ function startLevel(rawLevelNum, startBooster = null) {
   modalLose.classList.add('hidden');
   modalSettings.classList.add('hidden');
   splitAirPrompt.classList.add('hidden');
+  if (worldFxLayer) worldFxLayer.innerHTML = '';
   stopFireworks();
 
   activeLevelId = levelNum;
   const cfg = getLevelConfig(levelNum);
   gameBgImg.src = cfg.bg;
+  if (movingStagePill) {
+    movingStagePill.classList.toggle('hidden', !cfg.hasMovingStage);
+  }
 
   showScreen('game');
   const eng = ensureEngine();
@@ -290,7 +388,6 @@ function updateGameHud(hud) {
   const pct = hud.total > 0 ? ((hud.total - hud.remaining) / hud.total) * 100 : 0;
   gameProgressFill.style.width = `${Math.min(100, Math.round(pct))}%`;
 
-  // Slim top tactical ammo chip bar (Classic / Split / Heavy)
   const counts = hud.tacticalCounts || { split: 0, heavy: 0 };
   ['split', 'heavy'].forEach((orb) => {
     const qtyEl = document.getElementById(`tqty-${orb}`);
@@ -305,7 +402,6 @@ function updateGameHud(hud) {
     btn.classList.toggle('active', isSel);
   });
 
-  // 4 Corner Boosters
   document.querySelectorAll('.booster-btn').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.booster === hud.activeBooster);
   });
@@ -347,6 +443,12 @@ function showComboBanner(text) {
 }
 
 // ==================== LOBBY REFRESH ====================
+function hasAnyClaimableMapChest() {
+  return store.state.completedLevels.some(
+    (lv) => lv % 5 === 0 && !store.state.claimedMapChests.includes(lv)
+  );
+}
+
 function refreshLobbyUI() {
   const s = store.state;
   lobbyCoins.textContent = s.coins.toLocaleString();
@@ -359,14 +461,15 @@ function refreshLobbyUI() {
 
   dotMissions.classList.toggle('hidden', !store.hasUnclaimedMissions());
   dotDaily.classList.toggle('hidden', !store.canClaimDailyGift());
-  badgeChestTag.textContent = `${t('chestTag')} ${s.chestProgress}/5`;
+  if (dotMapChests) dotMapChests.classList.toggle('hidden', !hasAnyClaimableMapChest());
 
   refreshSettingsButtons();
 }
 
-// ==================== SCENIC ILLUSTRATED WINDING JOURNEY MAP (1 → 100,000!) ====================
+// ==================== INTERACTIVE LIVING 1,000,000-LEVEL JOURNEY MAP ====================
 function renderScenicMap() {
   const container = document.getElementById('map-road-nodes');
+  const svg = document.getElementById('map-path-svg');
   const unlockPill = document.getElementById('chapter-unlock-pill');
   const rangeLabel = document.getElementById('map-range-label');
   const prevBtn = document.getElementById('btn-map-prev');
@@ -376,17 +479,38 @@ function renderScenicMap() {
   mapPageStart = Math.max(1, Math.min(MAX_LEVEL - 9, Math.floor((mapPageStart - 1) / 10) * 10 + 1));
   const pageEnd = Math.min(MAX_LEVEL, mapPageStart + 9);
   const chInfo = getChapterInfo(mapPageStart);
-  const chapTabIdx = chInfo.theme === 'giza' ? 0 : chInfo.theme === 'nubia' ? 1 : 2;
+  const unlockInfo = getCycleUnlock(mapPageStart);
 
-  document.querySelectorAll('.chap-tab').forEach((tab) => {
-    tab.classList.toggle('active', Number(tab.dataset.chap) === chapTabIdx);
+  // Highlight active Era Pill
+  document.querySelectorAll('.era-pill').forEach((pill) => {
+    const s = Number(pill.dataset.start);
+    let active = false;
+    if (s === 999991) active = mapPageStart >= 500000;
+    else if (s === 9991) active = mapPageStart >= 5000 && mapPageStart < 500000;
+    else if (s === 51) active = mapPageStart >= 51 && mapPageStart < 5000;
+    else active = mapPageStart >= s && mapPageStart <= s + 9;
+    pill.classList.toggle('active', active);
   });
 
-  const unlockKey = chapTabIdx === 0 ? 'ch1Unlock' : chapTabIdx === 1 ? 'ch2Unlock' : 'ch3Unlock';
-  unlockPill.textContent = `${t(chInfo.worldKey)} • ${t(unlockKey)}`;
+  unlockPill.textContent = `${t(chInfo.worldKey)} • ${t(unlockInfo.key)}`;
   rangeLabel.textContent = `${mapPageStart.toLocaleString()} – ${pageEnd.toLocaleString()}`;
   prevBtn.disabled = mapPageStart <= 1;
   nextBtn.disabled = pageEnd >= MAX_LEVEL;
+
+  // Draw Glowing Animated SVG Road Connectors linking all 10 stepping stones!
+  if (svg) {
+    let pathsHtml = '';
+    for (let i = 0; i < ROAD_SPOTS.length - 1; i++) {
+      const a = ROAD_SPOTS[i];
+      const b = ROAD_SPOTS[i + 1];
+      const lvA = mapPageStart + i;
+      const doneSeg = store.state.completedLevels.includes(lvA);
+      const midX = a.cpX !== undefined ? a.cpX : (a.x + b.x) / 2;
+      const midY = a.cpY !== undefined ? a.cpY : (a.y + b.y) / 2;
+      pathsHtml += `<path d="M ${a.x} ${a.y} Q ${midX} ${midY} ${b.x} ${b.y}" class="map-seg ${doneSeg ? 'seg-done' : 'seg-todo'}" />`;
+    }
+    svg.innerHTML = pathsHtml;
+  }
 
   container.innerHTML = '';
 
@@ -411,24 +535,65 @@ function renderScenicMap() {
     btn.style.top = `${spot.y}%`;
     btn.setAttribute('aria-label', `${t('levelLabel')} ${lv}`);
 
-    const crownHtml = cfg.superHard
+    // Animated Pharaoh Cub Avatar Pin bouncing live right over the player's current level!
+    const topPinHtml = isCurrent
+      ? `<span class="map-hero-pin"><img src="./assets/egy_avatar.jpg" alt="" /></span>`
+      : cfg.superHard
       ? `<img src="./assets/icons/ico_trophy.png" alt="" class="road-node-crown" />`
-      : isCurrent
-      ? `<img src="./assets/icons/ico_flame.png" alt="" class="road-node-crown" />`
       : '';
 
     const starsHtml = done
       ? `<span class="road-node-stars">${[1, 2, 3].map((s) => `<span class="road-star-dot ${s <= earnedStars ? '' : 'off'}"></span>`).join('')}</span>`
       : '';
 
+    const numCls = lv >= 100000 ? 'tiny-num' : lv >= 1000 ? 'compact-num' : '';
+
     btn.innerHTML = `
-      ${crownHtml}
-      <span class="road-node-num ${lv >= 1000 ? 'compact-num' : ''}">${lv}</span>
+      ${topPinHtml}
+      <span class="road-node-num ${numCls}">${lv.toLocaleString()}</span>
       ${starsHtml}
     `;
 
     btn.addEventListener('click', () => openPreLevelModal(lv));
     container.appendChild(btn);
+
+    // Interactive Clickable Milestone Gift Chest right next to Lv 5 & Lv 10 on EVERY page!
+    if (idx === 4 || idx === 9) {
+      const claimed = store.state.claimedMapChests.includes(lv);
+      const ready = store.canClaimMapChest(lv);
+      const chestBtn = document.createElement('button');
+      chestBtn.className = `map-chest-btn ${ready ? 'ready' : claimed ? 'claimed' : 'locked'}`;
+      chestBtn.style.left = `${idx === 4 ? spot.x - 14.5 : spot.x + 19.5}%`;
+      chestBtn.style.top = `${spot.y - 1.2}%`;
+      chestBtn.setAttribute('aria-label', `Gift Chest ${lv}`);
+      chestBtn.innerHTML = `
+        <img src="./assets/icons/ico_chest.png" alt="Gift Chest" />
+        ${ready ? '<span class="chest-notif">!</span>' : claimed ? '<span class="chest-done-mark">✓</span>' : ''}
+      `;
+
+      chestBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (ready) {
+          const res = store.claimMapChest(lv);
+          if (res) {
+            sound.playGiftOpen();
+            const frameRect = appFrame.getBoundingClientRect();
+            const r = chestBtn.getBoundingClientRect();
+            spawnFlyingCoins(r.left - frameRect.left + r.width / 2, r.top - frameRect.top + r.height / 2, 12);
+            showRewardToast(`+${res.coins} ${t('goldUnit')} • +${res.boosterQty} ★`);
+            refreshLobbyUI();
+            renderScenicMap();
+          }
+        } else if (claimed) {
+          sound.playButton();
+          showRewardToast(t('mapChestClaimed', { n: lv }));
+        } else {
+          sound.playButton();
+          showRewardToast(t('mapChestLocked', { n: lv }));
+        }
+      });
+      container.appendChild(chestBtn);
+    }
   }
 }
 
@@ -501,7 +666,7 @@ function renderShop() {
             if (engine) engine.setCannonSkin(skin.id);
             renderShop();
           } else if (store.buyCannon(skin.id, skin.cost)) {
-            sound.playCoin();
+            sound.playGiftOpen();
             if (engine) engine.setCannonSkin(skin.id);
             refreshLobbyUI();
             renderShop();
@@ -528,9 +693,12 @@ function renderShop() {
     </div>
     <button class="btn-glossy-orange shop-buy-btn">+300 <img src="./assets/icons/ico_coin.png" alt="" class="btn-coin-tiny" /></button>
   `;
-  bonusRow.querySelector('button').addEventListener('click', () => {
+  bonusRow.querySelector('button').addEventListener('click', (e) => {
     sound.playCoin();
     store.addCoins(300);
+    const frameRect = appFrame.getBoundingClientRect();
+    const r = e.currentTarget.getBoundingClientRect();
+    spawnFlyingCoins(r.left - frameRect.left + r.width / 2, r.top - frameRect.top + r.height / 2, 8);
     refreshLobbyUI();
   });
   container.appendChild(bonusRow);
@@ -556,6 +724,7 @@ function renderShop() {
         } else {
           store.addBooster(item.id, item.qty);
         }
+        showRewardToast(t(item.titleKey));
         refreshLobbyUI();
       } else {
         sound.playLoseJingle();
@@ -586,7 +755,7 @@ function renderLeaderboard() {
   });
 }
 
-// ==================== DAILY GIFT 9-CARD PICKER ====================
+// ==================== DAILY GIFT 9-CARD PICKER WITH FLYING COINS ====================
 function buildDailyPool() {
   const g = t('goldUnit');
   return [
@@ -630,14 +799,17 @@ function openDailyGiftModal() {
       if (picked) return;
       picked = true;
       sound.playCardFlip();
-      setTimeout(() => sound.playCoin(), 140);
+      setTimeout(() => sound.playGiftOpen(), 130);
       store.claimDailyGift(reward);
+      const frameRect = appFrame.getBoundingClientRect();
+      const r = card.getBoundingClientRect();
+      spawnFlyingCoins(r.left - frameRect.left + r.width / 2, r.top - frameRect.top + r.height / 2, 10);
       refreshLobbyUI();
 
       grid.querySelectorAll('.mystery-card').forEach((c, i) => {
-        const r = shuffled[i];
+        const rItem = shuffled[i];
         c.classList.add('revealed', i === idx ? 'picked' : 'dimmed');
-        c.innerHTML = `<img src="${r.icon}" alt="" class="mc-art-ico" /><span class="mc-val">${r.label}</span>`;
+        c.innerHTML = `<img src="${rItem.icon}" alt="" class="mc-art-ico" /><span class="mc-val">${rItem.label}</span>`;
       });
 
       sub.textContent = `${t('dailyWon')} ${reward.label}`;
@@ -684,7 +856,10 @@ function renderMissions() {
       btn.addEventListener('click', () => {
         const earned = store.claimMission(m.id);
         if (earned > 0) {
-          sound.playCoin();
+          sound.playGiftOpen();
+          const frameRect = appFrame.getBoundingClientRect();
+          const r = btn.getBoundingClientRect();
+          spawnFlyingCoins(r.left - frameRect.left + r.width / 2, r.top - frameRect.top + r.height / 2, 10);
           renderMissions();
           refreshLobbyUI();
         }
@@ -827,13 +1002,13 @@ function stopFireworks() {
 
 // ==================== WIRE UP ALL UI EVENTS ====================
 function bindUIEvents() {
-  // Primary Play Button opens Sculpted Royal Pre-Level Popup (just like Royal Smash!)
   document.getElementById('btn-play-current').addEventListener('click', () => openPreLevelModal(store.state.currentLevel));
 
-  // Quick Showcase Medallions
+  // Instant Discovery Shortcuts for Citadel (Lv10), Glass (Lv11), Rubber (Lv21), Moving Stage (Lv51)!
   document.getElementById('btn-quick-boss').addEventListener('click', () => openPreLevelModal(10));
-  document.getElementById('btn-quick-ch2').addEventListener('click', () => openPreLevelModal(51));
-  document.getElementById('btn-quick-ch3').addEventListener('click', () => openPreLevelModal(101));
+  document.getElementById('btn-quick-glass').addEventListener('click', () => openPreLevelModal(11));
+  document.getElementById('btn-quick-rubber').addEventListener('click', () => openPreLevelModal(21));
+  document.getElementById('btn-quick-moving').addEventListener('click', () => openPreLevelModal(51));
 
   // Pre-Level Popup Actions
   document.getElementById('btn-close-prelevel').addEventListener('click', () => {
@@ -860,7 +1035,6 @@ function bindUIEvents() {
   document.getElementById('btn-open-missions').addEventListener('click', openMissionsModal);
   document.getElementById('btn-open-profile').addEventListener('click', openProfileModal);
   document.getElementById('btn-lobby-settings').addEventListener('click', () => openSettingsModal(false));
-  document.getElementById('btn-open-chest-info').addEventListener('click', openMissionsModal);
   document.getElementById('btn-coins-quick').addEventListener('click', () => {
     sound.playButton();
     openTab('shop');
@@ -903,12 +1077,11 @@ function bindUIEvents() {
     });
   });
 
-  // Scenic Journey Map Chapter Tabs & 10-Level Stage Pager
-  document.querySelectorAll('.chap-tab').forEach((tab) => {
-    tab.addEventListener('click', () => {
+  // Scrollable Era Quick-Jump Strip (1..1,000,000!)
+  document.querySelectorAll('.era-pill').forEach((pill) => {
+    pill.addEventListener('click', () => {
       sound.playButton();
-      const ch = Number(tab.dataset.chap);
-      mapPageStart = ch * 50 + 1;
+      mapPageStart = Number(pill.dataset.start) || 1;
       renderScenicMap();
     });
   });
@@ -953,6 +1126,7 @@ function bindUIEvents() {
     sound.playWinFanfare();
     store.claimWelcomeGift();
     modalWelcome.classList.add('hidden');
+    spawnFlyingCoins(appFrame.clientWidth * 0.5, appFrame.clientHeight * 0.52, 12);
     refreshLobbyUI();
   });
 
@@ -979,7 +1153,6 @@ function bindUIEvents() {
     showScreen('lobby');
   });
 
-  // Slim Top Tactical Ammo Chips
   document.querySelectorAll('.tactical-chip').forEach((btn) => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -994,7 +1167,6 @@ function bindUIEvents() {
     });
   });
 
-  // 4 Corner Boosters
   document.querySelectorAll('.booster-btn').forEach((btn) => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -1009,7 +1181,18 @@ function bindUIEvents() {
     });
   });
 
-  document.getElementById('btn-win-next').addEventListener('click', () => startLevel(Math.min(MAX_LEVEL, activeLevelId + 1)));
+  document.getElementById('btn-win-next').addEventListener('click', () => {
+    const nextLv = Math.min(MAX_LEVEL, activeLevelId + 1);
+    const unlock = getCycleUnlock(nextLv);
+    if (unlock.isDebut) {
+      // Celebrate new 10-level cycle unlock right inside Pre-Level Card!
+      modalWin.classList.add('hidden');
+      stopFireworks();
+      openPreLevelModal(nextLv);
+    } else {
+      startLevel(nextLv);
+    }
+  });
   document.getElementById('btn-win-home').addEventListener('click', () => {
     sound.playButton();
     modalWin.classList.add('hidden');
@@ -1038,7 +1221,6 @@ function boot() {
   bindUIEvents();
   applyLanguage();
 
-  // Snappy lightweight splash screen (finishes in ~0.7s — feels super fast!)
   let progress = 25;
   loadingBarFill.style.width = '25%';
   const timer = setInterval(() => {

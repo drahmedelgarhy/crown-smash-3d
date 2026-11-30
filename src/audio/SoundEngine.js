@@ -278,6 +278,35 @@ class SoundEngine {
     });
   }
 
+  playRubberBounce(strength = 1.0) {
+    if (!this.soundEnabled) return;
+    this.vibrate(14);
+    const v = Math.min(1.25, Math.max(0.5, strength));
+    // Juicy springy rubber "boing-thwack"!
+    this.playTone(135, 390, 0.11, 'sine', 0.34 * v);
+    this.playTone(390, 210, 0.14, 'triangle', 0.24 * v, 0.08);
+    this.playTone(210, 320, 0.12, 'sine', 0.16 * v, 0.16);
+    this.playFilteredNoise(0.035, 'bandpass', 720, 320, 1.4, 0.18 * v);
+  }
+
+  playGiftOpen() {
+    if (!this.soundEnabled) return;
+    this.vibrate([16, 24, 30]);
+    const chord = [659.25, 880, 1046.5, 1318.5, 1567.98];
+    chord.forEach((f, i) => {
+      this.playTone(f, f * 1.01, 0.24, 'triangle', 0.2, i * 0.055);
+      this.playTone(f * 2, f * 2, 0.14, 'sine', 0.09, i * 0.055 + 0.02);
+    });
+  }
+
+  playUnlockFanfare() {
+    if (!this.soundEnabled) return;
+    this.vibrate([18, 28, 38]);
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+      this.playTone(f, f, 0.26, 'triangle', 0.19, i * 0.075);
+    });
+  }
+
   playLoseJingle() {
     if (!this.soundEnabled) return;
     this.vibrate([35, 35, 60]);

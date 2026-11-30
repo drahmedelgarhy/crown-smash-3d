@@ -42,6 +42,7 @@ function createDefaultState() {
       rocket: 5,
     },
     dailyGiftDate: null,
+    claimedMapChests: [],
     missions: JSON.parse(JSON.stringify(DEFAULT_MISSIONS)),
     settings: {
       sound: true,
@@ -69,6 +70,8 @@ class GameStore {
         boosters: { ...def.boosters, ...(parsed.boosters || {}) },
         settings: { ...def.settings, ...(parsed.settings || {}) },
         levelStars: { ...(parsed.levelStars || {}) },
+        completedLevels: Array.isArray(parsed.completedLevels) ? parsed.completedLevels : [],
+        claimedMapChests: Array.isArray(parsed.claimedMapChests) ? parsed.claimedMapChests : [],
         ownedCannons: Array.isArray(parsed.ownedCannons) && parsed.ownedCannons.length > 0
           ? parsed.ownedCannons
           : def.ownedCannons,
@@ -186,6 +189,27 @@ class GameStore {
       this.state.boosters[reward.booster] = (this.state.boosters[reward.booster] || 0) + reward.amount;
     }
     this.save();
+  }
+
+  canClaimMapChest(milestoneLv) {
+    return (
+      this.state.completedLevels.includes(milestoneLv) &&
+      !this.state.claimedMapChests.includes(milestoneLv)
+    );
+  }
+
+  claimMapChest(milestoneLv) {
+    if (!this.canClaimMapChest(milestoneLv)) return null;
+    this.state.claimedMapChests.push(milestoneLv);
+    const isMajor = milestoneLv % 10 === 0;
+    const coins = isMajor ? 450 : 220;
+    const boosterKeys = ['star', 'infinity', 'mega', 'rocket'];
+    const booster = boosterKeys[(Math.floor(milestoneLv / 5)) % boosterKeys.length];
+    const boosterQty = isMajor ? 2 : 1;
+    this.state.coins += coins;
+    this.state.boosters[booster] = (this.state.boosters[booster] || 0) + boosterQty;
+    this.save();
+    return { coins, booster, boosterQty };
   }
 
   recordLevelWin(levelNum, piecesSmashed, ballsLeft, isSuperHard, stars = 3, skillBonusCoins = 0) {
