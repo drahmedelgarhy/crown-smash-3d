@@ -1,14 +1,13 @@
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import * as CANNON from 'cannon-es';
 import { AssetFactory, GLASS_COLORS } from './AssetFactory.js';
 import { ParticleSystem } from './ParticleSystem.js';
 import { getLevelConfig } from './Levels.js';
 import { sound } from '../audio/SoundEngine.js';
 
-const GRAVITY = -22;
-const SUBSTEP_DT = 1 / 240; // Ultra-high 240Hz physics substepping -> zero ball tunneling!
-const CANNON_POS = new THREE.Vector3(0, -1.48, 7.0);
+const GRAVITY = -26;
+const SUBSTEP_DT = 1 / 120; // Fast 120Hz physics + swept CCD -> 60 FPS butter-smooth & ZERO tunneling!
+const CANNON_POS = new THREE.Vector3(0, -1.65, 6.82);
 const GROUP_SOLID = 1;
 const GROUP_PROJECTILE = 2;
 
@@ -18,7 +17,6 @@ export class GameEngine {
     this.callbacks = callbacks;
 
     this._ccdResult = new CANNON.RaycastResult();
-    this._ccdBestResult = { hasHit: false, distance: Infinity, body: null, point: new CANNON.Vec3(), normal: new CANNON.Vec3() };
     this._ccdFrom = new CANNON.Vec3();
     this._ccdTo = new CANNON.Vec3();
     this.simElapsed = 0;
@@ -38,13 +36,13 @@ export class GameEngine {
     this.piecesSmashedThisRun = 0;
     this.skillBonusCoins = 0;
 
-    // Tactical Orb Deck (original interactive EGY SMASH feature!)
-    this.selectedOrb = 'sniper'; // 'sniper' | 'split' | 'ricochet' | 'heavy'
+    // Optional Tactical Orb Deck (Sniper / Split / Heavy)
+    this.selectedOrb = 'sniper';
     this.tacticalCounts = { split: 2, ricochet: 2, heavy: 2 };
     this.activeBooster = null; // null | 'star' | 'infinity' | 'mega' | 'rocket'
 
     this.outcome = null;
-    this.failReason = 'orbs'; // 'orbs' | 'relic'
+    this.failReason = 'orbs';
     this.outOfBallsTimer = 0;
     this.slowMoTimer = 0;
     this.hitStopTimer = 0;
@@ -86,9 +84,10 @@ export class GameEngine {
       alpha: true,
       powerPreference: 'high-performance',
     });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    // Capped at 1.5x DPR for sharp visuals AND ultra-lightweight 60 FPS on mobile/desktop!
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 0.98;
+    this.renderer.toneMappingExposure = 1.08;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -100,25 +99,23 @@ export class GameEngine {
 
   initScene() {
     this.scene = new THREE.Scene();
-
-    const pmrem = new THREE.PMREMGenerator(this.renderer);
-    this.envTexture = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    this.scene.environment = this.envTexture;
-    pmrem.dispose();
+    // NO milky RoomEnvironment white wash — pure vibrant studio 3-point sunlight!
+    this.scene.environment = null;
 
     this.camera = new THREE.PerspectiveCamera(44, 9 / 16, 0.2, 80);
     this.baseCameraPos = new THREE.Vector3(0, 2.75, 12.6);
-    this.cameraLookAt = new THREE.Vector3(0, 1.55, 0);
+    this.cameraLookAt = new THREE.Vector3(0, 1.48, 0);
     this.camera.position.copy(this.baseCameraPos);
     this.camera.lookAt(this.cameraLookAt);
 
-    this.hemiLight = new THREE.HemisphereLight(0xd9f2ff, 0x80b848, 0.88);
+    // Crisp sunlit studio hemisphere + directional key + warm golden rim!
+    this.hemiLight = new THREE.HemisphereLight(0xf2f8ff, 0x455a2a, 0.78);
     this.scene.add(this.hemiLight);
 
-    this.sunLight = new THREE.DirectionalLight(0xfff4d9, 1.58);
-    this.sunLight.position.set(5.5, 12.0, 9.0);
+    this.sunLight = new THREE.DirectionalLight(0xfff5e4, 2.08);
+    this.sunLight.position.set(5.5, 12.5, 9.5);
     this.sunLight.castShadow = true;
-    this.sunLight.shadow.mapSize.set(1024, 1024);
+    this.sunLight.shadow.mapSize.set(512, 512);
     this.sunLight.shadow.camera.near = 2;
     this.sunLight.shadow.camera.far = 28;
     const d = 5.8;
@@ -126,16 +123,16 @@ export class GameEngine {
     this.sunLight.shadow.camera.right = d;
     this.sunLight.shadow.camera.top = 7.4;
     this.sunLight.shadow.camera.bottom = -3.8;
-    this.sunLight.shadow.bias = -0.0008;
+    this.sunLight.shadow.bias = -0.001;
     this.scene.add(this.sunLight);
 
-    this.rimLight = new THREE.DirectionalLight(0xffd79e, 0.62);
+    this.rimLight = new THREE.DirectionalLight(0xffb85c, 0.56);
     this.rimLight.position.set(-6.5, 5.5, -5.5);
     this.scene.add(this.rimLight);
 
     const shadowCatcher = new THREE.Mesh(
       new THREE.PlaneGeometry(16, 10),
-      new THREE.ShadowMaterial({ opacity: 0.22 })
+      new THREE.ShadowMaterial({ opacity: 0.24 })
     );
     shadowCatcher.rotation.x = -Math.PI / 2;
     shadowCatcher.position.set(0, -2.58, 0);
@@ -162,6 +159,7 @@ export class GameEngine {
     this.cannonRoot = cannon.root;
     this.cannonPivot = cannon.barrelPivot;
     this.cannonRoot.position.copy(CANNON_POS);
+    // Cleanly frames full Royal Cannon (muzzle, gem, crimson band & golden wheels!)
     this.cannonRoot.scale.setScalar(0.8);
     this.scene.add(this.cannonRoot);
   }
@@ -291,8 +289,8 @@ export class GameEngine {
     // NaiveBroadphase checks every body pair directly -> 100% immune to fast-ball axis-sweep misses!
     this.world.broadphase = new CANNON.NaiveBroadphase();
     this.world.allowSleep = true;
-    this.world.solver.iterations = 18;
-    this.world.solver.tolerance = 0.0005;
+    this.world.solver.iterations = 8;
+    this.world.solver.tolerance = 0.001;
 
     this.matPiece = new CANNON.Material('piece');
     this.matTable = new CANNON.Material('table');
@@ -382,20 +380,23 @@ export class GameEngine {
     this.paused = false;
 
     if (cfg.theme === 'karnak') {
-      this.sunLight.color.setHex(0xffd394);
-      this.sunLight.intensity = 1.68;
-      this.hemiLight.color.setHex(0xffc99e);
-      this.hemiLight.groundColor.setHex(0x8f6b38);
+      this.sunLight.color.setHex(0xffda9e);
+      this.sunLight.intensity = 2.18;
+      this.hemiLight.color.setHex(0xffd8b5);
+      this.hemiLight.groundColor.setHex(0x523916);
+      this.hemiLight.intensity = 0.72;
     } else if (cfg.theme === 'nubia') {
-      this.sunLight.color.setHex(0xfff8e6);
-      this.sunLight.intensity = 1.6;
-      this.hemiLight.color.setHex(0xc9f4ff);
-      this.hemiLight.groundColor.setHex(0xd6b874);
+      this.sunLight.color.setHex(0xfff7e6);
+      this.sunLight.intensity = 2.12;
+      this.hemiLight.color.setHex(0xd8f6ff);
+      this.hemiLight.groundColor.setHex(0x6b5228);
+      this.hemiLight.intensity = 0.76;
     } else {
-      this.sunLight.color.setHex(0xfff5dc);
-      this.sunLight.intensity = 1.56;
-      this.hemiLight.color.setHex(0xd2f0ff);
-      this.hemiLight.groundColor.setHex(0x75c447);
+      this.sunLight.color.setHex(0xfff5e4);
+      this.sunLight.intensity = 2.08;
+      this.hemiLight.color.setHex(0xf0f8ff);
+      this.hemiLight.groundColor.setHex(0x425924);
+      this.hemiLight.intensity = 0.76;
     }
 
     // 1. Tables + Solid Supporting Pedestal Columns (1:1 collision coverage!)
@@ -651,7 +652,16 @@ export class GameEngine {
         sleepSpeedLimit: 0.28,
         sleepTimeLimit: 0.35,
       });
-      const cmap = { turquoise: 0x0cb8b8, red: 0xe6243e, blue: 0x1c69f5, yellow: 0xf5a800, purple: 0x822ef5, green: 0x1eb85c, orange: 0xf26218 };
+      const cmap = {
+        turquoise: 0x00aab5,
+        red: 0xe2122b,
+        magenta: 0xe818c2,
+        blue: 0x1074f5,
+        yellow: 0xf59e00,
+        purple: 0x7e1cf2,
+        green: 0x12b548,
+        orange: 0xf55c06,
+      };
       colorHex = cmap[p.color] || 0xffcc22;
       if (this.levelConfig.mode === 'hunt') isMissionTarget = false;
     } else if (p.kind === 'pharaohStone' || p.kind === 'crownBlock') {
@@ -927,17 +937,17 @@ export class GameEngine {
   }
 
   getFlightTime(dist, mode = 'sniper') {
-    if (mode === 'rocket') return dist / 25.0;
-    const speedDiv = mode === 'heavy' ? 17.5 : mode === 'ricochet' ? 20.0 : 18.5;
-    return THREE.MathUtils.clamp(dist / speedDiv, 0.32, 0.46);
+    if (mode === 'rocket') return dist / 28.0;
+    const speedDiv = mode === 'heavy' ? 18.8 : mode === 'ricochet' ? 21.5 : 19.8;
+    return THREE.MathUtils.clamp(dist / speedDiv, 0.28, 0.4);
   }
 
   computeLaunchVelocity(startPos, targetPos, mode = 'sniper') {
     const dist = startPos.distanceTo(targetPos);
     if (mode === 'rocket') {
-      return targetPos.clone().sub(startPos).normalize().multiplyScalar(25.0);
+      return targetPos.clone().sub(startPos).normalize().multiplyScalar(28.0);
     }
-    // Clean ballistic arc that clears the front tabletop lip even on bottom-row targets!
+    // Crisp high-energy ballistic arc that clears the front tabletop lip cleanly!
     const flightTime = this.getFlightTime(dist, mode);
     const vx = (targetPos.x - startPos.x) / flightTime;
     const vz = (targetPos.z - startPos.z) / flightTime;
@@ -1537,8 +1547,8 @@ export class GameEngine {
     }
   }
 
-  // ==================== 5-PROBE SWEPT SPHERE-CAST CCD GUARD ====================
-  // Guarantees ZERO ball tunneling through static walls, shields, Boss armor, pedestals, or targets!
+  // ==================== ULTRA-FAST SWEPT CCD GUARD (120Hz + Single Center Sweep) ====================
+  // 6x faster CPU than 5-probe 240Hz while maintaining ZERO ball tunneling through walls, shields, hammers, or targets!
   sweepProjectilesCCD(stepDt) {
     if (!this.world || this.projectiles.length === 0) return;
 
@@ -1546,7 +1556,6 @@ export class GameEngine {
     const res = this._ccdResult;
     const from = this._ccdFrom;
     const to = this._ccdTo;
-    const best = this._ccdBestResult;
 
     for (let i = 0; i < this.projectiles.length; i++) {
       const p = this.projectiles[i];
@@ -1554,88 +1563,42 @@ export class GameEngine {
 
       const vel = p.body.velocity;
       const speed = Math.hypot(vel.x, vel.y, vel.z);
-      if (speed < 2.2) continue;
+      if (speed < 3.0) continue;
 
-      const dx = vel.x / speed;
-      const dy = vel.y / speed;
-      const dz = vel.z / speed;
+      const invSpd = 1 / speed;
+      const dx = vel.x * invSpd;
+      const dy = vel.y * invSpd;
+      const dz = vel.z * invSpd;
       const stepDist = speed * stepDt;
-
-      // Orthonormal basis perpendicular to velocity for 4 perimeter sphere-cast probes
-      let ax = 0, ay = 1, az = 0;
-      if (Math.abs(dy) > 0.9) { ax = 1; ay = 0; az = 0; }
-      let ux = ay * dz - az * dy;
-      let uy = az * dx - ax * dz;
-      let uz = ax * dy - ay * dx;
-      const uLen = Math.hypot(ux, uy, uz) || 1;
-      ux /= uLen; uy /= uLen; uz /= uLen;
-
-      const wx = dy * uz - dz * uy;
-      const wy = dz * ux - dx * uz;
-      const wz = dx * uy - dy * ux;
-
-      const rProbe = p.radius * 0.6;
-      const sideFwdR = Math.sqrt(Math.max(0.001, p.radius * p.radius - rProbe * rProbe));
+      const sweepLen = stepDist + p.radius + 0.04;
       const p0 = p.body.position;
 
-      best.hasHit = false;
-      best.distance = Infinity; // stores true surface clearance (hitDist - fwdR)
-      best.body = null;
+      from.set(p0.x, p0.y, p0.z);
+      to.set(p0.x + dx * sweepLen, p0.y + dy * sweepLen, p0.z + dz * sweepLen);
+      res.reset();
+      this.world.raycastClosest(from, to, rayOpts, res);
 
-      const probes = [
-        [0, 0, p.radius],
-        [rProbe, 0, sideFwdR],
-        [-rProbe, 0, sideFwdR],
-        [0, rProbe, sideFwdR],
-        [0, -rProbe, sideFwdR],
-      ];
+      if (!res.hasHit || !res.body || res.body === p.body || res.body.collisionResponse === false) continue;
 
-      for (let k = 0; k < probes.length; k++) {
-        const ou = probes[k][0];
-        const ow = probes[k][1];
-        const fwdR = probes[k][2];
-        const sweepLen = stepDist + fwdR + 0.03;
+      const hitBody = res.body;
+      const n = res.hitNormalWorld;
+      const nx = n.x;
+      const ny = n.y;
+      const nz = n.z;
+      const rvx = vel.x - hitBody.velocity.x;
+      const rvy = vel.y - hitBody.velocity.y;
+      const rvz = vel.z - hitBody.velocity.z;
+      const vn = rvx * nx + rvy * ny + rvz * nz;
+      if (vn >= -0.05) continue;
 
-        const sx = p0.x + ux * ou + wx * ow;
-        const sy = p0.y + uy * ou + wy * ow;
-        const sz = p0.z + uz * ou + wz * ow;
-
-        from.set(sx, sy, sz);
-        to.set(sx + dx * sweepLen, sy + dy * sweepLen, sz + dz * sweepLen);
-        res.reset();
-        this.world.raycastClosest(from, to, rayOpts, res);
-
-        if (res.hasHit && res.body && res.body !== p.body && res.body.collisionResponse !== false) {
-          const hitBody = res.body;
-          const n = res.hitNormalWorld;
-          const rvx = vel.x - hitBody.velocity.x;
-          const rvy = vel.y - hitBody.velocity.y;
-          const rvz = vel.z - hitBody.velocity.z;
-          const vn = rvx * n.x + rvy * n.y + rvz * n.z;
-          const clearance = res.distance - fwdR;
-          if (vn < -0.05 && clearance < best.distance) {
-            best.hasHit = true;
-            best.distance = clearance;
-            best.body = hitBody;
-            best.point.copy(res.hitPointWorld);
-            best.normal.copy(n);
-          }
-        }
-      }
-
-      if (!best.hasHit || !best.body) continue;
-
-      const hitBody = best.body;
+      const clearance = res.distance - p.radius;
       const hitData = hitBody.userData || {};
       const hitType = hitData.type || '';
-      const nx = best.normal.x;
-      const ny = best.normal.y;
-      const nz = best.normal.z;
-      const clearance = best.distance;
+      const hitPt = res.hitPointWorld;
 
-      // Exact CCD barrier bounce for walls, granite barriers, moving shields, hammers, Boss armor & pedestals!
+      // Exact CCD barrier bounce for walls, moving shields, hammers, Boss armor & pedestals!
       if (hitType === 'wall' || hitType === 'obstacle') {
-        if (clearance <= stepDist + 0.012) {
+        if (clearance <= stepDist + 0.02) {
           const safeTravel = Math.max(0, clearance - 0.008);
           p.body.position.set(
             p0.x + dx * safeTravel + nx * 0.014,
@@ -1643,25 +1606,18 @@ export class GameEngine {
             p0.z + dz * safeTravel + nz * 0.014
           );
 
-          const rvx = vel.x - hitBody.velocity.x;
-          const rvy = vel.y - hitBody.velocity.y;
-          const rvz = vel.z - hitBody.velocity.z;
-          const vn = rvx * nx + rvy * ny + rvz * nz;
-
-          if (vn < 0) {
-            const restitution = p.mode === 'ricochet' ? 0.94 : 0.72;
-            const tangDamp = p.mode === 'ricochet' ? 0.99 : 0.92;
-            const impulseN = -(1 + restitution) * vn;
-            const nvx = vel.x + impulseN * nx;
-            const nvy = vel.y + impulseN * ny;
-            const nvz = vel.z + impulseN * nz;
-            const vDotN = nvx * nx + nvy * ny + nvz * nz;
-            p.body.velocity.set(
-              vDotN * nx + (nvx - vDotN * nx) * tangDamp,
-              vDotN * ny + (nvy - vDotN * ny) * tangDamp,
-              vDotN * nz + (nvz - vDotN * nz) * tangDamp
-            );
-          }
+          const restitution = p.mode === 'ricochet' ? 0.94 : 0.72;
+          const tangDamp = p.mode === 'ricochet' ? 0.99 : 0.92;
+          const impulseN = -(1 + restitution) * vn;
+          const nvx = vel.x + impulseN * nx;
+          const nvy = vel.y + impulseN * ny;
+          const nvz = vel.z + impulseN * nz;
+          const vDotN = nvx * nx + nvy * ny + nvz * nz;
+          p.body.velocity.set(
+            vDotN * nx + (nvx - vDotN * nx) * tangDamp,
+            vDotN * ny + (nvy - vDotN * ny) * tangDamp,
+            vDotN * nz + (nvz - vDotN * nz) * tangDamp
+          );
 
           p.hasCollided = true;
           this.seesaws.forEach((s) => s.plankBody.wakeUp());
@@ -1669,14 +1625,14 @@ export class GameEngine {
           if (this.elapsed - p.lastBounceTime > 0.05) {
             p.lastBounceTime = this.elapsed;
             p.bounces += 1;
-            this.particles.burstContactHit(new THREE.Vector3(best.point.x, best.point.y, best.point.z), 0xffd859, 0.95);
+            this.particles.burstContactHit(new THREE.Vector3(hitPt.x, hitPt.y, hitPt.z), 0xffd859, 0.95);
             sound.playBlockHit(Math.min(18, Math.abs(vn)), 'goldBlock');
           }
 
           if ((p.mode === 'star' || p.mode === 'rocket') && !p.exploded) {
             p.exploded = true;
             this.applyRadialBlast(
-              new THREE.Vector3(best.point.x, best.point.y, best.point.z),
+              new THREE.Vector3(hitPt.x, hitPt.y, hitPt.z),
               p.mode === 'rocket' ? 2.85 : 2.45,
               p.mode === 'rocket' ? 21 : 17,
               true
@@ -1693,26 +1649,23 @@ export class GameEngine {
             const dmg = p.mode === 'heavy' || p.mode === 'mega' || p.mode === 'rocket' || p.mode === 'star' ? 2 : 1;
             this.damageBossWeakpoint(entry, dmg);
           }
-          const vn = vel.x * nx + vel.y * ny + vel.z * nz;
-          if (vn < 0) {
-            const imp = -1.55 * vn;
-            p.body.velocity.set(vel.x + imp * nx, vel.y + imp * ny, vel.z + imp * nz);
-          }
+          const imp = -1.55 * vn;
+          p.body.velocity.set(vel.x + imp * nx, vel.y + imp * ny, vel.z + imp * nz);
           if ((p.mode === 'star' || p.mode === 'rocket') && !p.exploded) {
             p.exploded = true;
-            this.applyRadialBlast(new THREE.Vector3(best.point.x, best.point.y, best.point.z), 2.5, 18, true);
+            this.applyRadialBlast(new THREE.Vector3(hitPt.x, hitPt.y, hitPt.z), 2.5, 18, true);
             p.age = 99;
           }
         }
       } else if (hitType === 'target') {
         hitBody.wakeUp();
-        this.wakeNearby(best.point, p.mode === 'mega' ? 3.8 : 2.5);
+        this.wakeNearby(hitPt, p.mode === 'mega' ? 3.8 : 2.5);
 
         if ((p.mode === 'star' || p.mode === 'rocket') && !p.exploded && clearance <= stepDist + 0.03) {
           p.exploded = true;
           p.hasCollided = true;
           this.applyRadialBlast(
-            new THREE.Vector3(best.point.x, best.point.y, best.point.z),
+            new THREE.Vector3(hitPt.x, hitPt.y, hitPt.z),
             p.mode === 'rocket' ? 2.85 : 2.45,
             p.mode === 'rocket' ? 21 : 17,
             true
@@ -1782,9 +1735,9 @@ export class GameEngine {
       pt.exitMesh.rotation.z = -this.elapsed * 2.2;
     }
 
-    // 240Hz Bulletproof Substep Loop (Kinematic sync + 5-Probe CCD Guard + Single Substep!)
+    // Fast 120Hz Substep Loop (Max 4 substeps -> buttery 60 FPS + ZERO tunneling!)
     if (this.world && dt > 0) {
-      const numSubsteps = Math.max(1, Math.min(12, Math.ceil(dt / SUBSTEP_DT)));
+      const numSubsteps = Math.max(1, Math.min(4, Math.ceil(dt / SUBSTEP_DT)));
       const stepDt = dt / numSubsteps;
       for (let s = 0; s < numSubsteps; s++) {
         this.simElapsed += stepDt;

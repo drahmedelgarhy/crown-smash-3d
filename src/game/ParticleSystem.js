@@ -128,20 +128,19 @@ export class ParticleSystem {
     }
   }
 
-  burstGlassShatter(pos, colorHex = 0x16e07b, count = 20) {
-    this.spawnFlashLight(pos, colorHex, 9, 0.18);
+  burstGlassShatter(pos, colorHex = 0x16e07b, count = 14) {
+    this.spawnFlashLight(pos, colorHex, 8, 0.16);
     const baseColor = new THREE.Color(colorHex);
     for (let i = 0; i < count; i++) {
-      const c = baseColor.clone().offsetHSL(0, 0, (Math.random() - 0.1) * 0.28);
-      const mat = new THREE.MeshPhysicalMaterial({
+      const c = baseColor.clone().offsetHSL(0, 0, (Math.random() - 0.1) * 0.24);
+      const mat = new THREE.MeshStandardMaterial({
         color: c,
-        roughness: 0.04,
-        metalness: 0.12,
+        roughness: 0.12,
+        metalness: 0.18,
         transparent: true,
-        opacity: 0.86,
-        clearcoat: 1.0,
+        opacity: 0.88,
         emissive: c,
-        emissiveIntensity: 0.28,
+        emissiveIntensity: 0.3,
       });
       const mesh = new THREE.Mesh(this.shardGeo, mat);
       const s = 0.12 + Math.random() * 0.18;

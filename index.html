@@ -11,7 +11,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta
       name="description"
-      content="EGY SMASH 3D — Original multi-language Egyptian 3D physics cannon game with Tactical Orbs, Boss Guardian battles, Sacred Relic missions, Scarab Hunts, Cannon Forge & 100,000 levels!"
+      content="EGY SMASH 3D — AAA Egyptian 3D physics cannon game with illustrated journey map, progressive castles up to 100,000 levels, Cannon Forge & realistic foley audio!"
     />
     <title>EGY SMASH 3D</title>
     <link
@@ -90,7 +90,7 @@
           <img src="./assets/egy_logo.png" alt="EGY SMASH" class="lobby-logo-img" />
         </div>
 
-        <!-- Left Floating 3D Event Medallions (Symmetrical 3x3 Layout) -->
+        <!-- Left Floating 3D Event Medallions -->
         <aside class="lobby-side-col left">
           <button class="event-badge-btn" id="btn-open-missions">
             <span class="eb-icon blue-orb">
@@ -110,7 +110,7 @@
 
           <button class="event-badge-btn" id="btn-quick-boss">
             <span class="eb-icon crimson-orb">
-              <img src="./assets/icons/ico_flame.png" alt="Boss Battle" />
+              <img src="./assets/icons/ico_flame.png" alt="Level 10 Citadel" />
             </span>
             <span class="eb-tag red-tag" data-i18n="lvlBossTag"></span>
           </button>
@@ -140,16 +140,16 @@
           </button>
         </aside>
 
-        <!-- Center Bottom Primary Play Button -->
+        <!-- Center Bottom Primary Play Button (Opens Sculpted Pre-Level Royal Card!) -->
         <div class="lobby-play-area">
           <div class="super-hard-ribbon hidden" id="lobby-super-hard" data-i18n="superHard"></div>
           <button class="btn-glossy-green btn-play-main" id="btn-play-current">
-            <span class="play-level-label" id="lobby-play-label">Level 1</span>
+            <span class="play-level-label" id="lobby-play-label">الدور 1</span>
             <span class="play-level-sub" id="lobby-play-sub"></span>
           </button>
         </div>
 
-        <!-- Bottom Tab Navigation Bar (3D Glossy Icons!) -->
+        <!-- Bottom Tab Navigation Bar -->
         <nav class="bottom-nav">
           <button class="nav-tab" data-tab="shop">
             <img src="./assets/icons/ico_shop.png" alt="Shop" class="nav-art-ico" />
@@ -164,77 +164,107 @@
             <span class="nav-lbl" data-i18n="navHome"></span>
           </button>
           <button class="nav-tab" data-tab="levels">
-            <img src="./assets/icons/ico_map.png" alt="Levels" class="nav-art-ico" />
+            <img src="./assets/icons/ico_map.png" alt="Journey Map" class="nav-art-ico" />
             <span class="nav-lbl" data-i18n="navMap"></span>
           </button>
         </nav>
 
-        <!-- Sub-Tab Drawer: Bazaar & Pharaoh Cannon Forge -->
+        <!-- ==================== ILLUSTRATED STUDIO SHOP & CANNON FORGE ==================== -->
         <div class="tab-panel hidden" id="panel-shop">
-          <div class="royal-sheet">
-            <div class="sheet-header">
-              <h2 data-i18n="shopTitle"></h2>
-              <button class="close-x-btn" data-close-panel>✕</button>
+          <div class="royal-sheet illustrated-sheet">
+            <div class="panel-hero-banner">
+              <img src="./assets/egy_shop_banner.jpg" alt="Pharaoh Royal Bazaar" class="panel-hero-img" />
+              <div class="panel-hero-scrim"></div>
+              <button class="close-x-btn hero-close" data-close-panel>✕</button>
+              <div class="panel-hero-plaque">
+                <h2 data-i18n="shopTitle"></h2>
+              </div>
             </div>
-            <div class="lb-switch">
-              <button class="lb-tab shop-subtab active" data-shoptab="boosters" data-i18n="tabBoosters"></button>
-              <button class="lb-tab shop-subtab" data-shoptab="cannons" data-i18n="tabCannons"></button>
+            <div class="sheet-inner">
+              <div class="lb-switch">
+                <button class="lb-tab shop-subtab active" data-shoptab="boosters" data-i18n="tabBoosters"></button>
+                <button class="lb-tab shop-subtab" data-shoptab="cannons" data-i18n="tabCannons"></button>
+              </div>
+              <div class="sheet-body" id="shop-list"></div>
             </div>
-            <div class="sheet-body" id="shop-list"></div>
           </div>
         </div>
 
-        <!-- Sub-Tab Drawer: Leaderboard -->
+        <!-- ==================== ILLUSTRATED STUDIO PHARAOH RANKS ==================== -->
         <div class="tab-panel hidden" id="panel-leaderboard">
-          <div class="royal-sheet">
-            <div class="sheet-header">
-              <h2 data-i18n="lbTitle"></h2>
-              <button class="close-x-btn" data-close-panel>✕</button>
+          <div class="royal-sheet illustrated-sheet">
+            <div class="panel-hero-banner">
+              <img src="./assets/egy_ranks_banner.jpg" alt="Pharaoh Trophy Hall" class="panel-hero-img" />
+              <div class="panel-hero-scrim"></div>
+              <button class="close-x-btn hero-close" data-close-panel>✕</button>
+              <div class="panel-hero-plaque">
+                <h2 data-i18n="lbTitle"></h2>
+              </div>
             </div>
-            <div class="lb-switch">
-              <button class="lb-tab active" data-scope="GLOBAL" data-i18n="lbWorld"></button>
-              <button class="lb-tab" data-scope="LOCAL" data-i18n="lbLocal"></button>
+            <div class="sheet-inner">
+              <div class="lb-switch">
+                <button class="lb-tab active" data-scope="GLOBAL" data-i18n="lbWorld"></button>
+                <button class="lb-tab" data-scope="LOCAL" data-i18n="lbLocal"></button>
+              </div>
+              <div class="sheet-body" id="leaderboard-list"></div>
             </div>
-            <div class="sheet-body" id="leaderboard-list"></div>
           </div>
         </div>
 
-        <!-- Sub-Tab Drawer: 100,000-Level Egyptian Map -->
-        <div class="tab-panel hidden" id="panel-levels">
-          <div class="royal-sheet">
-            <div class="sheet-header">
-              <h2 data-i18n="navMap"></h2>
-              <button class="close-x-btn" data-close-panel>✕</button>
+        <!-- ==================== SCENIC ILLUSTRATED WINDING JOURNEY MAP (1 → 100,000!) ==================== -->
+        <div class="tab-panel map-tab-panel hidden" id="panel-levels">
+          <div class="scenic-map-shell">
+            <img src="./assets/egy_map_road.jpg" alt="Egyptian Winding Adventure Road" class="scenic-map-bg" />
+            <div class="scenic-map-top-grad"></div>
+            <div class="scenic-map-bot-grad"></div>
+
+            <!-- Floating Scenic Map Header -->
+            <div class="map-floating-header">
+              <div class="map-title-row">
+                <div class="map-plaque-badge">
+                  <img src="./assets/icons/ico_map.png" alt="" class="map-plaque-ico" />
+                  <h2 data-i18n="navMap"></h2>
+                </div>
+                <button class="close-x-btn" data-close-panel>✕</button>
+              </div>
+
+              <div class="chapter-tabs scenic-chaps" id="chapter-tabs">
+                <button class="chap-tab active" data-chap="0">
+                  <span data-i18n="ch1Title"></span>
+                  <small>1–50</small>
+                </button>
+                <button class="chap-tab" data-chap="1">
+                  <span data-i18n="ch2Title"></span>
+                  <small>51–100</small>
+                </button>
+                <button class="chap-tab" data-chap="2">
+                  <span data-i18n="ch3Title"></span>
+                  <small>101+</small>
+                </button>
+              </div>
+              <div class="chapter-unlock-pill scenic-unlock" id="chapter-unlock-pill"></div>
             </div>
 
-            <div class="chapter-tabs" id="chapter-tabs">
-              <button class="chap-tab active" data-chap="0">
-                <span data-i18n="ch1Title"></span>
-                <small>1–50</small>
-              </button>
-              <button class="chap-tab" data-chap="1">
-                <span data-i18n="ch2Title"></span>
-                <small>51–100</small>
-              </button>
-              <button class="chap-tab" data-chap="2">
-                <span data-i18n="ch3Title"></span>
-                <small>101–150</small>
-              </button>
+            <!-- 10 Sculpted 3D Golden Stepping-Stone Nodes Positioned Directly on the Winding Road! -->
+            <div class="map-road-nodes" id="map-road-nodes"></div>
+
+            <!-- Floating Scenic Bottom Pager + 100K Jump Bar -->
+            <div class="map-floating-footer">
+              <div class="map-stage-pager">
+                <button class="pager-btn" id="btn-map-prev" aria-label="Previous 10">◀</button>
+                <span class="pager-range-pill" id="map-range-label">1 – 10</span>
+                <button class="pager-btn" id="btn-map-next" aria-label="Next 10">▶</button>
+              </div>
+              <div class="jump-level-bar scenic-jump">
+                <input type="number" id="jump-level-input" min="1" max="100000" />
+                <button class="btn-glossy-orange btn-jump-go" id="btn-jump-go" data-i18n="playBtn"></button>
+              </div>
             </div>
-
-            <div class="chapter-unlock-pill" id="chapter-unlock-pill"></div>
-
-            <div class="jump-level-bar">
-              <input type="number" id="jump-level-input" min="1" max="100000" />
-              <button class="btn-glossy-orange btn-jump-go" id="btn-jump-go" data-i18n="playBtn"></button>
-            </div>
-
-            <div class="sheet-body levels-grid" id="levels-grid"></div>
           </div>
         </div>
       </section>
 
-      <!-- ==================== 3D GAMEPLAY SCREEN ==================== -->
+      <!-- ==================== 3D GAMEPLAY SCREEN (CLEAN UNOBSTRUCTED CANNON LAYOUT!) ==================== -->
       <section id="screen-game" class="screen">
         <img
           src="./assets/egy_bg_giza.jpg"
@@ -244,7 +274,7 @@
         />
         <div id="webgl-container"></div>
 
-        <!-- Gameplay Top HUD -->
+        <!-- Clean Top HUD -->
         <div class="game-topbar">
           <div class="balls-counter-card" id="balls-counter-card">
             <span class="balls-lbl" data-i18n="orbsLbl"></span>
@@ -254,7 +284,7 @@
           <div class="level-progress-pill">
             <div class="lp-top">
               <span id="game-level-badge">Level 1</span>
-              <span id="game-left-badge">6</span>
+              <span id="game-left-badge">10</span>
             </div>
             <div class="lp-track">
               <div class="lp-fill" id="game-progress-fill"></div>
@@ -267,13 +297,26 @@
           </button>
         </div>
 
-        <!-- Active Mission Mode Objective Pill -->
-        <div class="game-objective-pill mode-clear" id="game-objective-pill">
-          <span class="obj-dot" id="game-obj-dot"></span>
-          <span id="game-objective-text"></span>
+        <!-- Ultra-Slim Top Tactical Ammo Chip Strip (Zero Cannon Obstruction!) -->
+        <div class="tactical-mini-bar" id="tactical-orb-bar">
+          <button class="tactical-chip active" data-orb="sniper">
+            <span class="chip-dot gem-sniper"></span>
+            <span class="chip-lbl" data-i18n="orbSniper"></span>
+            <span class="chip-qty" id="tqty-sniper">∞</span>
+          </button>
+          <button class="tactical-chip" data-orb="split">
+            <span class="chip-dot gem-split"></span>
+            <span class="chip-lbl" data-i18n="orbSplit"></span>
+            <span class="chip-qty" id="tqty-split">2</span>
+          </button>
+          <button class="tactical-chip" data-orb="heavy">
+            <span class="chip-dot gem-heavy"></span>
+            <span class="chip-lbl" data-i18n="orbHeavy"></span>
+            <span class="chip-qty" id="tqty-heavy">2</span>
+          </button>
         </div>
 
-        <!-- Mid-Air Split Prompt (appears live while a Split Scarab Orb is flying!) -->
+        <!-- Mid-Air Split Prompt -->
         <div class="split-air-prompt hidden" id="split-air-prompt" data-i18n="tapToSplit"></div>
 
         <!-- Floating Combo & Skill Shot Shoutout -->
@@ -282,7 +325,7 @@
         <!-- Active Booster Prompt Banner -->
         <div class="booster-active-banner hidden" id="booster-active-banner"></div>
 
-        <!-- 4 Corner Glossy 3D Booster Buttons -->
+        <!-- 4 Corner Glossy 3D Booster Buttons (Framing Big Unobstructed 3D Cannon!) -->
         <div class="boosters-dock left">
           <button class="booster-btn booster-star" data-booster="star" aria-label="Star Blast">
             <img src="./assets/icons/ico_star.png" alt="Star Blast" class="booster-art-ico" />
@@ -295,8 +338,8 @@
         </div>
 
         <div class="boosters-dock right">
-          <button class="booster-btn booster-mega" data-booster="mega" aria-label="Mega Cannonball">
-            <img src="./assets/icons/ico_mega.png" alt="Mega Orb" class="booster-art-ico" />
+          <button class="booster-btn booster-mega" data-booster="mega" aria-label="Mega Ball">
+            <img src="./assets/icons/ico_mega.png" alt="Mega Ball" class="booster-art-ico" />
             <span class="b-count" id="count-mega">5</span>
           </button>
           <button class="booster-btn booster-rocket" data-booster="rocket" aria-label="Horus Rocket">
@@ -304,56 +347,57 @@
             <span class="b-count" id="count-rocket">5</span>
           </button>
         </div>
-
-        <!-- ORIGINAL V3 TACTICAL ORB SWITCHER BAR (Fits cleanly between corner docks!) -->
-        <div class="tactical-orb-bar" id="tactical-orb-bar">
-          <button class="tactical-orb-btn active" data-orb="sniper">
-            <span class="orb-gem gem-sniper">
-              <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4">
-                <circle cx="12" cy="12" r="5" />
-                <path d="M12 3v4M12 17v4M3 12h4M17 12h4" />
-              </svg>
-            </span>
-            <span class="orb-lbl" data-i18n="orbSniper"></span>
-            <span class="orb-qty" id="tqty-sniper">∞</span>
-          </button>
-
-          <button class="tactical-orb-btn" data-orb="split">
-            <span class="orb-gem gem-split">
-              <svg viewBox="0 0 24 24" fill="#fff">
-                <circle cx="12" cy="7" r="3" />
-                <circle cx="7" cy="16" r="3" />
-                <circle cx="17" cy="16" r="3" />
-              </svg>
-            </span>
-            <span class="orb-lbl" data-i18n="orbSplit"></span>
-            <span class="orb-qty" id="tqty-split">2</span>
-          </button>
-
-          <button class="tactical-orb-btn" data-orb="ricochet">
-            <span class="orb-gem gem-ricochet">
-              <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M5 18L12 7l7 11" />
-                <path d="M15 15l4 3 1-5" />
-              </svg>
-            </span>
-            <span class="orb-lbl" data-i18n="orbRicochet"></span>
-            <span class="orb-qty" id="tqty-ricochet">2</span>
-          </button>
-
-          <button class="tactical-orb-btn" data-orb="heavy">
-            <span class="orb-gem gem-heavy">
-              <svg viewBox="0 0 24 24" fill="#ffe266">
-                <polygon points="12,3 20,9 17,20 7,20 4,9" />
-              </svg>
-            </span>
-            <span class="orb-lbl" data-i18n="orbHeavy"></span>
-            <span class="orb-qty" id="tqty-heavy">2</span>
-          </button>
-        </div>
       </section>
 
       <!-- ==================== MODAL OVERLAYS ==================== -->
+
+      <!-- Sculpted Royal Pre-Level Popup Card (Inspired by Royal Smash Reference!) -->
+      <div class="modal-backdrop hidden" id="modal-prelevel">
+        <div class="prelevel-card">
+          <div class="prelevel-arch-header">
+            <h2 class="prelevel-title" id="prelevel-title">الدور 1</h2>
+            <button class="close-x-btn prelevel-close" id="btn-close-prelevel">✕</button>
+          </div>
+          <div class="prelevel-body">
+            <div class="prelevel-diff-badge" id="prelevel-diff-badge">سهل</div>
+            <div class="prelevel-world-line" id="prelevel-world-line">واحة الجيزة</div>
+            <p class="prelevel-goal-txt" data-i18n="preLevelGoal"></p>
+
+            <div class="prelevel-stats-row">
+              <div class="pre-stat-pill">
+                <img src="./assets/icons/ico_mega.png" alt="" class="pre-stat-ico" />
+                <span id="prelevel-balls-val">8</span>
+                <small data-i18n="orbsLbl"></small>
+              </div>
+              <div class="pre-stat-pill">
+                <img src="./assets/icons/ico_pyramid.png" alt="" class="pre-stat-ico" />
+                <span id="prelevel-pieces-val">10</span>
+                <small data-i18n="piecesLbl"></small>
+              </div>
+            </div>
+
+            <div class="prelevel-booster-section">
+              <div class="prelevel-sec-lbl" data-i18n="preLevelStartBooster"></div>
+              <div class="prelevel-boosters-row" id="prelevel-boosters-row">
+                <button class="pre-booster-slot" data-prebooster="star">
+                  <img src="./assets/icons/ico_star.png" alt="Star" />
+                  <span class="pre-b-qty" id="pre-qty-star">5</span>
+                </button>
+                <button class="pre-booster-slot" data-prebooster="mega">
+                  <img src="./assets/icons/ico_mega.png" alt="Mega" />
+                  <span class="pre-b-qty" id="pre-qty-mega">5</span>
+                </button>
+                <button class="pre-booster-slot" data-prebooster="rocket">
+                  <img src="./assets/icons/ico_rocket.png" alt="Rocket" />
+                  <span class="pre-b-qty" id="pre-qty-rocket">5</span>
+                </button>
+              </div>
+            </div>
+
+            <button class="btn-glossy-green btn-prelevel-play" id="btn-prelevel-play" data-i18n="playBtn"></button>
+          </div>
+        </div>
+      </div>
 
       <!-- Welcome Pharaoh Gift Popup -->
       <div class="modal-backdrop hidden" id="modal-welcome">
@@ -391,14 +435,20 @@
         </div>
       </div>
 
-      <!-- Daily Missions Modal -->
+      <!-- Illustrated Studio Daily Missions Modal -->
       <div class="modal-backdrop hidden" id="modal-missions">
-        <div class="royal-modal-box">
-          <div class="sheet-header">
-            <h2 data-i18n="missionsTitle"></h2>
-            <button class="close-x-btn" id="btn-close-missions">✕</button>
+        <div class="royal-modal-box illustrated-sheet">
+          <div class="panel-hero-banner compact-banner">
+            <img src="./assets/egy_missions_banner.jpg" alt="Egyptian Treasure Chest" class="panel-hero-img" />
+            <div class="panel-hero-scrim"></div>
+            <button class="close-x-btn hero-close" id="btn-close-missions">✕</button>
+            <div class="panel-hero-plaque">
+              <h2 data-i18n="missionsTitle"></h2>
+            </div>
           </div>
-          <div class="missions-list" id="missions-list"></div>
+          <div class="sheet-inner">
+            <div class="missions-list" id="missions-list"></div>
+          </div>
         </div>
       </div>
 
@@ -493,7 +543,7 @@
         </div>
       </div>
 
-      <!-- Defeat Modal (Handles both Out of Orbs & Sacred Relic Dropped!) -->
+      <!-- Defeat Modal -->
       <div class="modal-backdrop hidden" id="modal-lose">
         <div class="royal-modal-box compact center-text">
           <h2 class="gold-headline small red-title" id="lose-title"></h2>
