@@ -29,13 +29,13 @@
   --red-2: #e01a35;
   --red-3: #96091e;
   --cream: #fff6e3;
-  --font-display: 'Plus Jakarta Sans', 'Cairo', system-ui, -apple-system, sans-serif;
-  --font-ui: 'Plus Jakarta Sans', 'Cairo', system-ui, -apple-system, sans-serif;
+  --font-display: 'Rubik', 'Baloo Bhaijaan 2', system-ui, -apple-system, sans-serif;
+  --font-ui: 'Rubik', 'Baloo Bhaijaan 2', system-ui, -apple-system, sans-serif;
 }
 
 [dir='rtl'] {
-  --font-display: 'Cairo', 'Plus Jakarta Sans', system-ui, sans-serif;
-  --font-ui: 'Cairo', 'Plus Jakarta Sans', system-ui, sans-serif;
+  --font-display: 'Rubik', 'Baloo Bhaijaan 2', system-ui, sans-serif;
+  --font-ui: 'Rubik', 'Baloo Bhaijaan 2', system-ui, sans-serif;
 }
 
 html,
@@ -103,13 +103,13 @@ body {
   display: none !important;
 }
 
-/* ==================== CROSS-BROWSER CRISP GOLD HEADLINES (Zero Windows Chrome clip bugs!) ==================== */
+/* ==================== CROSS-BROWSER CRISP ROYAL HEADLINES (Zero Windows Chrome clip bugs!) ==================== */
 .gold-headline {
   font-family: var(--font-display);
   font-size: 2.45rem;
   font-weight: 800;
-  letter-spacing: -0.015em;
-  line-height: 1.12;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
   text-align: center;
   color: #ffd83b;
   text-shadow:
@@ -123,7 +123,7 @@ body {
 
 [dir='rtl'] .gold-headline {
   letter-spacing: 0;
-  font-weight: 900;
+  font-weight: 800;
 }
 
 .gold-headline.small {
@@ -140,31 +140,23 @@ body {
      0px  4px 0 #3d030d;
 }
 
-/* ==================== GLOSSY 3D BUTTONS ==================== */
+/* ==================== GLOSSY 3D BUTTONS (Authentic Royal Crisp Outlines!) ==================== */
 .btn-glossy-green,
 .btn-glossy-orange,
 .btn-glossy-blue,
 .btn-glossy-red {
   position: relative;
-  border: 3px solid rgba(255, 255, 255, 0.78);
+  border: 3px solid rgba(255, 255, 255, 0.82);
   border-radius: 24px;
   font-family: var(--font-display);
   color: #ffffff;
-  font-size: 1.15rem;
+  font-size: 1.16rem;
   font-weight: 800;
-  letter-spacing: -0.01em;
+  letter-spacing: 0;
   padding: 11px 22px;
   cursor: pointer;
-  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
   transition: transform 0.1s ease;
   overflow: hidden;
-}
-
-[dir='rtl'] .btn-glossy-green,
-[dir='rtl'] .btn-glossy-orange,
-[dir='rtl'] .btn-glossy-blue,
-[dir='rtl'] .btn-glossy-red {
-  letter-spacing: 0;
 }
 
 .btn-glossy-green::before,
@@ -185,21 +177,45 @@ body {
 .btn-glossy-green {
   background: linear-gradient(180deg, var(--green-1) 0%, var(--green-2) 60%, #199c18 100%);
   box-shadow: 0 6px 0 var(--green-3), 0 12px 22px rgba(0, 0, 0, 0.38);
+  text-shadow:
+    -1.2px -1.2px 0 #0a5c0e,
+     1.2px -1.2px 0 #0a5c0e,
+    -1.2px  1.2px 0 #0a5c0e,
+     1.2px  1.2px 0 #0a5c0e,
+     0px    2.5px 0 #074209;
 }
 
 .btn-glossy-orange {
   background: linear-gradient(180deg, var(--orange-1) 0%, var(--orange-2) 65%, #db6300 100%);
   box-shadow: 0 6px 0 var(--orange-3), 0 12px 20px rgba(0, 0, 0, 0.35);
+  text-shadow:
+    -1.2px -1.2px 0 #7d3300,
+     1.2px -1.2px 0 #7d3300,
+    -1.2px  1.2px 0 #7d3300,
+     1.2px  1.2px 0 #7d3300,
+     0px    2.5px 0 #592300;
 }
 
 .btn-glossy-blue {
   background: linear-gradient(180deg, #53a9ff 0%, #1c69f0 65%, #1252cf 100%);
   box-shadow: 0 6px 0 #0d41a8, 0 12px 20px rgba(0, 0, 0, 0.35);
+  text-shadow:
+    -1.2px -1.2px 0 #0a2e82,
+     1.2px -1.2px 0 #0a2e82,
+    -1.2px  1.2px 0 #0a2e82,
+     1.2px  1.2px 0 #0a2e82,
+     0px    2.5px 0 #07205e;
 }
 
 .btn-glossy-red {
   background: linear-gradient(180deg, var(--red-1) 0%, var(--red-2) 65%, #bf0e26 100%);
   box-shadow: 0 6px 0 var(--red-3), 0 12px 20px rgba(0, 0, 0, 0.35);
+  text-shadow:
+    -1.2px -1.2px 0 #660616,
+     1.2px -1.2px 0 #660616,
+    -1.2px  1.2px 0 #660616,
+     1.2px  1.2px 0 #660616,
+     0px    2.5px 0 #47030e;
 }
 
 .btn-glossy-green:active,

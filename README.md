@@ -6,8 +6,8 @@ An original, multi-language, soft-3D Egyptian physics cannon strategy game built
 **GitHub Pages:** https://drahmedelgarhy.github.io/crown-smash-3d/
 
 ## What's Original in EGY SMASH V3
-- **7 Languages + Full Arabic RTL (`dir="rtl"`):** Arabic (default), English, French, Spanish, German, Turkish, and Portuguese — with calm bold **Plus Jakarta Sans** + **Cairo** typography.
-- **Pixel-Exact Aiming & Sleeker Orbs:** Raycast crosshair aiming directly where you click/tap with zero air drag and a sleeker `0.27` orb radius.
+- **7 Languages + Full Arabic RTL (`dir="rtl"`):** Arabic (default), English, French, Spanish, German, Turkish, and Portuguese — styled with unified rounded **Rubik** typography matching luxury casual mobile games.
+- **Zero-Tunneling 240Hz Physics + 5-Probe Swept CCD & Pinpoint Aim:** Raycast crosshair aiming directly where you click/tap with `240 Hz` physics substepping, 5-probe swept sphere-cast CCD, and 1:1 static colliders across all walls, shields, pedestals, Boss Guardian armor, and targets (`0.27` sleek orb radius).
 - **Tactical Orb Deck (Bottom Switcher):**
   - **Sniper Orb (`∞`):** Pinpoint precision turquoise orb.
   - **Split Scarab Orb:** Tap anywhere in mid-air to split into 3 emerald orbs (`MID-AIR SPLIT! +40`).

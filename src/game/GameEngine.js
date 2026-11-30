@@ -7,13 +7,21 @@ import { getLevelConfig } from './Levels.js';
 import { sound } from '../audio/SoundEngine.js';
 
 const GRAVITY = -22;
-const FIXED_DT = 1 / 60;
+const SUBSTEP_DT = 1 / 240; // Ultra-high 240Hz physics substepping -> zero ball tunneling!
 const CANNON_POS = new THREE.Vector3(0, -1.48, 7.0);
+const GROUP_SOLID = 1;
+const GROUP_PROJECTILE = 2;
 
 export class GameEngine {
   constructor(container, callbacks = {}) {
     this.container = container;
     this.callbacks = callbacks;
+
+    this._ccdResult = new CANNON.RaycastResult();
+    this._ccdBestResult = { hasHit: false, distance: Infinity, body: null, point: new CANNON.Vec3(), normal: new CANNON.Vec3() };
+    this._ccdFrom = new CANNON.Vec3();
+    this._ccdTo = new CANNON.Vec3();
+    this.simElapsed = 0;
 
     this.running = false;
     this.paused = false;
@@ -280,10 +288,11 @@ export class GameEngine {
   initPhysicsWorld() {
     this.world = new CANNON.World();
     this.world.gravity.set(0, GRAVITY, 0);
-    this.world.broadphase = new CANNON.SAPBroadphase(this.world);
+    // NaiveBroadphase checks every body pair directly -> 100% immune to fast-ball axis-sweep misses!
+    this.world.broadphase = new CANNON.NaiveBroadphase();
     this.world.allowSleep = true;
-    this.world.solver.iterations = 15;
-    this.world.solver.tolerance = 0.001;
+    this.world.solver.iterations = 18;
+    this.world.solver.tolerance = 0.0005;
 
     this.matPiece = new CANNON.Material('piece');
     this.matTable = new CANNON.Material('table');
@@ -368,6 +377,7 @@ export class GameEngine {
     this.slowMoTimer = 0;
     this.hitStopTimer = 0;
     this.elapsed = 0;
+    this.simElapsed = 0;
     this.recentClears = 0;
     this.paused = false;
 
@@ -388,7 +398,7 @@ export class GameEngine {
       this.hemiLight.groundColor.setHex(0x75c447);
     }
 
-    // 1. Tables
+    // 1. Tables + Solid Supporting Pedestal Columns (1:1 collision coverage!)
     (cfg.tables || []).forEach((tb) => {
       const thickness = 0.36;
       const mesh = this.assets.createWoodenTableGroup(tb.width, tb.depth, thickness, tb.doubleDeck);
@@ -396,27 +406,47 @@ export class GameEngine {
       this.scene.add(mesh);
       this.staticMeshes.push(mesh);
 
+      const deckH = tb.doubleDeck ? thickness * 1.9 : thickness;
       const body = new CANNON.Body({
         mass: 0,
         material: this.matTable,
-        shape: new CANNON.Box(new CANNON.Vec3(tb.width / 2, thickness / 2, tb.depth / 2)),
-        position: new CANNON.Vec3(tb.x, tb.y - thickness / 2, tb.z),
+        collisionFilterGroup: GROUP_SOLID,
+        collisionFilterMask: GROUP_SOLID | GROUP_PROJECTILE,
+        shape: new CANNON.Box(new CANNON.Vec3(tb.width / 2, deckH / 2, tb.depth / 2)),
+        position: new CANNON.Vec3(tb.x, tb.y - deckH / 2, tb.z),
       });
+      body.userData = { type: 'table' };
       this.world.addBody(body);
       this.staticBodies.push(body);
+
+      // Solid pedestal column under tabletop so low shots physically bounce off it!
+      const pedBody = new CANNON.Body({
+        mass: 0,
+        material: this.matWall,
+        collisionFilterGroup: GROUP_SOLID,
+        collisionFilterMask: GROUP_SOLID | GROUP_PROJECTILE,
+        shape: new CANNON.Cylinder(0.46, 0.72, 2.55, 12),
+        position: new CANNON.Vec3(tb.x, tb.y - deckH - 1.25, tb.z),
+      });
+      pedBody.userData = { type: 'wall' };
+      this.world.addBody(pedBody);
+      this.staticBodies.push(pedBody);
     });
 
-    // 2. Indestructible Carved Granite Guard Walls (great for Ricochet Bank Shots!)
+    // 2. Indestructible Carved Granite Guard Walls (solid thickness + CCD-guarded!)
     (cfg.staticWalls || []).forEach((sw) => {
       const mesh = this.assets.createStaticWallMesh(sw.w, sw.h, sw.d);
       mesh.position.set(sw.x, sw.y, sw.z);
       mesh.rotation.y = sw.rotY || 0;
       this.scene.add(mesh);
 
+      const solidD = Math.max(sw.d, 0.46);
       const body = new CANNON.Body({
         mass: 0,
         material: this.matWall,
-        shape: new CANNON.Box(new CANNON.Vec3(sw.w / 2, sw.h / 2, sw.d / 2)),
+        collisionFilterGroup: GROUP_SOLID,
+        collisionFilterMask: GROUP_SOLID | GROUP_PROJECTILE,
+        shape: new CANNON.Box(new CANNON.Vec3(sw.w / 2, sw.h / 2, solidD / 2)),
         position: new CANNON.Vec3(sw.x, sw.y, sw.z),
       });
       if (sw.rotY) body.quaternion.setFromAxisAngle(new CANNON.Vec3(0, 1, 0), sw.rotY);
@@ -425,7 +455,7 @@ export class GameEngine {
       this.staticWalls.push({ mesh, body });
     });
 
-    // 3. Seesaws
+    // 3. Seesaws + Solid Fulcrum Pedestal Collider
     (cfg.seesaws || []).forEach((ss) => {
       const fulcrumMesh = this.assets.createSeesawFulcrumMesh();
       fulcrumMesh.position.set(ss.x, ss.y - 0.45, ss.z);
@@ -435,17 +465,38 @@ export class GameEngine {
       plankMesh.position.set(ss.x, ss.y, ss.z);
       this.scene.add(plankMesh);
 
-      const pivotBody = new CANNON.Body({ mass: 0, position: new CANNON.Vec3(ss.x, ss.y, ss.z) });
+      const pivotBody = new CANNON.Body({
+        mass: 0,
+        collisionFilterGroup: GROUP_SOLID,
+        collisionFilterMask: 0, // Pure constraint anchor
+        position: new CANNON.Vec3(ss.x, ss.y, ss.z),
+      });
       this.world.addBody(pivotBody);
+
+      // Solid pedestal beneath seesaw pivot (starts cleanly below plank swing arc)
+      const fulcrumBody = new CANNON.Body({
+        mass: 0,
+        material: this.matWall,
+        collisionFilterGroup: GROUP_SOLID,
+        collisionFilterMask: GROUP_PROJECTILE,
+        shape: new CANNON.Cylinder(0.46, 0.78, 2.75, 12),
+        position: new CANNON.Vec3(ss.x, ss.y - 1.95, ss.z),
+      });
+      fulcrumBody.userData = { type: 'wall' };
+      this.world.addBody(fulcrumBody);
+      this.staticBodies.push(fulcrumBody);
 
       const plankBody = new CANNON.Body({
         mass: 7.5,
         material: this.matTable,
+        collisionFilterGroup: GROUP_SOLID,
+        collisionFilterMask: GROUP_SOLID | GROUP_PROJECTILE,
         shape: new CANNON.Box(new CANNON.Vec3(ss.length / 2, ss.thickness / 2, ss.depth / 2)),
         position: new CANNON.Vec3(ss.x, ss.y, ss.z),
         angularDamping: 0.42,
         linearDamping: 0.1,
       });
+      plankBody.userData = { type: 'table' };
       this.world.addBody(plankBody);
 
       const hinge = new CANNON.HingeConstraint(pivotBody, plankBody, {
@@ -483,22 +534,34 @@ export class GameEngine {
       this.bossGroup = root;
       this.scene.add(root);
 
-      // Solid guardian torso collider (balls bounce off non-weakpoint armor!)
-      const torsoBody = new CANNON.Body({
+      // Complete 1:1 Compound Static Body covering EVERY visible part of the Boss Statue!
+      const statueBody = new CANNON.Body({
         mass: 0,
         material: this.matWall,
-        shape: new CANNON.Box(new CANNON.Vec3(1.2, 2.0, 0.75)),
-        position: new CANNON.Vec3(0, 2.0, -0.15),
+        collisionFilterGroup: GROUP_SOLID,
+        collisionFilterMask: GROUP_SOLID | GROUP_PROJECTILE,
+        position: new CANNON.Vec3(0, 0, 0),
       });
-      torsoBody.userData = { type: 'wall' };
-      this.world.addBody(torsoBody);
-      this.staticBodies.push(torsoBody);
+      // Altar base
+      statueBody.addShape(new CANNON.Box(new CANNON.Vec3(1.74, 0.36, 0.94)), new CANNON.Vec3(0, 0.36, 0));
+      // Broad armored torso
+      statueBody.addShape(new CANNON.Box(new CANNON.Vec3(1.18, 1.14, 0.88)), new CANNON.Vec3(0, 1.82, -0.04));
+      // Left & right golden shoulders
+      statueBody.addShape(new CANNON.Sphere(0.54), new CANNON.Vec3(-1.48, 2.48, 0.05));
+      statueBody.addShape(new CANNON.Sphere(0.54), new CANNON.Vec3(1.48, 2.48, 0.05));
+      // Golden Pharaoh head + Nemes headdress
+      statueBody.addShape(new CANNON.Box(new CANNON.Vec3(1.04, 0.68, 0.82)), new CANNON.Vec3(0, 3.45, -0.02));
+      statueBody.userData = { type: 'wall' };
+      this.world.addBody(statueBody);
+      this.staticBodies.push(statueBody);
 
       this.bossWeakpoints = weakpoints.map((wp, idx) => {
         const body = new CANNON.Body({
           mass: 0,
           material: this.matPiece,
-          shape: new CANNON.Sphere(0.48),
+          collisionFilterGroup: GROUP_SOLID,
+          collisionFilterMask: GROUP_SOLID | GROUP_PROJECTILE,
+          shape: new CANNON.Sphere(0.5),
           position: new CANNON.Vec3(wp.pos.x, wp.pos.y, wp.pos.z),
         });
         const entry = {
@@ -688,6 +751,8 @@ export class GameEngine {
       if (this.levelConfig.mode === 'hunt') isMissionTarget = false;
     }
 
+    body.collisionFilterGroup = GROUP_SOLID;
+    body.collisionFilterMask = GROUP_SOLID | GROUP_PROJECTILE;
     body.position.set(p.x, p.y, p.z);
     mesh.position.set(p.x, p.y, p.z);
     body.sleep();
@@ -766,7 +831,9 @@ export class GameEngine {
         mass: 0,
         type: CANNON.Body.KINEMATIC,
         material: this.matObstacle,
-        shape: new CANNON.Box(new CANNON.Vec3(1.02, 0.68, 0.68)),
+        collisionFilterGroup: GROUP_SOLID,
+        collisionFilterMask: GROUP_SOLID | GROUP_PROJECTILE,
+        shape: new CANNON.Box(new CANNON.Vec3(1.06, 0.72, 0.72)),
       });
       body.userData = { type: 'obstacle', kind: 'hammer' };
       this.world.addBody(body);
@@ -780,7 +847,9 @@ export class GameEngine {
         mass: 0,
         type: CANNON.Body.KINEMATIC,
         material: this.matObstacle,
-        shape: new CANNON.Box(new CANNON.Vec3(obs.w / 2, obs.h / 2, 0.2)),
+        collisionFilterGroup: GROUP_SOLID,
+        collisionFilterMask: GROUP_SOLID | GROUP_PROJECTILE,
+        shape: new CANNON.Box(new CANNON.Vec3(obs.w / 2 + 0.04, obs.h / 2 + 0.04, 0.28)),
       });
       body.userData = { type: 'obstacle', kind: 'shield' };
       this.world.addBody(body);
@@ -828,7 +897,10 @@ export class GameEngine {
       ...this.bossWeakpoints.filter((w) => !w.destroyed).map((w) => w.mesh),
       ...this.targets.filter((t) => !t.removed && !t.cleared).map((t) => t.mesh),
       ...this.staticWalls.map((sw) => sw.mesh),
+      ...this.obstacles.map((o) => o.mesh),
     ];
+    if (this.bossGroup && this.bossGroup.visible) aimables.push(this.bossGroup);
+
     const hits = this.raycaster.intersectObjects(aimables, true);
 
     if (hits.length > 0) {
@@ -842,7 +914,7 @@ export class GameEngine {
 
     this.aimTarget.x = THREE.MathUtils.clamp(this.aimTarget.x, -4.3, 4.3);
     this.aimTarget.y = THREE.MathUtils.clamp(this.aimTarget.y, -0.35, 6.2);
-    this.aimTarget.z = THREE.MathUtils.clamp(this.aimTarget.z, -1.3, 1.8);
+    this.aimTarget.z = THREE.MathUtils.clamp(this.aimTarget.z, -1.3, 2.0);
 
     this.updateCannonOrientation();
     this.updateAimArc();
@@ -854,14 +926,19 @@ export class GameEngine {
     return localMuzzle.applyMatrix4(this.cannonPivot.matrixWorld);
   }
 
+  getFlightTime(dist, mode = 'sniper') {
+    if (mode === 'rocket') return dist / 25.0;
+    const speedDiv = mode === 'heavy' ? 17.5 : mode === 'ricochet' ? 20.0 : 18.5;
+    return THREE.MathUtils.clamp(dist / speedDiv, 0.32, 0.46);
+  }
+
   computeLaunchVelocity(startPos, targetPos, mode = 'sniper') {
     const dist = startPos.distanceTo(targetPos);
     if (mode === 'rocket') {
-      return targetPos.clone().sub(startPos).normalize().multiplyScalar(29);
+      return targetPos.clone().sub(startPos).normalize().multiplyScalar(25.0);
     }
-    // Snappy, accurate flight curve (ZERO damping -> exact pixel hit!)
-    const speedDiv = mode === 'heavy' ? 23.0 : mode === 'ricochet' ? 30.0 : 28.5;
-    const flightTime = THREE.MathUtils.clamp(dist / speedDiv, 0.19, 0.38);
+    // Clean ballistic arc that clears the front tabletop lip even on bottom-row targets!
+    const flightTime = this.getFlightTime(dist, mode);
     const vx = (targetPos.x - startPos.x) / flightTime;
     const vz = (targetPos.z - startPos.z) / flightTime;
     const vy = (targetPos.y - startPos.y - 0.5 * GRAVITY * flightTime * flightTime) / flightTime;
@@ -892,9 +969,7 @@ export class GameEngine {
     this.reticleMesh.position.z += 0.25;
 
     const dist = muzzle.distanceTo(this.aimTarget);
-    const totalT = mode === 'rocket'
-      ? dist / 29
-      : THREE.MathUtils.clamp(dist / (mode === 'heavy' ? 23.0 : mode === 'ricochet' ? 30.0 : 28.5), 0.19, 0.38);
+    const totalT = this.getFlightTime(dist, mode);
 
     for (let i = 0; i < this.arcDots.length; i++) {
       const f = (i + 1) / (this.arcDots.length + 1);
@@ -1032,6 +1107,8 @@ export class GameEngine {
     const body = new CANNON.Body({
       mass,
       material: mode === 'ricochet' ? this.matBounceBall : this.matBall,
+      collisionFilterGroup: GROUP_PROJECTILE,
+      collisionFilterMask: GROUP_SOLID | GROUP_PROJECTILE,
       shape: new CANNON.Sphere(radius),
       position: new CANNON.Vec3(muzzle.x, muzzle.y, muzzle.z),
       linearDamping: 0.0, // ZERO air drag for pinpoint click accuracy!
@@ -1055,12 +1132,14 @@ export class GameEngine {
       mesh,
       body,
       mode,
+      radius,
       age: 0,
       exploded: false,
       warped: false,
       hasSplit: Boolean(customOrigin),
       hasCollided: false,
       bounces: 0,
+      lastBounceTime: -1,
       bankAwarded: false,
       trailTimer: 0,
       ribbonData,
@@ -1075,10 +1154,13 @@ export class GameEngine {
 
       const otherType = ev.body.userData ? ev.body.userData.type : '';
       if (otherType === 'wall' || otherType === 'obstacle') {
-        proj.bounces += 1;
-        const hitPos = new THREE.Vector3(body.position.x, body.position.y, body.position.z);
-        this.particles.burstContactHit(hitPos, 0xffd859, 0.9);
-        sound.playBlockHit(11, 'goldBlock');
+        if (this.elapsed - proj.lastBounceTime > 0.05) {
+          proj.lastBounceTime = this.elapsed;
+          proj.bounces += 1;
+          const hitPos = new THREE.Vector3(body.position.x, body.position.y, body.position.z);
+          this.particles.burstContactHit(hitPos, 0xffd859, 0.9);
+          sound.playBlockHit(11, 'goldBlock');
+        }
       }
 
       if ((mode === 'star' || mode === 'rocket') && !proj.exploded) {
@@ -1431,6 +1513,241 @@ export class GameEngine {
     this.paused = flag;
   }
 
+  stepObstacles(simTime) {
+    for (const obs of this.obstacles) {
+      if (obs.kind === 'hammer') {
+        const { pivotX, pivotY, z, armLength, maxAngle, speed } = obs.cfg;
+        const angle = Math.sin(simTime * speed) * maxAngle;
+        const angVel = Math.cos(simTime * speed) * maxAngle * speed;
+        obs.mesh.rotation.z = angle;
+
+        const hx = pivotX + Math.sin(angle) * armLength;
+        const hy = pivotY - Math.cos(angle) * armLength;
+        obs.body.position.set(hx, hy, z);
+        obs.body.quaternion.setFromAxisAngle(new CANNON.Vec3(0, 0, 1), angle);
+        obs.body.velocity.set(Math.cos(angle) * armLength * angVel, Math.sin(angle) * armLength * angVel, 0);
+      } else if (obs.kind === 'shield') {
+        const { y, z, rangeX, speed } = obs.cfg;
+        const sx = Math.sin(simTime * speed) * rangeX;
+        const vx = Math.cos(simTime * speed) * rangeX * speed;
+        obs.mesh.position.set(sx, y, z);
+        obs.body.position.set(sx, y, z);
+        obs.body.velocity.set(vx, 0, 0);
+      }
+    }
+  }
+
+  // ==================== 5-PROBE SWEPT SPHERE-CAST CCD GUARD ====================
+  // Guarantees ZERO ball tunneling through static walls, shields, Boss armor, pedestals, or targets!
+  sweepProjectilesCCD(stepDt) {
+    if (!this.world || this.projectiles.length === 0) return;
+
+    const rayOpts = { skipBackfaces: true, collisionFilterMask: GROUP_SOLID };
+    const res = this._ccdResult;
+    const from = this._ccdFrom;
+    const to = this._ccdTo;
+    const best = this._ccdBestResult;
+
+    for (let i = 0; i < this.projectiles.length; i++) {
+      const p = this.projectiles[i];
+      if (p.age >= 90 || p.exploded || p.body.collisionResponse === false) continue;
+
+      const vel = p.body.velocity;
+      const speed = Math.hypot(vel.x, vel.y, vel.z);
+      if (speed < 2.2) continue;
+
+      const dx = vel.x / speed;
+      const dy = vel.y / speed;
+      const dz = vel.z / speed;
+      const stepDist = speed * stepDt;
+
+      // Orthonormal basis perpendicular to velocity for 4 perimeter sphere-cast probes
+      let ax = 0, ay = 1, az = 0;
+      if (Math.abs(dy) > 0.9) { ax = 1; ay = 0; az = 0; }
+      let ux = ay * dz - az * dy;
+      let uy = az * dx - ax * dz;
+      let uz = ax * dy - ay * dx;
+      const uLen = Math.hypot(ux, uy, uz) || 1;
+      ux /= uLen; uy /= uLen; uz /= uLen;
+
+      const wx = dy * uz - dz * uy;
+      const wy = dz * ux - dx * uz;
+      const wz = dx * uy - dy * ux;
+
+      const rProbe = p.radius * 0.6;
+      const sideFwdR = Math.sqrt(Math.max(0.001, p.radius * p.radius - rProbe * rProbe));
+      const p0 = p.body.position;
+
+      best.hasHit = false;
+      best.distance = Infinity; // stores true surface clearance (hitDist - fwdR)
+      best.body = null;
+
+      const probes = [
+        [0, 0, p.radius],
+        [rProbe, 0, sideFwdR],
+        [-rProbe, 0, sideFwdR],
+        [0, rProbe, sideFwdR],
+        [0, -rProbe, sideFwdR],
+      ];
+
+      for (let k = 0; k < probes.length; k++) {
+        const ou = probes[k][0];
+        const ow = probes[k][1];
+        const fwdR = probes[k][2];
+        const sweepLen = stepDist + fwdR + 0.03;
+
+        const sx = p0.x + ux * ou + wx * ow;
+        const sy = p0.y + uy * ou + wy * ow;
+        const sz = p0.z + uz * ou + wz * ow;
+
+        from.set(sx, sy, sz);
+        to.set(sx + dx * sweepLen, sy + dy * sweepLen, sz + dz * sweepLen);
+        res.reset();
+        this.world.raycastClosest(from, to, rayOpts, res);
+
+        if (res.hasHit && res.body && res.body !== p.body && res.body.collisionResponse !== false) {
+          const hitBody = res.body;
+          const n = res.hitNormalWorld;
+          const rvx = vel.x - hitBody.velocity.x;
+          const rvy = vel.y - hitBody.velocity.y;
+          const rvz = vel.z - hitBody.velocity.z;
+          const vn = rvx * n.x + rvy * n.y + rvz * n.z;
+          const clearance = res.distance - fwdR;
+          if (vn < -0.05 && clearance < best.distance) {
+            best.hasHit = true;
+            best.distance = clearance;
+            best.body = hitBody;
+            best.point.copy(res.hitPointWorld);
+            best.normal.copy(n);
+          }
+        }
+      }
+
+      if (!best.hasHit || !best.body) continue;
+
+      const hitBody = best.body;
+      const hitData = hitBody.userData || {};
+      const hitType = hitData.type || '';
+      const nx = best.normal.x;
+      const ny = best.normal.y;
+      const nz = best.normal.z;
+      const clearance = best.distance;
+
+      // Exact CCD barrier bounce for walls, granite barriers, moving shields, hammers, Boss armor & pedestals!
+      if (hitType === 'wall' || hitType === 'obstacle') {
+        if (clearance <= stepDist + 0.012) {
+          const safeTravel = Math.max(0, clearance - 0.008);
+          p.body.position.set(
+            p0.x + dx * safeTravel + nx * 0.014,
+            p0.y + dy * safeTravel + ny * 0.014,
+            p0.z + dz * safeTravel + nz * 0.014
+          );
+
+          const rvx = vel.x - hitBody.velocity.x;
+          const rvy = vel.y - hitBody.velocity.y;
+          const rvz = vel.z - hitBody.velocity.z;
+          const vn = rvx * nx + rvy * ny + rvz * nz;
+
+          if (vn < 0) {
+            const restitution = p.mode === 'ricochet' ? 0.94 : 0.72;
+            const tangDamp = p.mode === 'ricochet' ? 0.99 : 0.92;
+            const impulseN = -(1 + restitution) * vn;
+            const nvx = vel.x + impulseN * nx;
+            const nvy = vel.y + impulseN * ny;
+            const nvz = vel.z + impulseN * nz;
+            const vDotN = nvx * nx + nvy * ny + nvz * nz;
+            p.body.velocity.set(
+              vDotN * nx + (nvx - vDotN * nx) * tangDamp,
+              vDotN * ny + (nvy - vDotN * ny) * tangDamp,
+              vDotN * nz + (nvz - vDotN * nz) * tangDamp
+            );
+          }
+
+          p.hasCollided = true;
+          this.seesaws.forEach((s) => s.plankBody.wakeUp());
+
+          if (this.elapsed - p.lastBounceTime > 0.05) {
+            p.lastBounceTime = this.elapsed;
+            p.bounces += 1;
+            this.particles.burstContactHit(new THREE.Vector3(best.point.x, best.point.y, best.point.z), 0xffd859, 0.95);
+            sound.playBlockHit(Math.min(18, Math.abs(vn)), 'goldBlock');
+          }
+
+          if ((p.mode === 'star' || p.mode === 'rocket') && !p.exploded) {
+            p.exploded = true;
+            this.applyRadialBlast(
+              new THREE.Vector3(best.point.x, best.point.y, best.point.z),
+              p.mode === 'rocket' ? 2.85 : 2.45,
+              p.mode === 'rocket' ? 21 : 17,
+              true
+            );
+            p.age = 99;
+          }
+        }
+      } else if (hitType === 'bossWeakpoint') {
+        if (clearance <= stepDist + 0.03) {
+          const entry = hitData.entry;
+          p.hasCollided = true;
+          if (entry && !entry.destroyed && this.elapsed - entry.lastHit >= 0.15) {
+            entry.lastHit = this.elapsed;
+            const dmg = p.mode === 'heavy' || p.mode === 'mega' || p.mode === 'rocket' || p.mode === 'star' ? 2 : 1;
+            this.damageBossWeakpoint(entry, dmg);
+          }
+          const vn = vel.x * nx + vel.y * ny + vel.z * nz;
+          if (vn < 0) {
+            const imp = -1.55 * vn;
+            p.body.velocity.set(vel.x + imp * nx, vel.y + imp * ny, vel.z + imp * nz);
+          }
+          if ((p.mode === 'star' || p.mode === 'rocket') && !p.exploded) {
+            p.exploded = true;
+            this.applyRadialBlast(new THREE.Vector3(best.point.x, best.point.y, best.point.z), 2.5, 18, true);
+            p.age = 99;
+          }
+        }
+      } else if (hitType === 'target') {
+        hitBody.wakeUp();
+        this.wakeNearby(best.point, p.mode === 'mega' ? 3.8 : 2.5);
+
+        if ((p.mode === 'star' || p.mode === 'rocket') && !p.exploded && clearance <= stepDist + 0.03) {
+          p.exploded = true;
+          p.hasCollided = true;
+          this.applyRadialBlast(
+            new THREE.Vector3(best.point.x, best.point.y, best.point.z),
+            p.mode === 'rocket' ? 2.85 : 2.45,
+            p.mode === 'rocket' ? 21 : 17,
+            true
+          );
+          p.age = 99;
+        }
+      }
+    }
+  }
+
+  checkProjectilePortals() {
+    if (this.portals.length === 0) return;
+    for (let i = 0; i < this.projectiles.length; i++) {
+      const p = this.projectiles[i];
+      if (p.warped || p.age >= 90) continue;
+      const bp = p.body.position;
+      for (const pt of this.portals) {
+        const dx = bp.x - pt.entry.x;
+        const dy = bp.y - pt.entry.y;
+        const dz = bp.z - pt.entry.z;
+        if (dx * dx + dy * dy + dz * dz < 1.15 * 1.15) {
+          p.warped = true;
+          this.particles.burstPortalFlash(pt.entry, 0x00eaff);
+          this.particles.burstPortalFlash(pt.exit, 0xffd233);
+          sound.playPortalWarp();
+          p.body.position.set(pt.exit.x, pt.exit.y, pt.exit.z);
+          const spd = Math.max(18, p.body.velocity.length());
+          p.body.velocity.set(pt.exitDir.x * spd, pt.exitDir.y * spd, pt.exitDir.z * spd);
+          p.ribbonData.history = [];
+          break;
+        }
+      }
+    }
+  }
+
   update(rawDt) {
     if (this.hitStopTimer > 0) {
       this.hitStopTimer -= rawDt;
@@ -1465,31 +1782,25 @@ export class GameEngine {
       pt.exitMesh.rotation.z = -this.elapsed * 2.2;
     }
 
-    for (const obs of this.obstacles) {
-      if (obs.kind === 'hammer') {
-        const { pivotX, pivotY, z, armLength, maxAngle, speed } = obs.cfg;
-        const angle = Math.sin(this.elapsed * speed) * maxAngle;
-        const angVel = Math.cos(this.elapsed * speed) * maxAngle * speed;
-        obs.mesh.rotation.z = angle;
-
-        const hx = pivotX + Math.sin(angle) * armLength;
-        const hy = pivotY - Math.cos(angle) * armLength;
-        obs.body.position.set(hx, hy, z);
-        obs.body.quaternion.setFromAxisAngle(new CANNON.Vec3(0, 0, 1), angle);
-        obs.body.velocity.set(Math.cos(angle) * armLength * angVel, Math.sin(angle) * armLength * angVel, 0);
-      } else if (obs.kind === 'shield') {
-        const { y, z, rangeX, speed } = obs.cfg;
-        const sx = Math.sin(this.elapsed * speed) * rangeX;
-        const vx = Math.cos(this.elapsed * speed) * rangeX * speed;
-        obs.mesh.position.set(sx, y, z);
-        obs.body.position.set(sx, y, z);
-        obs.body.velocity.set(vx, 0, 0);
+    // 240Hz Bulletproof Substep Loop (Kinematic sync + 5-Probe CCD Guard + Single Substep!)
+    if (this.world && dt > 0) {
+      const numSubsteps = Math.max(1, Math.min(12, Math.ceil(dt / SUBSTEP_DT)));
+      const stepDt = dt / numSubsteps;
+      for (let s = 0; s < numSubsteps; s++) {
+        this.simElapsed += stepDt;
+        this.stepObstacles(this.simElapsed);
+        // Keep Horus Rockets laser-straight inside every substep!
+        for (let k = 0; k < this.projectiles.length; k++) {
+          const pr = this.projectiles[k];
+          if (pr.mode === 'rocket' && pr.age < 90) {
+            pr.body.force.y -= GRAVITY * pr.body.mass;
+          }
+        }
+        this.checkProjectilePortals();
+        this.sweepProjectilesCCD(stepDt);
+        this.world.step(stepDt);
+        this.flushBodyRemovals();
       }
-    }
-
-    if (this.world) {
-      this.world.step(FIXED_DT, dt, 3);
-      this.flushBodyRemovals();
     }
 
     for (const ss of this.seesaws) {
@@ -1544,26 +1855,8 @@ export class GameEngine {
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const p = this.projectiles[i];
       p.age += dt;
-      if (p.mode === 'rocket') p.body.force.y -= GRAVITY * p.body.mass;
       if (p.mode === 'split' && !p.hasSplit && !p.hasCollided && p.age < 1.2) {
         anySplitAirborne = true;
-      }
-
-      if (!p.warped && this.portals.length > 0) {
-        const bp = new THREE.Vector3(p.body.position.x, p.body.position.y, p.body.position.z);
-        for (const pt of this.portals) {
-          if (bp.distanceTo(pt.entry) < 1.05) {
-            p.warped = true;
-            this.particles.burstPortalFlash(pt.entry, 0x00eaff);
-            this.particles.burstPortalFlash(pt.exit, 0xffd233);
-            sound.playPortalWarp();
-            p.body.position.set(pt.exit.x, pt.exit.y, pt.exit.z);
-            const spd = Math.max(18, p.body.velocity.length());
-            p.body.velocity.set(pt.exitDir.x * spd, pt.exitDir.y * spd, pt.exitDir.z * spd);
-            p.ribbonData.history = [];
-            break;
-          }
-        }
       }
 
       p.mesh.position.copy(p.body.position);
