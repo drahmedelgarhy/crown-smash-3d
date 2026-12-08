@@ -8,7 +8,7 @@ import { sound } from '../audio/SoundEngine.js';
 const GRAVITY = -26;
 const PROJ_GRAVITY = -11; // Fast, flat, 1:1 laser-accurate ballistic arc while blocks drop crisply at -26!
 const SUBSTEP_DT = 1 / 60; // Lightweight 60Hz substep + swept CCD -> locked 60 FPS on phones + zero tunneling!
-const CANNON_POS = new THREE.Vector3(0, -1.52, 5.15); // Dead-center Royal Cannon with clean table-lip clearance!
+const CANNON_POS = new THREE.Vector3(0, -1.60, 5.25); // Compact foreground Royal Cannon with octagonal golden platform deck visible at bottom edge!
 const GROUP_SOLID = 1;
 const GROUP_PROJECTILE = 2;
 
@@ -151,9 +151,9 @@ export class GameEngine {
     this.cannonPivot = cannon.barrelPivot;
     this.muzzleFlash = cannon.muzzleFlash;
 
-    // Centered standalone evolving 3D Royal Cannon (Tier I -> II -> III -> IV on upgrades!)
+    // Centered standalone evolving 3D Royal Cannon (compact Royal Smash toy proportion + 4-tier evolution!)
     this.cannonRoot.position.copy(CANNON_POS);
-    this.cannonRoot.scale.setScalar(0.82);
+    this.cannonRoot.scale.setScalar(0.65);
     this.scene.add(this.cannonRoot);
   }
 
@@ -456,15 +456,15 @@ export class GameEngine {
 
     // 1. Static OR Dynamic Moving Stages (with wood / purple-gold / gold Royal Table Themes!)
     (cfg.tables || []).forEach((tb) => {
-      const thickness = 0.36;
+      const thickness = 0.26;
       const isMoving = Boolean(tb.motion);
       const mesh = this.assets.createWoodenTableGroup(tb.width, tb.depth, thickness, tb.doubleDeck, isMoving, tb.tableTheme || 'wood');
       mesh.position.set(tb.x, tb.y, tb.z);
       this.scene.add(mesh);
 
       const deckH = tb.doubleDeck ? thickness * 1.9 : thickness;
-      // Keep physics support collider snugly under the block footprint so shots at bottom-row targets NEVER snag the front decorative trim!
-      const physDepth = Math.min(tb.depth, 1.56);
+      // Recess physics support collider slightly inside the 0.70m block footprint so low shots at bottom-row blocks ALWAYS hit the block first!
+      const physDepth = Math.min(tb.depth, 0.64);
       const body = new CANNON.Body({
         mass: 0,
         type: isMoving ? CANNON.Body.KINEMATIC : CANNON.Body.STATIC,
@@ -481,12 +481,12 @@ export class GameEngine {
         mass: 0,
         type: isMoving ? CANNON.Body.KINEMATIC : CANNON.Body.STATIC,
         material: this.matWall,
-        collisionFilterGroup: GROUP_SOLID,
-        collisionFilterMask: GROUP_SOLID | GROUP_PROJECTILE,
-        shape: new CANNON.Cylinder(0.46, 0.72, 2.55, 12),
-        position: new CANNON.Vec3(tb.x, tb.y - deckH - 1.25, tb.z),
+        collisionFilterGroup: 4,
+        collisionFilterMask: GROUP_SOLID,
+        shape: new CANNON.Cylinder(0.25, 0.50, 2.22, 12),
+        position: new CANNON.Vec3(tb.x, tb.y - deckH - 1.11, tb.z),
       });
-      pedBody.userData = { type: 'wall' };
+      pedBody.userData = { type: 'pedestal' };
       this.world.addBody(pedBody);
 
       if (isMoving) {

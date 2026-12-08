@@ -21,37 +21,40 @@ export const DAILY_MILESTONES = [
 
 export const EGYPT_TEAMS = [
   {
+    id: 'cairo',
+    name: 'Cairo',
+    badge: './assets/icons/ico_flame.png',
+    points: 15480,
+    capacity: '49/50',
+    activity: 'High',
+    members: [
+      { name: 'Ahmed Elgarhy', level: 321, helps: 12 },
+      { name: 'RubyRush', level: 412, helps: 9 },
+      { name: 'Hossam', level: 388, helps: 8 },
+      { name: 'Mada', level: 344, helps: 6 },
+      { name: 'Judy', level: 315, helps: 5 },
+    ],
+  },
+  {
     id: 'egypt_qamar',
     name: 'Egypt Qamar',
     badge: './assets/icons/ico_pyramid.png',
     points: 13190,
+    capacity: '50/50',
     activity: 'High',
     members: [
       { name: 'Alaa', level: 327, helps: 8 },
       { name: 'TidalWave', level: 321, helps: 6 },
-      { name: 'Ahmed', level: 307, helps: 4 },
-      { name: 'FlintSpark', level: 305, helps: 5 },
-      { name: 'LunaWolf', level: 300, helps: 7 },
-    ],
-  },
-  {
-    id: 'cairo_eagles',
-    name: 'Cairo Eagles',
-    badge: './assets/icons/ico_trophy.png',
-    points: 14820,
-    activity: 'High',
-    members: [
-      { name: 'CairoLegend', level: 412, helps: 12 },
-      { name: 'NileKing', level: 388, helps: 9 },
-      { name: 'GizaHawk', level: 344, helps: 6 },
-      { name: 'OmarPro', level: 315, helps: 5 },
+      { name: 'FlintSpark', level: 307, helps: 5 },
+      { name: 'LunaWolf', level: 305, helps: 7 },
     ],
   },
   {
     id: 'alex_stars',
-    name: 'Alex Stars',
+    name: 'Alex',
     badge: './assets/icons/ico_star.png',
     points: 11940,
+    capacity: '35/50',
     activity: 'High',
     members: [
       { name: 'AlexandriaAce', level: 356, helps: 11 },
@@ -60,22 +63,11 @@ export const EGYPT_TEAMS = [
     ],
   },
   {
-    id: 'mizo_kings',
-    name: 'MIZO Kings',
-    badge: './assets/icons/ico_flame.png',
-    points: 10650,
-    activity: 'Active',
-    members: [
-      { name: 'MIZO', level: 342, helps: 9 },
-      { name: 'LuxorBlaze', level: 289, helps: 5 },
-      { name: 'KarnakPro', level: 260, helps: 3 },
-    ],
-  },
-  {
     id: 'hamza_pharaohs',
-    name: 'Hamza Pharaohs',
-    badge: './assets/icons/ico_mega.png',
-    points: 9840,
+    name: 'hamza',
+    badge: './assets/icons/ico_trophy.png',
+    points: 10840,
+    capacity: '28/50',
     activity: 'Active',
     members: [
       { name: 'Hamza', level: 319, helps: 10 },
@@ -83,17 +75,35 @@ export const EGYPT_TEAMS = [
       { name: 'RamsesJr', level: 248, helps: 4 },
     ],
   },
+  {
+    id: 'mizo_kings',
+    name: 'MIZO',
+    badge: './assets/icons/ico_mega.png',
+    points: 10650,
+    capacity: '11/50',
+    activity: 'Active',
+    members: [
+      { name: 'MIZO', level: 342, helps: 9 },
+      { name: 'LuxorBlaze', level: 289, helps: 5 },
+      { name: 'KarnakPro', level: 260, helps: 3 },
+    ],
+  },
 ];
 
 const MOCK_PLAYERS = [
-  { name: 'PharaohNova', score: 2450, country: 'GLOBAL', badge: './assets/icons/ico_trophy.png' },
-  { name: 'CairoLegend', score: 1920, country: 'LOCAL', badge: './assets/icons/ico_pyramid.png' },
-  { name: 'NileKing', score: 1580, country: 'LOCAL', badge: './assets/icons/ico_star.png' },
-  { name: 'LuxorBlaze', score: 1240, country: 'LOCAL', badge: './assets/icons/ico_flame.png' },
-  { name: 'AlexandriaAce', score: 980, country: 'LOCAL', badge: './assets/icons/ico_rocket.png' },
-  { name: 'GoldenScarab', score: 740, country: 'GLOBAL', badge: './assets/icons/ico_mega.png' },
-  { name: 'SphinxStrike', score: 520, country: 'GLOBAL', badge: './assets/icons/ico_hammer.png' },
-  { name: 'NubiaStar', score: 310, country: 'LOCAL', badge: './assets/icons/ico_triple.png' },
+  { name: 'RogueByte', clan: '', score: 69214, country: 'GLOBAL', badge: './assets/icons/hero_young_pharaoh.png' },
+  { name: 'STEVEN LANGKAWI', clan: 'NILE KINGS', score: 55871, country: 'GLOBAL', badge: './assets/icons/hero_karnak_engineer.png' },
+  { name: 'Karina', clan: '', score: 53977, country: 'GLOBAL', badge: './assets/icons/hero_nile_mage.png' },
+  { name: 'IngzBenks', clan: 'Cairo', score: 53531, country: 'GLOBAL', badge: './assets/icons/hero_desert_guardian.png' },
+  { name: 'Nur', clan: '', score: 53245, country: 'GLOBAL', badge: './assets/icons/hero_young_pharaoh.png' },
+  { name: 'shr33', clan: '', score: 52573, country: 'GLOBAL', badge: './assets/icons/hero_nile_mage.png' },
+  { name: 'Bdclinic', clan: 'Egypt Qamar', score: 51504, country: 'GLOBAL', badge: './assets/icons/hero_karnak_engineer.png' },
+  { name: 'CairoLegend', clan: 'Cairo', score: 43848, country: 'LOCAL', badge: './assets/icons/hero_young_pharaoh.png' },
+  { name: 'NileKing', clan: 'Egypt Qamar', score: 41409, country: 'LOCAL', badge: './assets/icons/hero_desert_guardian.png' },
+  { name: 'LuxorBlaze', clan: 'MIZO', score: 32104, country: 'LOCAL', badge: './assets/icons/hero_karnak_engineer.png' },
+  { name: 'AlexandriaAce', clan: 'Alex', score: 26942, country: 'LOCAL', badge: './assets/icons/hero_nile_mage.png' },
+  { name: 'OmarPharaoh', clan: 'Cairo', score: 25136, country: 'LOCAL', badge: './assets/icons/hero_young_pharaoh.png' },
+  { name: 'GizaHawk', clan: 'hamza', score: 24804, country: 'LOCAL', badge: './assets/icons/hero_desert_guardian.png' },
 ];
 
 const STREAK_RIVALS = [
@@ -102,6 +112,20 @@ const STREAK_RIVALS = [
   { name: 'VortexVic', points: 332, icon: './assets/icons/hero_karnak_engineer.png' },
   { name: 'CairoAce', points: 185, icon: './assets/icons/hero_young_pharaoh.png' },
 ];
+
+function createDefaultTeamFeed() {
+  return [
+    { id: 'f1', type: 'join', user: 'RubyRush' },
+    { id: 'f2', type: 'life', user: 'RubyRush', avatar: './assets/icons/hero_nile_mage.png', current: 4, max: 5, helped: true },
+    { id: 'f3', type: 'leave', user: 'Yahya' },
+    { id: 'f4', type: 'join', user: 'Ahmed Elgarhy' },
+    { id: 'f5', type: 'leave', user: 'Bosha' },
+    { id: 'f6', type: 'join', user: 'Hossam' },
+    { id: 'f7', type: 'life', user: 'Mada', avatar: './assets/icons/hero_karnak_engineer.png', current: 1, max: 5, helped: false },
+    { id: 'f8', type: 'leave', user: 'medo' },
+    { id: 'f9', type: 'join', user: 'Judy' },
+  ];
+}
 
 function createDefaultBoatRace() {
   return {
@@ -126,6 +150,8 @@ function createDefaultState() {
     levelStars: {},
     coins: 2500,
     diamonds: 45,
+    lives: 5,
+    infiniteLivesUntil: 0,
     welcomeClaimed: false,
     equippedCannon: 'giza',
     ownedCannons: ['giza'],
@@ -149,7 +175,8 @@ function createDefaultState() {
       playersLeft: 84,
       claimed: false,
     },
-    teamId: 'egypt_qamar',
+    teamId: 'cairo',
+    teamFeed: createDefaultTeamFeed(),
     boosters: {
       star: 5,
       infinity: 5,
@@ -633,19 +660,65 @@ class GameStore {
     return this.state.settings[key];
   }
 
+  getPendingTeamHelpsCount() {
+    if (!Array.isArray(this.state.teamFeed)) return 0;
+    return this.state.teamFeed.filter((item) => item.type === 'life' && !item.helped && !item.isMe).length;
+  }
+
+  helpTeammate(feedId) {
+    if (!Array.isArray(this.state.teamFeed)) return 0;
+    const item = this.state.teamFeed.find((f) => f.id === feedId);
+    if (!item || item.type !== 'life' || item.helped) return 0;
+    item.helped = true;
+    item.current = Math.min(item.max || 5, (item.current || 1) + 1);
+    const rewardCoins = 50;
+    this.state.coins += rewardCoins;
+    this.save();
+    return rewardCoins;
+  }
+
+  requestTeamLives(userName = 'Ahmed Elgarhy') {
+    if (!Array.isArray(this.state.teamFeed)) this.state.teamFeed = [];
+    this.state.teamFeed.push({
+      id: `req_${Date.now()}`,
+      type: 'life',
+      user: userName,
+      avatar: './assets/icons/hero_young_pharaoh.png',
+      current: 2,
+      max: 5,
+      helped: true,
+      isMe: true,
+    });
+    if (this.state.teamFeed.length > 14) this.state.teamFeed.shift();
+    this.state.lives = 5;
+    this.save();
+  }
+
+  postTeamMessage(userName = 'Ahmed Elgarhy', text = '') {
+    if (!Array.isArray(this.state.teamFeed)) this.state.teamFeed = [];
+    this.state.teamFeed.push({
+      id: `msg_${Date.now()}`,
+      type: 'msg',
+      user: userName,
+      text,
+    });
+    if (this.state.teamFeed.length > 14) this.state.teamFeed.shift();
+    this.save();
+  }
+
   getLeaderboard(scope = 'GLOBAL', playerDisplayName = 'Pharaoh Hero') {
-    const starBonus = Object.values(this.state.levelStars).reduce((a, b) => a + b * 25, 0);
-    const playerScore =
-      this.state.completedLevels.length * 140 + this.state.totalSmashed * 2 + this.state.bestStreak * 40 + starBonus;
+    const myTeam = EGYPT_TEAMS.find((tm) => tm.id === this.state.teamId) || EGYPT_TEAMS[0];
+    const playerLevelScore = Math.max(this.state.currentLevel, this.state.completedLevels.length + 1);
     const list = MOCK_PLAYERS.filter((p) => scope === 'GLOBAL' || p.country === 'LOCAL').map((p) => ({
       ...p,
       isMe: false,
     }));
     list.push({
       name: playerDisplayName,
-      score: Math.max(120, playerScore),
+      clan: myTeam ? myTeam.name : 'Cairo',
+      score: playerLevelScore,
       country: 'LOCAL',
-      badge: './assets/egy_avatar.jpg',
+      badge: './assets/icons/hero_young_pharaoh.png',
       isMe: true,
     });
     list.sort((a, b) => b.score - a.score);

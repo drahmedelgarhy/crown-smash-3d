@@ -34,8 +34,12 @@ const rewardToast = document.getElementById('reward-toast');
 
 const loadingBarFill = document.getElementById('loading-bar-fill');
 const lobbyCoins = document.getElementById('lobby-coins');
+const shopCoinsVal = document.getElementById('shop-coins-val');
+const lobbyLivesNum = document.getElementById('lobby-lives-num');
+const lobbyLivesBadge = document.getElementById('lobby-lives-badge');
 const lobbyDiamonds = document.getElementById('lobby-diamonds');
 const coinsPillBtn = document.getElementById('btn-coins-quick');
+const livesPillBtn = document.getElementById('btn-lives-quick');
 const diamondsPillBtn = document.getElementById('btn-diamonds-quick');
 const lobbyHeroAvatar = document.getElementById('lobby-hero-avatar');
 const profileHeroImg = document.getElementById('profile-hero-img');
@@ -44,12 +48,14 @@ const lobbyCannonLvTag = document.getElementById('lobby-cannon-lv-tag');
 const lobbyStreakMultTag = document.getElementById('lobby-streak-mult-tag');
 const hudStreakNum = document.getElementById('hud-streak-num');
 const langQuickCode = document.getElementById('lang-quick-code');
+const playMainBtn = document.getElementById('btn-play-current');
 const lobbyPlayLabel = document.getElementById('lobby-play-label');
 const lobbyPlaySub = document.getElementById('lobby-play-sub');
 const lobbySuperHard = document.getElementById('lobby-super-hard');
 const dotMissions = document.getElementById('dot-missions');
 const dotDaily = document.getElementById('dot-daily');
 const dotMapChests = document.getElementById('dot-map-chests');
+const dotTeamHelps = document.getElementById('dot-team-helps');
 const dotBoatRace = document.getElementById('dot-boatrace');
 const dotTowerTrap = document.getElementById('dot-towertrap');
 
@@ -66,10 +72,11 @@ const movingStagePill = document.getElementById('moving-stage-pill');
 const splitAirPrompt = document.getElementById('split-air-prompt');
 const boosterActiveBanner = document.getElementById('booster-active-banner');
 
-// Panels & Modals
+// Panels & Modals (5-Tab Royal Smash Architecture)
 const panels = {
   shop: document.getElementById('panel-shop'),
   leaderboard: document.getElementById('panel-leaderboard'),
+  team: document.getElementById('panel-team'),
   levels: document.getElementById('panel-levels'),
 };
 
@@ -90,8 +97,10 @@ let activeScreen = 'loading';
 let activeLevelId = 1;
 let prelevelTargetId = 1;
 let prelevelSelectedBooster = null;
-let leaderboardScope = 'GLOBAL';
-let shopSubTab = 'cannons';
+let leaderboardMode = 'players'; // 'players' | 'teams'
+let leaderboardScope = 'GLOBAL'; // 'GLOBAL' | 'LOCAL'
+let shopSubTab = 'bundles'; // 'bundles' | 'cannons'
+let collectionView = 'cards'; // 'cards' | 'map'
 let mapPageStart = 1;
 let lastHud = null;
 let settingsInGame = false;
@@ -173,13 +182,17 @@ function applyLanguage() {
   const jumpInput = document.getElementById('jump-level-input');
   if (jumpInput) jumpInput.placeholder = t('jumpPlaceholder');
 
+  const chatInput = document.getElementById('team-chat-input');
+  if (chatInput) chatInput.placeholder = t('teamMsgPlaceholder');
+
   renderLanguageGrid();
   refreshLobbyUI();
   refreshSettingsButtons();
 
-  if (!panels.shop.classList.contains('hidden')) renderShop();
-  if (!panels.leaderboard.classList.contains('hidden')) renderLeaderboard();
-  if (!panels.levels.classList.contains('hidden')) renderScenicMap();
+  if (panels.shop && !panels.shop.classList.contains('hidden')) renderShop();
+  if (panels.leaderboard && !panels.leaderboard.classList.contains('hidden')) renderLeaderboard();
+  if (panels.team && !panels.team.classList.contains('hidden')) renderTeamPanel();
+  if (panels.levels && !panels.levels.classList.contains('hidden')) renderScenicMap();
   if (!modalMissions.classList.contains('hidden')) renderMissions();
   if (!modalBoatRace.classList.contains('hidden')) renderBoatRace();
   if (!modalTowerTrap.classList.contains('hidden')) renderTowerTrap();
@@ -451,9 +464,15 @@ function refreshLobbyUI() {
   const heroSpec = HERO_CATALOG.find((h) => h.id === s.equippedHero) || HERO_CATALOG[0];
   const cannonSpec = CANNON_SKINS.find((c) => c.id === s.equippedCannon) || CANNON_SKINS[0];
 
-  lobbyCoins.textContent = s.coins.toLocaleString();
+  const formattedCoins = s.coins.toLocaleString();
+  lobbyCoins.textContent = formattedCoins;
+  if (shopCoinsVal) shopCoinsVal.textContent = formattedCoins;
   if (lobbyDiamonds) lobbyDiamonds.textContent = s.diamonds.toLocaleString();
-  hudStreakNum.textContent = String(s.streak);
+  if (hudStreakNum) hudStreakNum.textContent = String(s.streak);
+
+  const livesVal = String(s.lives !== undefined ? s.lives : 5);
+  if (lobbyLivesNum) lobbyLivesNum.textContent = livesVal;
+  if (lobbyLivesBadge) lobbyLivesBadge.textContent = livesVal;
 
   if (lobbyHeroAvatar) lobbyHeroAvatar.src = heroSpec.icon;
   if (profileHeroImg) profileHeroImg.src = heroSpec.icon;
@@ -463,12 +482,21 @@ function refreshLobbyUI() {
 
   const cfg = getLevelConfig(s.currentLevel);
   lobbyPlayLabel.textContent = `${t('levelLabel')} ${s.currentLevel.toLocaleString()}`;
-  lobbyPlaySub.textContent = `${t(cfg.worldKey)} • ${t(getDiffLabelKey(cfg))}`;
+  if (lobbyPlaySub) lobbyPlaySub.textContent = `${t(cfg.worldKey)} • ${t(getDiffLabelKey(cfg))}`;
+  if (playMainBtn) {
+    playMainBtn.classList.toggle('is-hard', !cfg.superHard && cfg.difficulty === 'hard');
+    playMainBtn.classList.toggle('is-superhard', Boolean(cfg.superHard));
+  }
   lobbySuperHard.classList.toggle('hidden', !cfg.superHard);
 
   dotMissions.classList.toggle('hidden', !store.hasUnclaimedMissions());
   dotDaily.classList.toggle('hidden', !store.canClaimDailyGift());
   if (dotMapChests) dotMapChests.classList.toggle('hidden', !hasAnyClaimableMapChest());
+  if (dotTeamHelps) {
+    const pendingHelps = store.getPendingTeamHelpsCount();
+    dotTeamHelps.textContent = String(pendingHelps);
+    dotTeamHelps.classList.toggle('hidden', pendingHelps <= 0);
+  }
   if (dotBoatRace) dotBoatRace.classList.toggle('hidden', !(s.boatRace && s.boatRace.playerWins >= s.boatRace.targetWins));
   if (dotTowerTrap) dotTowerTrap.classList.toggle('hidden', !(s.towerTrap && s.towerTrap.step >= s.towerTrap.maxSteps));
 
@@ -768,130 +796,257 @@ function renderScenicMap() {
   }
 }
 
-// ==================== ARSENAL: 5 UPGRADEABLE CANNONS (LV 1-50), 4 HEROES & BOOSTERS ====================
-const SHOP_ITEMS = [
-  { id: 'star', icon: './assets/icons/ico_star.png', titleKey: 'shopStarTitle', descKey: 'shopStarDesc', cost: 450, qty: 3 },
-  { id: 'infinity', icon: './assets/icons/ico_triple.png', titleKey: 'shopTripleTitle', descKey: 'shopTripleDesc', cost: 400, qty: 3 },
-  { id: 'mega', icon: './assets/icons/ico_mega.png', titleKey: 'shopMegaTitle', descKey: 'shopMegaDesc', cost: 500, qty: 3 },
-  { id: 'rocket', icon: './assets/icons/ico_rocket.png', titleKey: 'shopRocketTitle', descKey: 'shopRocketDesc', cost: 550, qty: 3 },
-  { id: 'bundle', icon: './assets/icons/ico_chest.png', titleKey: 'shopBundleTitle', descKey: 'shopBundleDesc', cost: 1100, qty: 2 },
+// ==================== ROYAL SMASH SHOP: TWO-TONE VAULT BUNDLES & 5 EVOLVING 3D CANNONS (IMG_5964 & IMG_5965) ====================
+function buildVaultArtSVG(kind) {
+  if (kind === 'coins') {
+    return `<svg viewBox="0 0 90 74">
+      <ellipse cx="45" cy="58" rx="38" ry="11" fill="#c46a00" opacity="0.32"/>
+      <circle cx="24" cy="48" r="12" fill="#e88d00" stroke="#fff3a1" stroke-width="1.5"/>
+      <circle cx="65" cy="49" r="12" fill="#e88d00" stroke="#fff3a1" stroke-width="1.5"/>
+      <circle cx="36" cy="40" r="13" fill="#ffb814" stroke="#fff5ad" stroke-width="1.5"/>
+      <circle cx="55" cy="41" r="13" fill="#ffb814" stroke="#fff5ad" stroke-width="1.5"/>
+      <circle cx="45" cy="29" r="14" fill="#ffd438" stroke="#fff8c4" stroke-width="1.8"/>
+      <circle cx="45" cy="48" r="14" fill="#ffc41f" stroke="#fff6b5" stroke-width="1.8"/>
+      <path d="M40 32 L41.5 25 L45 28 L48.5 25 L50 32 Z" fill="#fff6bd"/>
+    </svg>`;
+  }
+  if (kind === 'pouch') {
+    return `<svg viewBox="0 0 90 76">
+      <ellipse cx="45" cy="63" rx="36" ry="10" fill="#8f4300" opacity="0.28"/>
+      <circle cx="22" cy="56" r="10" fill="#ffc41f" stroke="#fff4a3" stroke-width="1.5"/>
+      <circle cx="69" cy="56" r="10" fill="#ffc41f" stroke="#fff4a3" stroke-width="1.5"/>
+      <path d="M26 28 C18 38 19 59 32 62 H58 C71 59 72 38 64 28 L55 21 H35 Z" fill="#b85618" stroke="#6e2c05" stroke-width="2"/>
+      <path d="M33 14 L38 22 H52 L57 14 C50 17 40 17 33 14 Z" fill="#cf6521" stroke="#6e2c05" stroke-width="1.8"/>
+      <rect x="33" y="20" width="24" height="5" rx="2.5" fill="#ffd438" stroke="#7a3600" stroke-width="1.4"/>
+      <circle cx="45" cy="44" r="9" fill="#ffd438" stroke="#853d00" stroke-width="1.5"/>
+    </svg>`;
+  }
+  if (kind === 'tealVault') {
+    return `<svg viewBox="0 0 90 76">
+      <circle cx="20" cy="56" r="10" fill="#ffc41f" stroke="#fff4a3" stroke-width="1.4"/>
+      <circle cx="71" cy="56" r="10" fill="#ffc41f" stroke="#fff4a3" stroke-width="1.4"/>
+      <rect x="23" y="14" width="44" height="44" rx="8" fill="#14b8c4" stroke="#086673" stroke-width="2.2"/>
+      <rect x="29" y="20" width="32" height="32" rx="5" fill="#22d3de" stroke="#0b7a8a" stroke-width="1.6"/>
+      <circle cx="47" cy="36" r="9" fill="#ffd438" stroke="#803c00" stroke-width="1.8"/>
+      <circle cx="47" cy="36" r="3.5" fill="#d97706"/>
+      <rect x="59" y="25" width="4" height="8" rx="1.5" fill="#ffd438"/>
+      <rect x="59" y="39" width="4" height="8" rx="1.5" fill="#ffd438"/>
+    </svg>`;
+  }
+  return `<svg viewBox="0 0 90 76">
+    <circle cx="19" cy="56" r="10.5" fill="#ffc41f" stroke="#fff4a3" stroke-width="1.4"/>
+    <circle cx="72" cy="56" r="10.5" fill="#ffc41f" stroke="#fff4a3" stroke-width="1.4"/>
+    <rect x="21" y="12" width="48" height="46" rx="8" fill="#2579e8" stroke="#0c3c8a" stroke-width="2.2"/>
+    <rect x="27" y="18" width="36" height="34" rx="5" fill="#4799ff" stroke="#1250ad" stroke-width="1.6"/>
+    <line x1="45" y1="24" x2="45" y2="46" stroke="#e01e3c" stroke-width="3.2" stroke-linecap="round"/>
+    <line x1="34" y1="35" x2="56" y2="35" stroke="#e01e3c" stroke-width="3.2" stroke-linecap="round"/>
+    <circle cx="45" cy="35" r="6.5" fill="#dce8f5" stroke="#12408a" stroke-width="1.8"/>
+  </svg>`;
+}
+
+function buildInfHeartSVG(subText = '') {
+  return `<div class="rs-mini-perk">
+    <svg viewBox="0 0 48 44" style="width:40px;height:36px">
+      <path d="M24 41 C24 41 4 28.5 4 14.5 C4 7.2 9.8 2.5 16.2 2.5 C20.2 2.5 22.8 4.6 24 7.2 C25.2 4.6 27.8 2.5 31.8 2.5 C38.2 2.5 44 7.2 44 14.5 C44 28.5 24 41 24 41 Z" fill="#e61535" stroke="#7a0417" stroke-width="1.8"/>
+      <text x="24" y="25" text-anchor="middle" font-family="Fredoka,sans-serif" font-weight="700" font-size="18" fill="#ffffff">∞</text>
+    </svg>
+    ${subText ? `<span class="rs-perk-qty">${subText}</span>` : ''}
+  </div>`;
+}
+
+function buildRoyalSealSVG(qtyTxt) {
+  return `<div class="rs-mini-perk">
+    <svg viewBox="0 0 40 40" style="width:34px;height:34px">
+      <circle cx="20" cy="20" r="16" fill="#2b4594" stroke="#142354" stroke-width="2"/>
+      <circle cx="20" cy="20" r="11" fill="#1ed64b" stroke="#8aff9e" stroke-width="1.5"/>
+      <path d="M14 23 L15 16 L18 19 L20 14 L22 19 L25 16 L26 23 Z" fill="#b8ffc4"/>
+    </svg>
+    <span class="rs-perk-qty">${qtyTxt}</span>
+  </div>`;
+}
+
+const ROYAL_VAULT_BUNDLES = [
+  {
+    id: 'special_offer',
+    titleKey: 'shopSpecialOffer',
+    bannerCls: 'banner-crimson',
+    artKind: 'coins',
+    coinsAward: 1000,
+    coinsText: '1 000',
+    heartSub: '1h',
+    boosters: { mega: 1, infinity: 1 },
+    sealQty: 'VIP',
+    diamondCost: 15,
+    specialLeftBadge: true,
+  },
+  {
+    id: 'generous_pouch',
+    titleKey: 'shopGenerousPouch',
+    bannerCls: 'banner-gold',
+    artKind: 'pouch',
+    coinsAward: 3000,
+    coinsText: '3 000',
+    heartSub: '2h',
+    boosters: { star: 1, rocket: 1, mega: 1, infinity: 1 },
+    sealQty: 'x1',
+    diamondCost: 25,
+  },
+  {
+    id: 'charming_vault',
+    titleKey: 'shopCharmingVault',
+    bannerCls: 'banner-blue',
+    artKind: 'tealVault',
+    coinsAward: 10000,
+    coinsText: '10 000',
+    heartSub: '3h',
+    boosters: { star: 3, rocket: 2, mega: 1, infinity: 1 },
+    sealQty: 'x2',
+    diamondCost: 40,
+  },
+  {
+    id: 'precious_vault',
+    titleKey: 'shopPreciousVault',
+    bannerCls: 'banner-blue',
+    artKind: 'blueVault',
+    coinsAward: 20000,
+    coinsText: '20 000',
+    heartSub: '8h',
+    boosters: { star: 5, rocket: 5, mega: 4, infinity: 4 },
+    sealQty: 'x5',
+    diamondCost: 75,
+  },
 ];
 
 function getCannonEvolutionLabel(totalLv) {
   const isAr = (store.state.lang || 'ar') === 'ar';
-  if (totalLv >= 35) return isAr ? '★★★★ التطوير IV • الهالة الأسطورية' : '★★★★ Tier IV • Solar Halo';
-  if (totalLv >= 20) return isAr ? '★★★ التطوير III • قضبان الطاقة (Lv 35 ← هالة)' : '★★★ Tier III • Power Rails (Lv 35 → Halo)';
-  if (totalLv >= 10) return isAr ? '★★ التطوير II • أجنحة ذهبية (Lv 20 ← قضبان)' : '★★ Tier II • Gold Wings (Lv 20 → Rails)';
-  return isAr ? '★ التطوير I • كلاسيك (Lv 10 ← أجنحة ذهبية)' : '★ Tier I • Classic (Lv 10 → Gold Wings)';
+  if (totalLv >= 35) return isAr ? '★★★★ التطوير IV • هالة ذهبية' : '★★★★ Tier IV • Solar Halo';
+  if (totalLv >= 20) return isAr ? '★★★ التطوير III • قضبان الطاقة' : '★★★ Tier III • Power Rails';
+  if (totalLv >= 10) return isAr ? '★★ التطوير II • أجنحة ذهبية' : '★★ Tier II • Gold Wings';
+  return isAr ? '★ التطوير I • كلاسيك (Lv 10 ← أجنحة)' : '★ Tier I • Classic (Lv 10 → Wings)';
 }
 
 function renderShop() {
   const container = document.getElementById('shop-list');
+  if (!container) return;
   container.innerHTML = '';
 
-  if (shopSubTab !== 'boosters') shopSubTab = 'cannons';
+  if (shopSubTab !== 'cannons') shopSubTab = 'bundles';
 
   document.querySelectorAll('.shop-subtab').forEach((tab) => {
     tab.classList.toggle('active', tab.dataset.shoptab === shopSubTab);
   });
 
-  // TAB 1: 5 EVOLVING 3D CANNONS (LV 1-50 across Power / Aim / Charge with 4 Visual 3D Tiers!)
-  if (shopSubTab === 'cannons') {
-    CANNON_SKINS.forEach((skin) => {
-      const owned = store.state.ownedCannons.includes(skin.id);
-      const equipped = store.state.equippedCannon === skin.id;
-      const up = store.getCannonUpgradeState(skin.id);
-      const curIcon = skin.currency === 'diamonds' ? './assets/icons/icon_diamond.png' : './assets/icons/ico_coin.png';
+  if (shopCoinsVal) shopCoinsVal.textContent = store.state.coins.toLocaleString();
 
+  // VIEW 1: EXACT ROYAL SMASH VAULT BUNDLES + BLUE FREE WATCH BAR (IMG_5964 & IMG_5965)
+  if (shopSubTab === 'bundles') {
+    const watchBar = document.createElement('div');
+    watchBar.className = 'rs-watch-bar';
+    watchBar.innerHTML = `
+      <span class="rs-watch-info-dot">i</span>
+      <div class="rs-watch-mystery-tray">
+        <div class="rs-mystery-slot">
+          <img src="./assets/icons/ico_coin.png" alt="" />
+          <span class="rs-mystery-q">?</span>
+        </div>
+        <div class="rs-mystery-slot">
+          <svg viewBox="0 0 48 44" style="width:36px;height:34px">
+            <path d="M24 41 C24 41 4 28.5 4 14.5 C4 7.2 9.8 2.5 16.2 2.5 C20.2 2.5 22.8 4.6 24 7.2 C25.2 4.6 27.8 2.5 31.8 2.5 C38.2 2.5 44 7.2 44 14.5 C44 28.5 24 41 24 41 Z" fill="#c9122e" stroke="#6e0313" stroke-width="2"/>
+          </svg>
+          <span class="rs-mystery-q">?</span>
+        </div>
+        <div class="rs-mystery-slot">
+          <img src="./assets/icons/ico_star.png" alt="" />
+          <span class="rs-mystery-q">?</span>
+        </div>
+      </div>
+      <button class="rs-green-price-btn" id="btn-shop-watch-free">
+        <span>🎬 ${t('shopWatchFree')}</span>
+      </button>
+    `;
+    watchBar.querySelector('#btn-shop-watch-free').addEventListener('click', (e) => {
+      sound.playGiftOpen();
+      store.addCoins(350);
+      store.addDiamonds(5);
+      const boosterKeys = ['star', 'infinity', 'mega', 'rocket'];
+      const picked = boosterKeys[Math.floor(Math.random() * boosterKeys.length)];
+      store.addBooster(picked, 1);
+      const frameRect = appFrame.getBoundingClientRect();
+      const r = e.currentTarget.getBoundingClientRect();
+      spawnFlyingCoins(r.left - frameRect.left + r.width / 2, r.top - frameRect.top + r.height / 2, 9);
+      showRewardToast(`+350 ${t('goldUnit')} • +5 ${t('diamondUnit')} • +1 ✨`);
+      refreshLobbyUI();
+      renderShop();
+    });
+    container.appendChild(watchBar);
+
+    ROYAL_VAULT_BUNDLES.forEach((b) => {
       const card = document.createElement('div');
-      card.className = `arsenal-card ${equipped ? 'is-equipped' : ''}`;
+      card.className = 'rs-vault-card';
 
-      let actionHtml = '';
-      if (equipped) {
-        actionHtml = `<span class="btn-equipped">${t('equipped')}</span>`;
-      } else if (owned) {
-        actionHtml = `<button class="btn-glossy-blue shop-buy-btn" data-action="equip">${t('equipBtn')}</button>`;
-      } else {
-        actionHtml = `<button class="btn-glossy-green shop-buy-btn" data-action="buy">${skin.cost.toLocaleString()} <img src="${curIcon}" alt="" class="btn-coin-tiny" /></button>`;
-      }
-
-      let tracksHtml = '';
-      if (owned) {
-        const tracks = [
-          { key: 'power', label: t('trackPower'), lv: up.power, max: 20 },
-          { key: 'sight', label: t('trackSight'), lv: up.sight, max: 16 },
-          { key: 'charge', label: t('trackCharge'), lv: up.charge, max: 16 },
-        ];
-        tracksHtml = `
-          <div class="evo-tier-pill">${getCannonEvolutionLabel(up.totalLevel)}</div>
-          <div class="upgrade-tracks-grid">
-            ${tracks
-              .map((tr) => {
-                const pct = Math.min(100, Math.round((tr.lv / tr.max) * 100));
-                const cost = store.getUpgradeCost(tr.lv);
-                const maxed = tr.lv >= tr.max;
-                return `
-                  <div class="track-box">
-                    <span class="track-name">${tr.label}</span>
-                    <span class="track-lv">${tr.lv}/${tr.max}</span>
-                    <div class="track-bar"><div class="track-bar-fill" style="width:${pct}%"></div></div>
-                    <button class="btn-mini-up" data-upgrade="${tr.key}" ${maxed ? 'disabled' : ''}>
-                      ${maxed ? t('maxTag') : `${cost} <img src="./assets/icons/ico_coin.png" alt="" class="btn-coin-tiny" />`}
-                    </button>
-                  </div>
-                `;
-              })
-              .join('')}
-          </div>
-        `;
-      }
-
-      card.innerHTML = `
-        <div class="arsenal-top">
-          <div class="arsenal-left">
-            <img src="${skin.icon}" alt="" class="medallion-thumb" />
-            <div>
-              <div class="arsenal-title-row">
-                <span class="shop-title">${t(skin.nameKey)}</span>
-                ${owned ? `<span class="lv-chip">${t('cannonLvlTag')} ${up.totalLevel}/50</span>` : ''}
-              </div>
-              <div class="shop-desc">${t(skin.descKey)}</div>
+      const perksMiddleHtml = b.specialLeftBadge
+        ? `
+          <div class="rs-tray-col">
+            <div class="rs-mini-perk">
+              <svg viewBox="0 0 44 44" style="width:38px;height:38px">
+                <circle cx="22" cy="22" r="19" fill="#1870e6" stroke="#ffc926" stroke-width="3"/>
+                <text x="22" y="26" text-anchor="middle" font-family="Rubik,sans-serif" font-weight="900" font-size="12" fill="#ffffff">VIP</text>
+                <line x1="9" y1="35" x2="35" y2="9" stroke="#ff2b45" stroke-width="3.6" stroke-linecap="round"/>
+              </svg>
+              <span class="rs-perk-qty">1h</span>
             </div>
           </div>
-          ${actionHtml}
+          <div class="rs-tray-col" style="flex-direction:row;gap:8px">
+            <div class="rs-mini-perk"><img src="./assets/icons/ico_mega.png" alt=""/><span class="rs-perk-qty">x1</span></div>
+            <div class="rs-mini-perk"><img src="./assets/icons/ico_triple.png" alt=""/><span class="rs-perk-qty">x1</span></div>
+          </div>
+          <div class="rs-tray-col">${buildInfHeartSVG(b.heartSub)}</div>
+        `
+        : `
+          <div class="rs-tray-col">${buildInfHeartSVG(b.heartSub)}</div>
+          <div class="rs-tray-col">
+            <div class="rs-tray-grid-2x2">
+              <div class="rs-mini-perk"><img src="./assets/icons/ico_star.png" alt=""/><span class="rs-perk-qty">x${b.boosters.star}</span></div>
+              <div class="rs-mini-perk"><img src="./assets/icons/ico_rocket.png" alt=""/><span class="rs-perk-qty">x${b.boosters.rocket}</span></div>
+              <div class="rs-mini-perk"><img src="./assets/icons/ico_mega.png" alt=""/><span class="rs-perk-qty">x${b.boosters.mega}</span></div>
+              <div class="rs-mini-perk"><img src="./assets/icons/ico_triple.png" alt=""/><span class="rs-perk-qty">x${b.boosters.infinity}</span></div>
+            </div>
+          </div>
+          <div class="rs-tray-col">${buildRoyalSealSVG(b.sealQty)}</div>
+        `;
+
+      card.innerHTML = `
+        <div class="rs-vault-top">
+          <div class="rs-vault-art-col">
+            <div class="rs-vault-svg-wrap">${buildVaultArtSVG(b.artKind)}</div>
+            <span class="rs-vault-coins-amt">${b.coinsText}</span>
+          </div>
+          <div class="rs-vault-tray">${perksMiddleHtml}</div>
         </div>
-        ${tracksHtml}
+        <div class="rs-vault-bottom ${b.bannerCls}">
+          <span class="rs-vault-title">${t(b.titleKey)}</span>
+          <button class="rs-green-price-btn" data-buy-bundle="${b.id}">
+            <span>💎 ${b.diamondCost}</span>
+          </button>
+        </div>
       `;
 
-      const mainBtn = card.querySelector('[data-action]');
-      if (mainBtn) {
-        mainBtn.addEventListener('click', () => {
-          if (store.buyOrEquipCannon(skin.id)) {
-            sound.playGiftOpen();
-            syncEngineLoadout();
-            refreshLobbyUI();
-            renderShop();
-          } else {
-            sound.playLoseJingle();
-          }
-        });
-      }
-
-      card.querySelectorAll('[data-upgrade]').forEach((upBtn) => {
-        upBtn.addEventListener('click', (e) => {
-          const track = upBtn.dataset.upgrade;
-          if (store.upgradeCannonTrack(skin.id, track)) {
-            sound.playUpgradeFanfare ? sound.playUpgradeFanfare() : sound.playGiftOpen();
-            const frameRect = appFrame.getBoundingClientRect();
-            const r = e.currentTarget.getBoundingClientRect();
-            spawnFlyingCoins(r.left - frameRect.left + r.width / 2, r.top - frameRect.top + r.height / 2, 5);
-            syncEngineLoadout();
-            refreshLobbyUI();
-            renderShop();
-          } else {
-            sound.playLoseJingle();
-          }
-        });
+      card.querySelector('[data-buy-bundle]').addEventListener('click', (e) => {
+        if (store.spendDiamonds(b.diamondCost)) {
+          sound.playWinFanfare();
+          store.addCoins(b.coinsAward);
+          store.state.lives = 5;
+          Object.entries(b.boosters).forEach(([k, qty]) => store.addBooster(k, qty));
+          const frameRect = appFrame.getBoundingClientRect();
+          const r = e.currentTarget.getBoundingClientRect();
+          spawnFlyingCoins(r.left - frameRect.left + r.width / 2, r.top - frameRect.top + r.height / 2, 12);
+          showRewardToast(`+${b.coinsAward.toLocaleString()} ${t('goldUnit')}!`);
+          refreshLobbyUI();
+          renderShop();
+        } else {
+          sound.playLoseJingle();
+          showRewardToast(`💎 ${store.state.diamonds}/${b.diamondCost}`);
+        }
       });
 
       container.appendChild(card);
@@ -899,122 +1054,168 @@ function renderShop() {
     return;
   }
 
-  // TAB 2: BOOSTERS + FREE GOLD & NILE DIAMOND DROPS
-  const bonusRow = document.createElement('div');
-  bonusRow.className = 'shop-item';
-  bonusRow.innerHTML = `
-    <div class="shop-left">
-      <div class="shop-ico"><img src="./assets/icons/ico_coin.png" alt="" /></div>
-      <div>
-        <div class="shop-title">${t('nileDropTitle')}</div>
-        <div class="shop-desc">${t('nileDropDesc')}</div>
-      </div>
-    </div>
-    <button class="btn-glossy-orange shop-buy-btn">+300 <img src="./assets/icons/ico_coin.png" alt="" class="btn-coin-tiny" /></button>
-  `;
-  bonusRow.querySelector('button').addEventListener('click', (e) => {
-    sound.playCoin();
-    store.addCoins(300);
-    const frameRect = appFrame.getBoundingClientRect();
-    const r = e.currentTarget.getBoundingClientRect();
-    spawnFlyingCoins(r.left - frameRect.left + r.width / 2, r.top - frameRect.top + r.height / 2, 8);
-    refreshLobbyUI();
-  });
-  container.appendChild(bonusRow);
+  // VIEW 2: 5 EVOLVING 3D CANNONS (LV 1-50) IN TWO-TONE ROYAL SMASH CARD ARCHITECTURE!
+  const bannerCycle = ['banner-crimson', 'banner-blue', 'banner-gold', 'banner-purple', 'banner-crimson'];
+  CANNON_SKINS.forEach((skin, idx) => {
+    const owned = store.state.ownedCannons.includes(skin.id);
+    const equipped = store.state.equippedCannon === skin.id;
+    const up = store.getCannonUpgradeState(skin.id);
+    const curSym = skin.currency === 'diamonds' ? '💎' : '🪙';
 
-  const diamondRow = document.createElement('div');
-  diamondRow.className = 'shop-item';
-  diamondRow.innerHTML = `
-    <div class="shop-left">
-      <div class="shop-ico"><img src="./assets/icons/icon_diamond.png" alt="" /></div>
-      <div>
-        <div class="shop-title">${t('diamondDropTitle')}</div>
-        <div class="shop-desc">${t('diamondDropDesc')}</div>
-      </div>
-    </div>
-    <button class="btn-glossy-blue shop-buy-btn">+10 <img src="./assets/icons/icon_diamond.png" alt="" class="btn-coin-tiny" /></button>
-  `;
-  diamondRow.querySelector('button').addEventListener('click', (e) => {
-    sound.playCoin();
-    store.addDiamonds(10);
-    const frameRect = appFrame.getBoundingClientRect();
-    const r = e.currentTarget.getBoundingClientRect();
-    spawnFlyingCoins(r.left - frameRect.left + r.width / 2, r.top - frameRect.top + r.height / 2, 6, './assets/icons/icon_diamond.png');
-    refreshLobbyUI();
-  });
-  container.appendChild(diamondRow);
+    const card = document.createElement('div');
+    card.className = 'rs-vault-card';
 
-  SHOP_ITEMS.forEach((item) => {
-    const row = document.createElement('div');
-    row.className = 'shop-item';
-    row.innerHTML = `
-      <div class="shop-left">
-        <div class="shop-ico"><img src="${item.icon}" alt="" /></div>
-        <div>
-          <div class="shop-title">${t(item.titleKey)}</div>
-          <div class="shop-desc">${t(item.descKey)}</div>
+    let actionBtnHtml = '';
+    if (equipped) {
+      actionBtnHtml = `<button class="rs-green-price-btn" disabled style="opacity:0.9"><span>✓ ${t('equipped')}</span></button>`;
+    } else if (owned) {
+      actionBtnHtml = `<button class="rs-green-price-btn" data-action="equip"><span>${t('equipBtn')}</span></button>`;
+    } else {
+      actionBtnHtml = `<button class="rs-green-price-btn" data-action="buy"><span>${curSym} ${skin.cost.toLocaleString()}</span></button>`;
+    }
+
+    const tracks = [
+      { key: 'power', label: t('trackPower'), lv: up.power, max: 20 },
+      { key: 'sight', label: t('trackSight'), lv: up.sight, max: 16 },
+      { key: 'charge', label: t('trackCharge'), lv: up.charge, max: 16 },
+    ];
+
+    const rightContentHtml = owned
+      ? `
+        <div class="rs-cannon-tracks-wrap">
+          <span class="rs-cannon-evo-tag">${getCannonEvolutionLabel(up.totalLevel)}</span>
+          <div class="rs-cannon-tracks-row">
+            ${tracks
+              .map((tr) => {
+                const pct = Math.min(100, Math.round((tr.lv / tr.max) * 100));
+                const cost = store.getUpgradeCost(tr.lv);
+                const maxed = tr.lv >= tr.max;
+                return `
+                  <div class="rs-ctrack-box">
+                    <span class="rs-ctrack-lbl">${tr.label} ${tr.lv}/${tr.max}</span>
+                    <div class="rs-ctrack-bar"><div class="rs-ctrack-fill" style="width:${pct}%"></div></div>
+                    <button class="rs-ctrack-btn" data-upgrade="${tr.key}" ${maxed ? 'disabled' : ''}>
+                      ${maxed ? t('maxTag') : `🪙 ${cost}`}
+                    </button>
+                  </div>
+                `;
+              })
+              .join('')}
+          </div>
         </div>
+      `
+      : `<div class="rs-vault-tray" style="padding:12px;font-weight:800;color:#632c08;font-size:0.8rem;text-align:center">${t(skin.descKey)}</div>`;
+
+    card.innerHTML = `
+      <div class="rs-vault-top">
+        <div class="rs-vault-art-col">
+          <div class="rs-vault-svg-wrap"><img src="${skin.icon}" alt="${t(skin.nameKey)}" /></div>
+          <span class="rs-vault-coins-amt">${owned ? `Lv ${up.totalLevel}` : '3D'}</span>
+        </div>
+        ${rightContentHtml}
       </div>
-      <button class="btn-glossy-green shop-buy-btn">${item.cost} <img src="./assets/icons/ico_coin.png" alt="" class="btn-coin-tiny" /></button>
+      <div class="rs-vault-bottom ${bannerCycle[idx % bannerCycle.length]}">
+        <span class="rs-vault-title">${t(skin.nameKey)}</span>
+        ${actionBtnHtml}
+      </div>
     `;
-    row.querySelector('button').addEventListener('click', () => {
-      if (store.spendCoins(item.cost)) {
-        sound.playCoin();
-        if (item.id === 'bundle') {
-          ['star', 'infinity', 'mega', 'rocket'].forEach((k) => store.addBooster(k, item.qty));
+
+    const mainBtn = card.querySelector('[data-action]');
+    if (mainBtn) {
+      mainBtn.addEventListener('click', () => {
+        if (store.buyOrEquipCannon(skin.id)) {
+          sound.playGiftOpen();
+          syncEngineLoadout();
+          refreshLobbyUI();
+          renderShop();
         } else {
-          store.addBooster(item.id, item.qty);
+          sound.playLoseJingle();
         }
-        showRewardToast(t(item.titleKey));
-        refreshLobbyUI();
-      } else {
-        sound.playLoseJingle();
-      }
+      });
+    }
+
+    card.querySelectorAll('[data-upgrade]').forEach((upBtn) => {
+      upBtn.addEventListener('click', (e) => {
+        const track = upBtn.dataset.upgrade;
+        if (store.upgradeCannonTrack(skin.id, track)) {
+          sound.playUpgradeFanfare ? sound.playUpgradeFanfare() : sound.playGiftOpen();
+          const frameRect = appFrame.getBoundingClientRect();
+          const r = e.currentTarget.getBoundingClientRect();
+          spawnFlyingCoins(r.left - frameRect.left + r.width / 2, r.top - frameRect.top + r.height / 2, 5);
+          syncEngineLoadout();
+          refreshLobbyUI();
+          renderShop();
+        } else {
+          sound.playLoseJingle();
+        }
+      });
     });
-    container.appendChild(row);
+
+    container.appendChild(card);
   });
 }
 
-// ==================== LEADERBOARD & EGYPT TEAMS PANEL ====================
+// ==================== ROYAL SMASH RANKINGS PANEL (IMG_5963) ====================
+function buildRoyalCrownCrestSVG() {
+  return `<svg viewBox="0 0 44 50" class="rs-crest-shield" aria-hidden="true">
+    <path d="M5 7 C5 4 14 3 22 3 C30 3 39 4 39 7 V28 C39 39 30 45 22 48 C14 45 5 39 5 28 Z" fill="#182a4f" stroke="#f0b630" stroke-width="2.6"/>
+    <path d="M9 10 H35 V27 C35 35 28 40 22 43 C16 40 9 35 9 27 Z" fill="#1f3561"/>
+    <!-- Golden Laurel Wreath & Crown -->
+    <path d="M11 27 C10 21 12 16 15 14 C13 19 14 24 18 28 Z" fill="#f5a618"/>
+    <path d="M33 27 C34 21 32 16 29 14 C31 19 30 24 26 28 Z" fill="#f5a618"/>
+    <path d="M15 26 L16 17 L19.5 21 L22 15.5 L24.5 21 L28 17 L29 26 Z" fill="#ffd842" stroke="#7a3600" stroke-width="1.2"/>
+    <circle cx="22" cy="23" r="1.8" fill="#e61938"/>
+    <path d="M14 29 Q22 34 30 29" fill="none" stroke="#ffcf36" stroke-width="2.2" stroke-linecap="round"/>
+  </svg>`;
+}
+
 function renderLeaderboard() {
   const container = document.getElementById('leaderboard-list');
+  const regionRow = document.getElementById('lb-region-tabs');
+  if (!container) return;
   container.innerHTML = '';
 
-  if (leaderboardScope === 'TEAMS') {
-    EGYPT_TEAMS.forEach((team) => {
+  document.querySelectorAll('.rs-pill-opt[data-lbmode]').forEach((b) => {
+    b.classList.toggle('active', b.dataset.lbmode === leaderboardMode);
+  });
+  document.querySelectorAll('.rs-folder-tab[data-scope]').forEach((b) => {
+    b.classList.toggle('active', b.dataset.scope === leaderboardScope);
+  });
+  if (regionRow) {
+    regionRow.style.display = leaderboardMode === 'teams' ? 'none' : 'grid';
+  }
+
+  if (leaderboardMode === 'teams') {
+    EGYPT_TEAMS.forEach((team, idx) => {
+      const rank = idx + 1;
+      const rankCls = rank === 1 ? 'rank-1' : rank === 2 ? 'rank-2' : rank === 3 ? 'rank-3' : '';
       const isMine = store.state.teamId === team.id;
-      const card = document.createElement('div');
-      card.className = `team-card ${isMine ? 'my-team' : ''}`;
-      card.innerHTML = `
-        <div class="team-card-top">
-          <div class="shop-left">
-            <div class="shop-ico"><img src="${team.badge}" alt="" /></div>
-            <div>
-              <div class="shop-title">${team.name}</div>
-              <div class="shop-desc">${t('teamPointsLbl')}: <b>${team.points.toLocaleString()}</b> • ${team.members.length + (isMine ? 1 : 0)}/50</div>
-            </div>
-          </div>
-          ${
-            isMine
-              ? `<span class="btn-equipped">${t('teamJoinedTag')}</span>`
-              : `<button class="btn-glossy-green shop-buy-btn">${t('teamJoinBtn')}</button>`
-          }
+      const row = document.createElement('div');
+      row.className = `rs-rank-row ${isMine ? 'is-me' : ''}`;
+      row.innerHTML = `
+        <span class="rs-rank-tab ${rankCls}">${rank}</span>
+        <span class="rs-rank-avatar"><img src="${team.badge}" alt="" /></span>
+        <div class="rs-rank-info">
+          <span class="rs-rank-name">${team.name}</span>
+          <span class="rs-rank-clan">${team.capacity || '49/50'} • ${isMine ? t('teamJoinedTag') : t('teamJoinBtn')}</span>
         </div>
-        <div class="team-members-chips">
-          ${isMine ? `<span class="tm-chip">★ ${t('heroName')} (${t('levelLabel')} ${store.state.currentLevel})</span>` : ''}
-          ${team.members.map((m) => `<span class="tm-chip">${m.name} • Lv ${m.level}</span>`).join('')}
+        ${buildRoyalCrownCrestSVG()}
+        <div class="rs-rank-score-col">
+          <span class="rs-score-lbl">${t('teamPointsLbl')}</span>
+          <span class="rs-score-num">${team.points}</span>
         </div>
       `;
-      const joinBtn = card.querySelector('button');
-      if (joinBtn) {
-        joinBtn.addEventListener('click', () => {
+      if (!isMine) {
+        row.style.cursor = 'pointer';
+        row.addEventListener('click', () => {
           sound.playGiftOpen();
           store.joinTeam(team.id);
           showRewardToast(`${team.name}!`);
           renderLeaderboard();
+          refreshLobbyUI();
         });
       }
-      container.appendChild(card);
+      container.appendChild(row);
     });
     return;
   }
@@ -1022,17 +1223,160 @@ function renderLeaderboard() {
   const rows = store.getLeaderboard(leaderboardScope, t('heroName'));
   rows.forEach((entry, idx) => {
     const rank = idx + 1;
-    const rankCls = rank === 1 ? 'top1' : rank === 2 ? 'top2' : rank === 3 ? 'top3' : '';
-    const el = document.createElement('div');
-    el.className = `lb-row ${entry.isMe ? 'me' : ''}`;
-    el.innerHTML = `
-      <span class="lb-rank ${rankCls}">${rank}</span>
-      <span class="lb-avatar"><img src="${entry.badge}" alt="" /></span>
-      <span class="lb-name">${entry.name}${entry.isMe ? ` ${t('youTag')}` : ''}</span>
-      <span class="lb-score">${entry.score}</span>
+    const rankCls = rank === 1 ? 'rank-1' : rank === 2 ? 'rank-2' : rank === 3 ? 'rank-3' : '';
+    const row = document.createElement('div');
+    row.className = `rs-rank-row ${entry.isMe ? 'is-me' : ''}`;
+    const clanHtml = entry.clan
+      ? `<span class="rs-rank-clan"><span class="rs-clan-dot" style="background:${entry.clanColor || '#2468d6'}"></span>${entry.clan}</span>`
+      : '';
+    row.innerHTML = `
+      <span class="rs-rank-tab ${rankCls}">${rank}</span>
+      <span class="rs-rank-avatar"><img src="${entry.badge}" alt="" /></span>
+      <div class="rs-rank-info">
+        <span class="rs-rank-name">${entry.name}</span>
+        ${clanHtml}
+      </div>
+      ${buildRoyalCrownCrestSVG()}
+      <div class="rs-rank-score-col">
+        <span class="rs-score-lbl">${t('levelLabel')}</span>
+        <span class="rs-score-num">${entry.score}</span>
+      </div>
     `;
-    container.appendChild(el);
+    container.appendChild(row);
   });
+}
+
+// ==================== ROYAL SMASH TEAM & LIVE LIFE REQUESTS PANEL (IMG_5961) ====================
+function renderTeamPanel() {
+  const feedEl = document.getElementById('team-feed-list');
+  const nameEl = document.getElementById('team-current-name');
+  const subEl = document.getElementById('team-current-sub');
+  const drawerEl = document.getElementById('team-browser-drawer');
+  if (!feedEl) return;
+
+  const myTeam = EGYPT_TEAMS.find((tm) => tm.id === store.state.teamId) || EGYPT_TEAMS[0];
+  if (nameEl) nameEl.textContent = myTeam.name;
+  if (subEl) subEl.textContent = myTeam.capacity || '49/50';
+
+  if (drawerEl) {
+    drawerEl.innerHTML = '';
+    EGYPT_TEAMS.forEach((team) => {
+      const isMine = team.id === myTeam.id;
+      const item = document.createElement('div');
+      item.className = `rs-rank-row ${isMine ? 'is-me' : ''}`;
+      item.style.minHeight = '50px';
+      item.innerHTML = `
+        <span class="rs-rank-avatar" style="width:36px;height:36px;margin-left:8px"><img src="${team.badge}" alt=""/></span>
+        <div class="rs-rank-info">
+          <span class="rs-rank-name">${team.name}</span>
+          <span class="rs-rank-clan">${team.capacity || '48/50'} • ${team.points.toLocaleString()}</span>
+        </div>
+        <button class="rs-help-btn ${isMine ? 'sent' : ''}" style="min-width:70px;padding:5px 10px">
+          ${isMine ? t('teamJoinedTag') : t('teamJoinBtn')}
+        </button>
+      `;
+      if (!isMine) {
+        item.querySelector('button').addEventListener('click', () => {
+          sound.playGiftOpen();
+          store.joinTeam(team.id);
+          store.state.teamFeed.unshift({ id: `j_${Date.now()}`, type: 'join', user: t('heroName') });
+          drawerEl.classList.add('hidden');
+          showRewardToast(`${team.name}!`);
+          renderTeamPanel();
+          refreshLobbyUI();
+        });
+      }
+      drawerEl.appendChild(item);
+    });
+  }
+
+  feedEl.innerHTML = '';
+  (store.state.teamFeed || []).forEach((item) => {
+    if (item.type === 'join') {
+      const pill = document.createElement('div');
+      pill.className = 'rs-feed-pill join-pill';
+      pill.innerHTML = `<b>${item.user}</b> ${t('teamJoinedFeed')}`;
+      feedEl.appendChild(pill);
+    } else if (item.type === 'leave') {
+      const pill = document.createElement('div');
+      pill.className = 'rs-feed-pill leave-pill';
+      pill.innerHTML = `<b>${item.user}</b> ${t('teamLeftFeed')}`;
+      feedEl.appendChild(pill);
+    } else if (item.type === 'msg') {
+      const row = document.createElement('div');
+      row.className = 'rs-life-req-row';
+      row.innerHTML = `
+        <span class="rs-req-avatar"><img src="${item.avatar || './assets/icons/hero_young_pharaoh.png'}" alt="" /></span>
+        <div class="rs-req-bubble">
+          <div class="rs-req-header">
+            <span class="rs-req-user">${item.user}</span>
+            <span class="rs-req-tag">💬</span>
+          </div>
+          <div class="rs-req-body" style="font-weight:800;color:#2b1105;font-size:0.88rem">${item.text}</div>
+        </div>
+      `;
+      feedEl.appendChild(row);
+    } else if (item.type === 'life') {
+      const pct = Math.min(100, Math.round((item.current / item.max) * 100));
+      const isSent = Boolean(item.helped) || item.current >= item.max;
+      const row = document.createElement('div');
+      row.className = 'rs-life-req-row';
+      row.innerHTML = `
+        <span class="rs-req-avatar"><img src="${item.avatar || './assets/icons/hero_young_pharaoh.png'}" alt="" /></span>
+        <div class="rs-req-bubble">
+          <div class="rs-req-header">
+            <span class="rs-req-user">${item.user}</span>
+            <span class="rs-req-tag">${t('teamLifeReqTitle')}</span>
+          </div>
+          <div class="rs-req-body">
+            <div class="rs-req-meter-wrap">
+              <svg viewBox="0 0 48 44" class="rs-req-heart-svg">
+                <path d="M24 41 C24 41 4 28.5 4 14.5 C4 7.2 9.8 2.5 16.2 2.5 C20.2 2.5 22.8 4.6 24 7.2 C25.2 4.6 27.8 2.5 31.8 2.5 C38.2 2.5 44 7.2 44 14.5 C44 28.5 24 41 24 41 Z" fill="#e61535" stroke="#7a0417" stroke-width="1.8"/>
+                <ellipse cx="14.5" cy="11" rx="4.5" ry="2.6" transform="rotate(-28 14.5 11)" fill="#ffffff" opacity="0.55"/>
+              </svg>
+              <div class="rs-req-bar">
+                <div class="rs-req-fill" style="width:${pct}%"></div>
+                <span class="rs-req-count">${item.current}/${item.max}</span>
+              </div>
+            </div>
+            <button class="rs-help-btn ${isSent ? 'sent' : ''}" ${isSent ? 'disabled' : ''}>
+              ${isSent ? t('teamSentTag') : t('teamHelpBtn')}
+            </button>
+          </div>
+        </div>
+      `;
+      const helpBtn = row.querySelector('button');
+      if (!isSent && helpBtn) {
+        helpBtn.addEventListener('click', (e) => {
+          const earned = store.helpTeammate(item.id);
+          if (earned > 0) {
+            sound.playCoin();
+            const frameRect = appFrame.getBoundingClientRect();
+            const r = e.currentTarget.getBoundingClientRect();
+            spawnFlyingCoins(r.left - frameRect.left + r.width / 2, r.top - frameRect.top + r.height / 2, 6);
+            showRewardToast(t('teamHelpRewardToast'));
+            renderTeamPanel();
+            refreshLobbyUI();
+          }
+        });
+      }
+      feedEl.appendChild(row);
+    }
+  });
+}
+
+function setCollectionView(mode) {
+  collectionView = mode === 'map' ? 'map' : 'cards';
+  const cardsStage = document.getElementById('collection-cards-stage');
+  const mapShell = document.getElementById('scenic-map-shell');
+  document.querySelectorAll('.rs-col-mode-btn').forEach((b) => {
+    b.classList.toggle('active', b.dataset.colview === collectionView);
+  });
+  if (cardsStage) cardsStage.classList.toggle('hidden', collectionView !== 'cards');
+  if (mapShell) mapShell.classList.toggle('hidden', collectionView !== 'map');
+  if (collectionView === 'map') {
+    renderScenicMap();
+  }
 }
 
 // ==================== LIVE COMPETITIONS: ILLUSTRATED BOAT RACE, 7-STAGE TOWER TRAP, STREAK WHEEL ====================
@@ -1642,20 +1986,28 @@ function bindUIEvents() {
     startLevel(prelevelTargetId, prelevelSelectedBooster);
   });
 
-  document.getElementById('btn-lang-quick').addEventListener('click', () => openSettingsModal(false));
+  const langQuickBtn = document.getElementById('btn-lang-quick');
+  if (langQuickBtn) langQuickBtn.addEventListener('click', () => openSettingsModal(false));
+
   document.getElementById('btn-open-daily').addEventListener('click', openDailyGiftModal);
   document.getElementById('btn-open-missions').addEventListener('click', openMissionsModal);
   document.getElementById('btn-open-profile').addEventListener('click', openProfileModal);
   document.getElementById('btn-lobby-settings').addEventListener('click', () => openSettingsModal(false));
   document.getElementById('btn-coins-quick').addEventListener('click', () => {
     sound.playButton();
-    shopSubTab = 'boosters';
+    shopSubTab = 'bundles';
     openTab('shop');
   });
+  if (livesPillBtn) {
+    livesPillBtn.addEventListener('click', () => {
+      sound.playButton();
+      openTab('team');
+    });
+  }
   if (diamondsPillBtn) {
     diamondsPillBtn.addEventListener('click', () => {
       sound.playButton();
-      shopSubTab = 'boosters';
+      shopSubTab = 'bundles';
       openTab('shop');
     });
   }
@@ -1668,9 +2020,10 @@ function bindUIEvents() {
     });
     if (tabName === 'shop') renderShop();
     if (tabName === 'leaderboard') renderLeaderboard();
+    if (tabName === 'team') renderTeamPanel();
     if (tabName === 'levels') {
       mapPageStart = Math.floor((store.state.currentLevel - 1) / 10) * 10 + 1;
-      renderScenicMap();
+      setCollectionView(collectionView);
     }
     if (panels[tabName]) panels[tabName].classList.remove('hidden');
   }
@@ -1678,6 +2031,7 @@ function bindUIEvents() {
   document.querySelectorAll('.nav-tab').forEach((btn) => {
     btn.addEventListener('click', () => {
       sound.playButton();
+      if (btn.dataset.tab === 'levels') collectionView = 'cards';
       openTab(btn.dataset.tab);
     });
   });
@@ -1687,6 +2041,101 @@ function bindUIEvents() {
       sound.playButton();
       shopSubTab = btn.dataset.shoptab;
       renderShop();
+    });
+  });
+
+  // Rankings Players | Teams Pill Switch + World | Egypt Folder Tabs
+  document.querySelectorAll('.rs-pill-opt[data-lbmode]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      sound.playButton();
+      leaderboardMode = btn.dataset.lbmode;
+      renderLeaderboard();
+    });
+  });
+
+  document.querySelectorAll('.lb-tab[data-scope]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      sound.playButton();
+      leaderboardScope = btn.dataset.scope;
+      renderLeaderboard();
+    });
+  });
+
+  // Team Tab Interactive Actions (View Teams Drawer, Request Lives, Send Message!)
+  const teamViewBtn = document.getElementById('btn-team-view');
+  const teamDrawer = document.getElementById('team-browser-drawer');
+  if (teamViewBtn && teamDrawer) {
+    teamViewBtn.addEventListener('click', () => {
+      sound.playButton();
+      teamDrawer.classList.toggle('hidden');
+    });
+  }
+
+  const teamReqBtn = document.getElementById('btn-team-request');
+  if (teamReqBtn) {
+    teamReqBtn.addEventListener('click', () => {
+      const heroSpec = HERO_CATALOG.find((h) => h.id === store.state.equippedHero) || HERO_CATALOG[0];
+      if (store.requestTeamLives(t('heroName'), heroSpec.icon)) {
+        sound.playGiftOpen();
+        showRewardToast(t('teamReqSentToast'));
+        renderTeamPanel();
+        refreshLobbyUI();
+      }
+    });
+  }
+
+  const teamMsgBtn = document.getElementById('btn-team-message');
+  const teamChatBar = document.getElementById('team-chat-bar');
+  const teamChatInput = document.getElementById('team-chat-input');
+  const teamChatSend = document.getElementById('btn-team-chat-send');
+  const sendTeamChatNow = () => {
+    if (!teamChatInput) return;
+    const msg = teamChatInput.value.trim();
+    if (!msg) return;
+    const heroSpec = HERO_CATALOG.find((h) => h.id === store.state.equippedHero) || HERO_CATALOG[0];
+    if (store.postTeamMessage(t('heroName'), heroSpec.icon, msg)) {
+      sound.playButton();
+      teamChatInput.value = '';
+      teamChatBar.classList.add('hidden');
+      renderTeamPanel();
+    }
+  };
+  if (teamMsgBtn && teamChatBar) {
+    teamMsgBtn.addEventListener('click', () => {
+      sound.playButton();
+      const willShow = teamChatBar.classList.contains('hidden');
+      teamChatBar.classList.toggle('hidden', !willShow);
+      if (willShow && teamChatInput) setTimeout(() => teamChatInput.focus(), 50);
+    });
+  }
+  if (teamChatSend) teamChatSend.addEventListener('click', sendTeamChatNow);
+  if (teamChatInput) {
+    teamChatInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') sendTeamChatNow();
+    });
+  }
+
+  // Collection Cards <-> 1,000,000-Level Journey Map Switcher
+  document.querySelectorAll('.rs-col-mode-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      sound.playButton();
+      setCollectionView(btn.dataset.colview);
+    });
+  });
+
+  const open1mBtn = document.getElementById('btn-open-1m-map');
+  if (open1mBtn) {
+    open1mBtn.addEventListener('click', () => {
+      sound.playButton();
+      setCollectionView('map');
+    });
+  }
+
+  document.querySelectorAll('.rs-dest-card[data-jump-era]').forEach((card) => {
+    card.addEventListener('click', () => {
+      sound.playButton();
+      mapPageStart = Number(card.dataset.jumpEra) || 1;
+      setCollectionView('map');
     });
   });
 
@@ -1744,15 +2193,6 @@ function bindUIEvents() {
     } else {
       jumpInput.focus();
     }
-  });
-
-  document.querySelectorAll('.lb-tab[data-scope]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      sound.playButton();
-      leaderboardScope = btn.dataset.scope;
-      document.querySelectorAll('.lb-tab[data-scope]').forEach((b) => b.classList.toggle('active', b === btn));
-      renderLeaderboard();
-    });
   });
 
   document.getElementById('btn-claim-welcome').addEventListener('click', () => {
@@ -1853,6 +2293,16 @@ function bindUIEvents() {
   window.__egyDebug = {
     startLevel,
     openTab,
+    setShopSubTab: (sub) => {
+      shopSubTab = sub;
+      openTab('shop');
+    },
+    setCollectionView: (view) => {
+      collectionView = view;
+      openTab('levels');
+    },
+    showSplash: () => showScreen('loading'),
+    showLobby: () => showScreen('lobby'),
     openBoatRaceModal,
     openTowerTrapModal,
     openStreakWheelModal,

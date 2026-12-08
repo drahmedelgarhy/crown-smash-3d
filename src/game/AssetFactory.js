@@ -14,7 +14,7 @@ export const PALETTE = {
 };
 
 export const GLASS_COLORS = {
-  clear: { glass: 0xc2ecff, core: 0xffffff, rim: 0xffffff, opacity: 0.54 },
+  clear: { glass: 0x8ce8ff, core: 0xe6fbff, rim: 0xffffff, opacity: 0.64 },
   emerald: { glass: 0x0ed66f, core: 0x80ffc4, rim: 0xb8ffdf, opacity: 0.72 },
   sapphire: { glass: 0x16a4ff, core: 0x99e0ff, rim: 0xd6f4ff, opacity: 0.72 },
   ruby: { glass: 0xf51858, core: 0xff8cb0, rim: 0xffc7da, opacity: 0.72 },
@@ -420,23 +420,24 @@ export class AssetFactory {
   }
 
   getCanisterCapTexture(colorKey) {
-    const key = `cap_${colorKey}`;
+    const key = `cap_v9_${colorKey}`;
     if (this.texCache.has(key)) return this.texCache.get(key);
     const pal = PALETTE[colorKey] || PALETTE.red;
+    const stripeCol = colorKey === 'yellow' ? '#e86800' : colorKey === 'orange' ? '#d92e14' : pal.dark;
 
     const c = document.createElement('canvas');
     c.width = 256;
     c.height = 64;
     const ctx = c.getContext('2d');
-    const stripes = 14;
+    const stripes = 16;
     const sw = 256 / stripes;
     for (let i = 0; i < stripes; i++) {
-      ctx.fillStyle = i % 2 === 0 ? '#fffdf5' : pal.main;
+      ctx.fillStyle = i % 2 === 0 ? '#fffef7' : stripeCol;
       ctx.fillRect(i * sw, 0, sw + 1, 64);
     }
-    ctx.fillStyle = 'rgba(0,0,0,0.18)';
+    ctx.fillStyle = 'rgba(0,0,0,0.16)';
     ctx.fillRect(0, 50, 256, 14);
-    ctx.fillStyle = 'rgba(255,255,255,0.28)';
+    ctx.fillStyle = 'rgba(255,255,255,0.34)';
     ctx.fillRect(0, 0, 256, 12);
 
     const tex = new THREE.CanvasTexture(c);
@@ -446,74 +447,41 @@ export class AssetFactory {
   }
 
   getCanisterTexture(colorKey) {
-    const key = `can_${colorKey}`;
+    const key = `can_v9_${colorKey}`;
     if (this.texCache.has(key)) return this.texCache.get(key);
-    const pal = PALETTE[colorKey] || PALETTE.turquoise;
+    const pal = PALETTE[colorKey] || PALETTE.yellow;
 
     const c = document.createElement('canvas');
-    c.width = 512;
-    c.height = 512;
+    c.width = 256;
+    c.height = 256;
     const ctx = c.getContext('2d');
 
-    // Deep candy-gloss vertical shading (rich vibrant midtone + dark base shadow!)
-    const bg = ctx.createLinearGradient(0, 0, 0, 512);
+    // Smooth, juicy Pixar honey/candy jar gradient (100% clean like f_21 & f_28 — zero wireframe clutter!)
+    const bg = ctx.createLinearGradient(0, 0, 0, 256);
     bg.addColorStop(0, pal.light);
-    bg.addColorStop(0.14, pal.main);
-    bg.addColorStop(0.76, pal.main);
+    bg.addColorStop(0.18, pal.main);
+    bg.addColorStop(0.78, pal.main);
     bg.addColorStop(1, pal.dark);
     ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, 512, 512);
+    ctx.fillRect(0, 0, 256, 256);
 
-    // Subtle crisp vertical ceramic ribs + glossy studio highlight streaks
-    const ribs = 12;
-    const step = 512 / ribs;
-    for (let i = 0; i < ribs; i++) {
-      const rx = i * step;
-      const rg = ctx.createLinearGradient(rx, 0, rx + step, 0);
-      rg.addColorStop(0, 'rgba(255,255,255,0.22)');
-      rg.addColorStop(0.42, 'rgba(255,255,255,0.0)');
-      rg.addColorStop(0.86, 'rgba(0,0,0,0.2)');
-      rg.addColorStop(1, 'rgba(255,255,255,0.08)');
-      ctx.fillStyle = rg;
-      ctx.fillRect(rx, 36, step, 440);
-    }
+    // Soft rounded glass shoulder highlight & warm base bounce
+    const sh = ctx.createLinearGradient(0, 18, 0, 62);
+    sh.addColorStop(0, 'rgba(255,255,255,0.42)');
+    sh.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = sh;
+    ctx.fillRect(0, 18, 256, 44);
 
-    // Sleek golden royal rim bands at top & bottom
-    const drawTrim = (yPos) => {
-      const tg = ctx.createLinearGradient(0, yPos, 0, yPos + 30);
-      tg.addColorStop(0, '#fff4a3');
-      tg.addColorStop(0.5, '#ffbe1a');
-      tg.addColorStop(1, '#9e5400');
-      ctx.fillStyle = tg;
-      ctx.fillRect(0, yPos, 512, 28);
-    };
-    drawTrim(12);
-    drawTrim(472);
-
-    // Crisp embossed golden Ankh & Crown icons around jar belly
-    for (let i = 0; i < 4; i++) {
-      const cx = i * 128 + 64;
-      const cy = 256;
-      if (i % 2 === 0) {
-        ctx.strokeStyle = 'rgba(0,0,0,0.3)';
-        ctx.lineWidth = 14;
-        drawAnkh(ctx, cx, cy + 5, 114);
-        ctx.strokeStyle = pal.band;
-        ctx.lineWidth = 10;
-        drawAnkh(ctx, cx, cy, 112);
-      } else {
-        ctx.fillStyle = 'rgba(0,0,0,0.28)';
-        drawCrownPath(ctx, cx, cy + 5, 62);
-        ctx.fill();
-        ctx.fillStyle = pal.band;
-        drawCrownPath(ctx, cx, cy, 60);
-        ctx.fill();
-      }
-    }
+    // Subtle vertical studio softbox sheen on front face (around uv.x = 0.44)
+    const sheen = ctx.createLinearGradient(92, 0, 142, 0);
+    sheen.addColorStop(0, 'rgba(255,255,255,0)');
+    sheen.addColorStop(0.5, 'rgba(255,255,255,0.28)');
+    sheen.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = sheen;
+    ctx.fillRect(92, 24, 50, 204);
 
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 4;
     this.texCache.set(key, tex);
     return tex;
   }
@@ -908,13 +876,16 @@ export class AssetFactory {
       this.geoCache.set(geoKey, bodyGeo);
     }
 
-    const matKey = `can_mat_v8_${colorKey}`;
+    const matKey = `can_mat_v9_${colorKey}`;
     let mat = this.matCache.get(matKey);
     if (!mat) {
+      const warmEm = colorKey === 'gold' ? 0x6e4500 : colorKey === 'orange' ? 0x5c2000 : 0x000000;
       mat = new THREE.MeshPhongMaterial({
         map: this.getCanisterTexture(colorKey),
         specular: 0xffffff,
-        shininess: 95,
+        shininess: 85,
+        emissive: warmEm,
+        emissiveIntensity: warmEm ? 0.25 : 0,
       });
       this.matCache.set(matKey, mat);
     }
@@ -953,89 +924,91 @@ export class AssetFactory {
     return group;
   }
 
-  // ==================== V8 PIXAR EMBOSSED CROWN CUSHION BLOCK & DOMINO BEAM ====================
-  getCrownBlockTexture(colorKey = 'orange', shapeTag = 'square', cracked = false) {
-    const key = `crown_blk_v8_${colorKey}_${shapeTag}_${cracked ? 'c' : 'n'}`;
+  // ==================== V9 ASPECT-EXACT EMBOSSED CROWN BLOCKS & DOMINO BEAMS (Matches f_24 & f_28!) ====================
+  getCrownBlockTexture(colorKey = 'orange', w = 0.72, h = 0.72, cracked = false) {
+    const qw = Math.round(w * 20) / 20;
+    const qh = Math.round(h * 20) / 20;
+    const key = `crown_blk_v9_${colorKey}_${qw}_${qh}_${cracked ? 'c' : 'n'}`;
     if (this.texCache.has(key)) return this.texCache.get(key);
     const pal = PALETTE[colorKey] || PALETTE.orange;
 
-    const isTall = shapeTag === 'tall';
-    const isWide = shapeTag === 'wide';
-    const cw = isWide ? 256 : 192;
-    const ch = isTall ? 384 : 192;
+    const pxPerUnit = 240;
+    const cw = Math.max(128, Math.min(512, Math.round(qw * pxPerUnit)));
+    const ch = Math.max(128, Math.min(640, Math.round(qh * pxPerUnit)));
     const c = document.createElement('canvas');
     c.width = cw;
     c.height = ch;
     const ctx = c.getContext('2d');
 
-    // Bright candy-gloss toy cushion shading (matches video saturation!)
-    const bg = ctx.createLinearGradient(0, 0, cw * 0.3, ch);
+    // Rich glossy candy-toy block fill
+    const bg = ctx.createLinearGradient(0, 0, cw * 0.25, ch);
     bg.addColorStop(0, pal.light);
-    bg.addColorStop(0.24, pal.main);
+    bg.addColorStop(0.2, pal.main);
     bg.addColorStop(0.84, pal.main);
     bg.addColorStop(1, pal.dark);
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, cw, ch);
 
-    // Thick bright top-left glossy cushion rim highlight
-    ctx.strokeStyle = 'rgba(255,255,255,0.52)';
-    ctx.lineWidth = 9;
-    ctx.strokeRect(8, 8, cw - 16, ch - 16);
+    // Soft outer cushion bevel highlight
+    ctx.strokeStyle = 'rgba(255,255,255,0.48)';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(6, 6, cw - 12, ch - 12);
 
-    // Crisp recessed inner molded frame (signature Pixar toy block detail from video!)
-    const pad = 26;
-    ctx.fillStyle = 'rgba(0,0,0,0.1)';
+    // Uniform recessed inner molded panel (exact border width regardless of tall/wide domino aspect!)
+    const pad = Math.round(Math.min(cw, ch) * 0.145);
+    const rad = Math.round(Math.min(cw, ch) * 0.11);
+    ctx.fillStyle = 'rgba(0,0,0,0.09)';
     ctx.beginPath();
-    ctx.roundRect(pad, pad, cw - pad * 2, ch - pad * 2, 18);
+    ctx.roundRect(pad, pad, cw - pad * 2, ch - pad * 2, rad);
     ctx.fill();
 
     ctx.strokeStyle = pal.dark;
-    ctx.lineWidth = 5;
+    ctx.lineWidth = 4.5;
     ctx.beginPath();
-    ctx.roundRect(pad, pad, cw - pad * 2, ch - pad * 2, 18);
+    ctx.roundRect(pad, pad, cw - pad * 2, ch - pad * 2, rad);
     ctx.stroke();
 
-    ctx.strokeStyle = 'rgba(255,255,255,0.44)';
-    ctx.lineWidth = 3.5;
+    ctx.strokeStyle = 'rgba(255,255,255,0.42)';
+    ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.roundRect(pad + 5, pad + 5, cw - pad * 2 - 10, ch - pad * 2 - 10, 14);
+    ctx.roundRect(pad + 4, pad + 4, cw - pad * 2 - 8, ch - pad * 2 - 8, Math.max(6, rad - 3));
     ctx.stroke();
 
-    // Embossed Royal Crown stamp dead-center
-    const stampSize = Math.min(cw, ch) * 0.44;
+    // 1:1 Aspect-Locked Embossed Royal Crown dead-center (NEVER stretched on tall or wide dominoes!)
+    const stampSize = Math.min(cw, ch) * 0.42;
     const cx = cw / 2;
     const cy = ch / 2;
     ctx.save();
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
-    ctx.fillStyle = 'rgba(0,0,0,0.2)';
-    drawCrownPath(ctx, cx, cy + 4, stampSize);
+    ctx.fillStyle = 'rgba(0,0,0,0.22)';
+    drawCrownPath(ctx, cx, cy + 3.5, stampSize);
     ctx.fill();
 
-    ctx.fillStyle = colorKey === 'sky' ? '#2c76e8' : pal.light;
-    ctx.globalAlpha = 0.85;
+    ctx.fillStyle = pal.main;
     drawCrownPath(ctx, cx, cy, stampSize);
     ctx.fill();
-    ctx.globalAlpha = 1;
 
     ctx.strokeStyle = pal.dark;
-    ctx.lineWidth = 5;
+    ctx.lineWidth = 4.5;
     drawCrownPath(ctx, cx, cy, stampSize);
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(255,255,255,0.38)';
+    ctx.lineWidth = 2;
+    drawCrownPath(ctx, cx, cy - 1.5, stampSize * 0.94);
     ctx.stroke();
     ctx.restore();
 
     if (cracked) {
       ctx.strokeStyle = '#1c1028';
-      ctx.lineWidth = 7;
+      ctx.lineWidth = 6;
       ctx.beginPath();
       ctx.moveTo(cw * 0.2, ch * 0.18);
       ctx.lineTo(cw * 0.48, ch * 0.48);
       ctx.lineTo(cw * 0.76, ch * 0.78);
       ctx.moveTo(cw * 0.48, ch * 0.48);
       ctx.lineTo(cw * 0.78, ch * 0.25);
-      ctx.stroke();
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 2.5;
       ctx.stroke();
     }
 
@@ -1046,8 +1019,7 @@ export class AssetFactory {
   }
 
   createCrownCubeMesh(w = 0.76, h = 0.76, d = 0.72, colorKey = 'orange') {
-    const shapeTag = h > w * 1.45 ? 'tall' : w > h * 1.45 ? 'wide' : 'square';
-    const geoKey = `crwn_geo_v8_${w.toFixed(2)}_${h.toFixed(2)}_${d.toFixed(2)}`;
+    const geoKey = `crwn_geo_v9_${w.toFixed(2)}_${h.toFixed(2)}_${d.toFixed(2)}`;
     let geo = this.geoCache.get(geoKey);
     if (!geo) {
       const bevel = Math.min(w, h, d) * 0.12;
@@ -1062,32 +1034,45 @@ export class AssetFactory {
       });
       geo.center();
       const pos = geo.attributes.position;
+      const norm = geo.attributes.normal;
       const uv = geo.attributes.uv;
       for (let i = 0; i < pos.count; i++) {
-        uv.setXY(i, pos.getX(i) / w + 0.5, pos.getY(i) / h + 0.5);
+        // Only map the front/back face texture cleanly; pin side bevels to clean solid border hue (zero stretched crowns on sides!)
+        if (Math.abs(norm.getZ(i)) > 0.45) {
+          uv.setXY(i, pos.getX(i) / w + 0.5, pos.getY(i) / h + 0.5);
+        } else {
+          uv.setXY(i, 0.06, 0.5);
+        }
       }
       uv.needsUpdate = true;
       this.geoCache.set(geoKey, geo);
     }
 
-    const cleanKey = `crwn_mat_v8_${colorKey}_${shapeTag}_n`;
+    const qw = Math.round(w * 20) / 20;
+    const qh = Math.round(h * 20) / 20;
+    const warmEm = colorKey === 'yellow' ? 0x694200 : colorKey === 'blue' ? 0x081e66 : 0x000000;
+    const cleanKey = `crwn_mat_v9b_${colorKey}_${qw}_${qh}_n`;
     let cleanMat = this.matCache.get(cleanKey);
     if (!cleanMat) {
       cleanMat = new THREE.MeshPhongMaterial({
-        map: this.getCrownBlockTexture(colorKey, shapeTag, false),
+        map: this.getCrownBlockTexture(colorKey, w, h, false),
         specular: 0xffffff,
-        shininess: 92,
+        shininess: 78,
+        emissive: warmEm,
+        emissiveIntensity: warmEm ? 0.22 : 0,
       });
       this.matCache.set(cleanKey, cleanMat);
     }
 
-    const crackKey = `crwn_mat_v8_${colorKey}_${shapeTag}_c`;
+    const crackKey = `crwn_mat_v9b_${colorKey}_${qw}_${qh}_c`;
     let crackedMat = this.matCache.get(crackKey);
     if (!crackedMat) {
       crackedMat = new THREE.MeshPhongMaterial({
-        map: this.getCrownBlockTexture(colorKey, shapeTag, true),
+        map: this.getCrownBlockTexture(colorKey, w, h, true),
         specular: 0xffe8cc,
-        shininess: 65,
+        shininess: 56,
+        emissive: warmEm,
+        emissiveIntensity: warmEm ? 0.2 : 0,
       });
       this.matCache.set(crackKey, crackedMat);
     }
@@ -1098,51 +1083,56 @@ export class AssetFactory {
     return mesh;
   }
 
-  // ==================== V8 FROSTED RADIANT AQUA ICE BLOCK (Matches Video f_15 & f_24!) ====================
+  // ==================== V9 LUMINOUS ELECTRIC AQUA ICE CUBE (Exact Match to f_21 & f_15!) ====================
   getIceBlockTexture() {
-    if (this.texCache.has('ice_block_v8')) return this.texCache.get('ice_block_v8');
+    if (this.texCache.has('ice_block_v9')) return this.texCache.get('ice_block_v9');
     const c = document.createElement('canvas');
     c.width = 192;
     c.height = 192;
     const ctx = c.getContext('2d');
 
-    const grad = ctx.createLinearGradient(0, 0, 192, 192);
-    grad.addColorStop(0, '#96faff');
-    grad.addColorStop(0.35, '#26d4ff');
-    grad.addColorStop(0.8, '#0b92ff');
-    grad.addColorStop(1, '#006be0');
+    // Luminous vibrant sky-cyan -> electric azure ice gradient (f_21 bottom row!)
+    const grad = ctx.createLinearGradient(0, 0, 0, 192);
+    grad.addColorStop(0, '#78f2ff');
+    grad.addColorStop(0.26, '#28c6ff');
+    grad.addColorStop(0.76, '#0d96ff');
+    grad.addColorStop(1, '#046ce6');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 192, 192);
 
-    // Bright icy diagonal frost gleam stripes
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.54)';
-    ctx.beginPath();
-    ctx.moveTo(18, 0); ctx.lineTo(66, 0); ctx.lineTo(0, 96); ctx.lineTo(0, 44);
-    ctx.closePath();
-    ctx.fill();
+    // Soft vertical internal ice refraction glow (like f_21!)
+    const inner = ctx.createLinearGradient(34, 0, 108, 0);
+    inner.addColorStop(0, 'rgba(255,255,255,0)');
+    inner.addColorStop(0.5, 'rgba(210,252,255,0.42)');
+    inner.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = inner;
+    ctx.fillRect(34, 14, 74, 164);
 
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.34)';
-    ctx.beginPath();
-    ctx.moveTo(96, 0); ctx.lineTo(122, 0); ctx.lineTo(0, 166); ctx.lineTo(0, 138);
-    ctx.closePath();
-    ctx.fill();
+    // Crisp frosted top rim gleam
+    const topGleam = ctx.createLinearGradient(0, 0, 0, 32);
+    topGleam.addColorStop(0, 'rgba(240,254,255,0.75)');
+    topGleam.addColorStop(1, 'rgba(240,254,255,0)');
+    ctx.fillStyle = topGleam;
+    ctx.fillRect(8, 6, 176, 26);
 
-    ctx.strokeStyle = 'rgba(235, 254, 255, 0.95)';
-    ctx.lineWidth = 12;
-    ctx.strokeRect(10, 10, 172, 172);
+    ctx.strokeStyle = 'rgba(205, 250, 255, 0.72)';
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.roundRect(8, 8, 176, 176, 20);
+    ctx.stroke();
 
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
-    this.texCache.set('ice_block_v8', tex);
+    this.texCache.set('ice_block_v9', tex);
     return tex;
   }
 
   createIceBlockMesh(w = 0.74, h = 0.74, d = 0.72) {
-    const geoKey = `ice_geo_v8_${w.toFixed(2)}_${h.toFixed(2)}_${d.toFixed(2)}`;
+    const geoKey = `ice_geo_v9_${w.toFixed(2)}_${h.toFixed(2)}_${d.toFixed(2)}`;
     let geo = this.geoCache.get(geoKey);
     if (!geo) {
-      const bevel = Math.min(w, h, d) * 0.11;
-      const shape = makeRoundedRectShape(w - bevel * 2, h - bevel * 2, bevel * 1.1);
+      const bevel = Math.min(w, h, d) * 0.12;
+      const shape = makeRoundedRectShape(w - bevel * 2, h - bevel * 2, bevel * 1.15);
       geo = new THREE.ExtrudeGeometry(shape, {
         depth: d - bevel * 2,
         bevelEnabled: true,
@@ -1160,82 +1150,140 @@ export class AssetFactory {
       this.geoCache.set(geoKey, geo);
     }
 
-    let mat = this.matCache.get('ice_blk_mat_v8');
+    let mat = this.matCache.get('ice_blk_mat_v9');
     if (!mat) {
       mat = new THREE.MeshPhongMaterial({
         map: this.getIceBlockTexture(),
         specular: 0xffffff,
-        shininess: 140,
-        emissive: 0x0caeff,
-        emissiveIntensity: 0.34,
+        shininess: 135,
+        emissive: 0x0aa6ff,
+        emissiveIntensity: 0.3,
         transparent: true,
-        opacity: 0.92,
+        opacity: 0.93,
       });
-      this.matCache.set('ice_blk_mat_v8', mat);
+      this.matCache.set('ice_blk_mat_v9', mat);
     }
 
     return new THREE.Mesh(geo, mat);
   }
 
-  // ==================== V8 ROYAL BLUE CROWN DRUM & PURPLE GOLD-EMBLEM DRUM ====================
+  // ==================== V9 ROYAL PURPLE FLEUR-DE-LIS DRUM & COBALT CROWN DRUM (Exact Match to f_21 & f_28!) ====================
   getRoyalDrumTexture(variant = 'blueCrown') {
-    const key = `rdrum_tex_v8_${variant}`;
+    const key = `rdrum_tex_v9_${variant}`;
     if (this.texCache.has(key)) return this.texCache.get(key);
     const c = document.createElement('canvas');
-    c.width = 384;
-    c.height = 192;
+    c.width = 512;
+    c.height = 256;
     const ctx = c.getContext('2d');
 
-    if (variant === 'purpleFleur') {
-      const bg = ctx.createLinearGradient(0, 0, 0, 192);
-      bg.addColorStop(0, '#cf75ff');
-      bg.addColorStop(0.2, '#9b26ff');
-      bg.addColorStop(0.82, '#7b14e6');
-      bg.addColorStop(1, '#5208a8');
-      ctx.fillStyle = bg;
-      ctx.fillRect(0, 0, 384, 192);
+    const drawFleurDeLis = (cx, cy, sc) => {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(sc, sc);
+      ctx.beginPath();
+      // Center lily spear petal
+      ctx.moveTo(0, -44);
+      ctx.bezierCurveTo(14, -26, 13, -4, 5, 12);
+      ctx.lineTo(-5, 12);
+      ctx.bezierCurveTo(-13, -4, -14, -26, 0, -44);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
 
-      ctx.fillStyle = '#ffe03b';
-      ctx.fillRect(0, 6, 384, 16);
-      ctx.fillRect(0, 170, 384, 16);
-      ctx.fillStyle = '#fff9bd';
-      ctx.fillRect(0, 8, 384, 5);
-      ctx.fillRect(0, 172, 384, 5);
-
-      for (let i = 0; i < 4; i++) {
-        const cx = i * 96 + 48;
-        ctx.strokeStyle = 'rgba(0,0,0,0.28)';
-        ctx.lineWidth = 11;
-        drawAnkh(ctx, cx, 100, 84);
-        ctx.strokeStyle = '#ffe442';
-        ctx.lineWidth = 8.5;
-        drawAnkh(ctx, cx, 96, 82);
-      }
-    } else {
-      const bg = ctx.createLinearGradient(0, 0, 0, 192);
-      bg.addColorStop(0, '#66b8ff');
-      bg.addColorStop(0.2, '#227cff');
-      bg.addColorStop(0.82, '#1455db');
-      bg.addColorStop(1, '#0b3299');
-      ctx.fillStyle = bg;
-      ctx.fillRect(0, 0, 384, 192);
-
-      ctx.fillStyle = 'rgba(255,255,255,0.24)';
-      ctx.fillRect(0, 8, 384, 12);
-
-      for (let i = 0; i < 4; i++) {
-        const cx = i * 96 + 48;
-        ctx.fillStyle = '#471d00';
-        drawCrownPath(ctx, cx, 101, 64);
+      // Left & right curled royal lily petals
+      [-1, 1].forEach((dir) => {
+        ctx.beginPath();
+        ctx.moveTo(dir * 4, 8);
+        ctx.bezierCurveTo(dir * 12, -16, dir * 38, -22, dir * 36, 0);
+        ctx.bezierCurveTo(dir * 34, 15, dir * 18, 16, dir * 20, 4);
+        ctx.bezierCurveTo(dir * 15, 14, dir * 8, 16, dir * 4, 14);
+        ctx.closePath();
         ctx.fill();
-        ctx.fillStyle = '#ffe033';
-        drawCrownPath(ctx, cx, 96, 60);
-        ctx.fill();
-        ctx.strokeStyle = '#fff9bd';
-        ctx.lineWidth = 3;
-        drawCrownPath(ctx, cx, 96, 56);
         ctx.stroke();
-      }
+      });
+
+      // Horizontal tie bar + bottom flare
+      ctx.beginPath();
+      ctx.roundRect(-18, 10, 36, 9, 4);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(-7, 19);
+      ctx.lineTo(7, 19);
+      ctx.lineTo(13, 35);
+      ctx.lineTo(0, 42);
+      ctx.lineTo(-13, 35);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    };
+
+    // With mesh.rotation.y = Math.PI on LatheGeometry, uv.x = 0.5 (x=256) faces +Z camera DEAD CENTER!
+    // We also draw a second emblem on the exact opposite back face (x=0 & x=512) so tumbling drums look complete!
+    const centers = [0, 256, 512];
+
+    if (variant === 'purpleFleur') {
+      const bg = ctx.createLinearGradient(0, 0, 0, 256);
+      bg.addColorStop(0, '#b54cff');
+      bg.addColorStop(0.18, '#871df2');
+      bg.addColorStop(0.82, '#6d10d4');
+      bg.addColorStop(1, '#4b0799');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, 512, 256);
+
+      // Crisp 24K golden top & bottom drum rims (exact to f_21!)
+      const drawGoldRim = (ry) => {
+        const rg = ctx.createLinearGradient(0, ry, 0, ry + 24);
+        rg.addColorStop(0, '#fff7b2');
+        rg.addColorStop(0.45, '#ffd01c');
+        rg.addColorStop(1, '#b86200');
+        ctx.fillStyle = rg;
+        ctx.fillRect(0, ry, 512, 24);
+      };
+      drawGoldRim(6);
+      drawGoldRim(226);
+
+      centers.forEach((cx) => {
+        ctx.fillStyle = 'rgba(28, 2, 64, 0.45)';
+        ctx.strokeStyle = 'rgba(28, 2, 64, 0.45)';
+        ctx.lineWidth = 5;
+        drawFleurDeLis(cx, 133, 1.32);
+
+        ctx.fillStyle = '#ffd829';
+        ctx.strokeStyle = '#7a3800';
+        ctx.lineWidth = 3.5;
+        drawFleurDeLis(cx, 128, 1.32);
+      });
+    } else {
+      // Iconic Periwinkle-Cobalt Blue Crown Drum/Cube (exact to f_21 & f_28!)
+      const bg = ctx.createLinearGradient(0, 0, 0, 256);
+      bg.addColorStop(0, '#6aa0ff');
+      bg.addColorStop(0.18, '#3b73f0');
+      bg.addColorStop(0.84, '#2b5cd4');
+      bg.addColorStop(1, '#1b3fa3');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, 512, 256);
+
+      ctx.fillStyle = 'rgba(255,255,255,0.22)';
+      ctx.fillRect(0, 8, 512, 14);
+
+      centers.forEach((cx) => {
+        ctx.save();
+        ctx.lineJoin = 'round';
+        ctx.fillStyle = '#122669';
+        drawCrownPath(ctx, cx, 134, 96);
+        ctx.fill();
+
+        ctx.fillStyle = '#ffd826';
+        ctx.strokeStyle = '#142a73';
+        ctx.lineWidth = 7;
+        drawCrownPath(ctx, cx, 128, 92);
+        ctx.stroke();
+        ctx.fill();
+        ctx.restore();
+      });
     }
 
     const tex = new THREE.CanvasTexture(c);
@@ -1245,12 +1293,12 @@ export class AssetFactory {
   }
 
   createRoyalDrumMesh(radius = 0.34, height = 0.68, variant = 'blueCrown') {
-    const geoKey = `rdrum_geo_v8_${radius.toFixed(2)}_${height.toFixed(2)}`;
+    const geoKey = `rdrum_geo_v9_${radius.toFixed(2)}_${height.toFixed(2)}`;
     let geo = this.geoCache.get(geoKey);
     if (!geo) {
       const r = radius;
       const hh = height / 2;
-      const b = Math.min(r * 0.22, height * 0.14);
+      const b = Math.min(r * 0.2, height * 0.13);
       const pts = [
         new THREE.Vector2(0.001, -hh),
         new THREE.Vector2(r - b, -hh),
@@ -1260,17 +1308,19 @@ export class AssetFactory {
         new THREE.Vector2(r - b, hh),
         new THREE.Vector2(0.001, hh),
       ];
-      geo = new THREE.LatheGeometry(pts, 18);
+      geo = new THREE.LatheGeometry(pts, 20);
+      // Rotate geometry by PI around Y so uv.x = 0.5 faces +Z camera dead-center with ZERO seam!
+      geo.rotateY(Math.PI);
       this.geoCache.set(geoKey, geo);
     }
 
-    const matKey = `rdrum_mat_v8_${variant}`;
+    const matKey = `rdrum_mat_v9_${variant}`;
     let mat = this.matCache.get(matKey);
     if (!mat) {
       mat = new THREE.MeshPhongMaterial({
         map: this.getRoyalDrumTexture(variant),
-        specular: 0xffffff,
-        shininess: 100,
+        specular: 0xe8f2ff,
+        shininess: 72,
       });
       this.matCache.set(matKey, mat);
     }
@@ -1982,21 +2032,21 @@ export class AssetFactory {
     return group;
   }
 
-  createWoodenTableGroup(width, depth, thickness = 0.36, doubleDeck = false, isMoving = false, tableTheme = 'wood') {
+  createWoodenTableGroup(width, depth, thickness = 0.26, doubleDeck = false, isMoving = false, tableTheme = 'wood') {
     const group = new THREE.Group();
     const isPurple = tableTheme === 'purple';
     const isGold = tableTheme === 'gold';
     const topMat = isPurple ? this.purpleTableMat : isGold ? this.goldMat : this.woodMat;
-    const rimMat = isPurple || isMoving ? this.goldMat : isGold ? this.woodRimMat : this.woodRimMat;
-    const legMat = isPurple ? this.purpleLegMat : isGold ? this.goldMat : this.woodDarkMat;
+    const rimMat = isPurple || isMoving ? this.goldMat : isGold ? this.woodRimMat : this.sandstoneCreamMat;
+    const legMat = isPurple ? this.purpleLegMat : isGold ? this.goldMat : this.woodMat;
 
     const makeDeck = (yOffset, w, d) => {
       const deckGroup = new THREE.Group();
-      const bevel = Math.min(0.08, w * 0.08, d * 0.08);
-      const cornerR = Math.min(0.24, w * 0.2, d * 0.2);
+      const bevel = Math.min(0.065, w * 0.07, d * 0.07);
+      const cornerR = Math.min(0.22, w * 0.18, d * 0.18);
       const shape = makeRoundedRectShape(w - bevel * 2, d - bevel * 2, cornerR);
       const geo = new THREE.ExtrudeGeometry(shape, {
-        depth: thickness - bevel * 2,
+        depth: Math.max(0.08, thickness - bevel * 2),
         bevelEnabled: true,
         bevelSegments: 3,
         steps: 1,
@@ -2007,34 +2057,31 @@ export class AssetFactory {
       geo.center();
 
       const slab = new THREE.Mesh(geo, topMat);
-      slab.castShadow = true;
-      slab.receiveShadow = true;
       deckGroup.add(slab);
 
-      // Gleaming gold perimeter band (iconic Royal Smash purple-gold & wood-gold table detail from f_15 & f_28!)
-      const rimShape = makeRoundedRectShape(w + 0.06, d + 0.06, cornerR + 0.02);
+      // Crisp inlaid cream/gold lower trim band along tabletop edge (exact Royal Smash f_21 & f_24 look!)
+      const rimShape = makeRoundedRectShape(w + 0.03, d + 0.03, cornerR + 0.015);
       const holePath = makeRoundedRectShape(Math.max(0.2, w - 0.14), Math.max(0.2, d - 0.14), Math.max(0.08, cornerR - 0.04));
       rimShape.holes.push(holePath);
       const rimGeo = new THREE.ExtrudeGeometry(rimShape, {
         depth: thickness * 0.34,
         bevelEnabled: true,
         bevelSegments: 2,
-        bevelSize: 0.022,
-        bevelThickness: 0.022,
+        bevelSize: 0.018,
+        bevelThickness: 0.018,
       });
       rimGeo.rotateX(Math.PI / 2);
       rimGeo.center();
       const rim = new THREE.Mesh(rimGeo, rimMat);
-      rim.position.y = -0.02;
-      rim.receiveShadow = true;
+      rim.position.y = -thickness * 0.22;
       deckGroup.add(rim);
 
       if (isMoving) {
         const glowStrip = new THREE.Mesh(
-          new THREE.BoxGeometry(w * 0.84, 0.08, 0.09),
+          new THREE.BoxGeometry(w * 0.84, 0.07, 0.08),
           new THREE.MeshBasicMaterial({ color: 0x00f5ff })
         );
-        glowStrip.position.set(0, -0.04, d / 2 + 0.03);
+        glowStrip.position.set(0, -0.02, d / 2 + 0.03);
         deckGroup.add(glowStrip);
       }
 
@@ -2043,20 +2090,21 @@ export class AssetFactory {
     };
 
     group.add(makeDeck(-thickness / 2, width, depth));
-    if (doubleDeck) group.add(makeDeck(-thickness - 0.16, width * 0.94, depth * 0.92));
+    if (doubleDeck) group.add(makeDeck(-thickness - 0.14, width * 0.94, depth * 0.92));
 
-    const pedTop = doubleDeck ? -thickness - 0.32 : -thickness;
-    const pedXs = width >= 6.4 ? [-width * 0.27, width * 0.27] : [0];
-    const slimScale = width < 1.8 ? 0.68 : 1.0;
+    const pedTop = doubleDeck ? -thickness - 0.28 : -thickness;
+    const pedXs = width >= 6.6 ? [-width * 0.27, width * 0.27] : [0];
+    const slimScale = width < 1.8 ? 0.78 : 1.0;
 
+    // Slender, graceful Royal Smash tapered wooden pedestal column with flared foot (f_21 & f_24)
     const pedPts = [
-      new THREE.Vector2(0.01, -2.35),
-      new THREE.Vector2(0.84 * slimScale, -2.35),
-      new THREE.Vector2(0.74 * slimScale, -2.02),
-      new THREE.Vector2(0.42 * slimScale, -1.56),
-      new THREE.Vector2(0.35 * slimScale, -0.68),
-      new THREE.Vector2(0.56 * slimScale, -0.22),
-      new THREE.Vector2(0.66 * slimScale, 0),
+      new THREE.Vector2(0.01, -2.22),
+      new THREE.Vector2(0.56 * slimScale, -2.22),
+      new THREE.Vector2(0.47 * slimScale, -1.96),
+      new THREE.Vector2(0.36 * slimScale, -1.78),
+      new THREE.Vector2(0.33 * slimScale, -1.25),
+      new THREE.Vector2(0.24 * slimScale, -0.18),
+      new THREE.Vector2(0.28 * slimScale, 0),
       new THREE.Vector2(0.01, 0),
     ];
     const pedGeo = new THREE.LatheGeometry(pedPts, 20);
@@ -2064,29 +2112,19 @@ export class AssetFactory {
     pedXs.forEach((px) => {
       const ped = new THREE.Mesh(pedGeo, legMat);
       ped.position.set(px, pedTop, 0);
-      ped.castShadow = true;
-      ped.receiveShadow = true;
       group.add(ped);
 
-      const ringTop = new THREE.Mesh(new THREE.TorusGeometry(0.5 * slimScale, 0.075 * slimScale, 10, 20), this.goldMat);
-      ringTop.rotation.x = Math.PI / 2;
-      ringTop.position.set(px, pedTop - 0.26, 0);
-      group.add(ringTop);
-
-      const bandMat = isMoving ? this.turquoiseGemMat : isPurple ? this.goldMat : this.sandstoneCreamMat;
-      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.42 * slimScale, 0.44 * slimScale, 0.2, 18), bandMat);
-      band.position.set(px, pedTop - 1.62, 0);
-      group.add(band);
-
-      const ringLow = new THREE.Mesh(new THREE.TorusGeometry(0.64 * slimScale, 0.08 * slimScale, 8, 16), this.goldMat);
+      // Single crisp cream/gold torus ring near the lower pedestal flare (exact f_21 / f_24 detail!)
+      const collarMat = isMoving ? this.turquoiseGemMat : isPurple ? this.goldMat : this.sandstoneCreamMat;
+      const ringLow = new THREE.Mesh(new THREE.TorusGeometry(0.38 * slimScale, 0.068 * slimScale, 10, 20), collarMat);
       ringLow.rotation.x = Math.PI / 2;
-      ringLow.position.set(px, pedTop - 1.94, 0);
+      ringLow.position.set(px, pedTop - 1.78, 0);
       group.add(ringLow);
 
-      // Lightweight baked ground shadow ellipse (replaces heavy real-time shadowMap!)
-      const shad = new THREE.Mesh(new THREE.CircleGeometry(1.05 * slimScale, 16), this.bakedShadowMat);
+      // Lightweight baked ground shadow ellipse
+      const shad = new THREE.Mesh(new THREE.CircleGeometry(0.76 * slimScale, 16), this.bakedShadowMat);
       shad.rotation.x = -Math.PI / 2;
-      shad.position.set(px, pedTop - 2.34, 0);
+      shad.position.set(px, pedTop - 2.21, 0);
       group.add(shad);
     });
 
@@ -2148,24 +2186,24 @@ export class AssetFactory {
 
     const bodyMat = new THREE.MeshPhongMaterial({
       color: skin.body,
-      specular: 0xffb8c4,
-      shininess: 44,
+      specular: 0x8f2234,
+      shininess: 22,
       emissive: skin.body,
-      emissiveIntensity: 0.1,
+      emissiveIntensity: 0.14,
     });
     const collarMat = new THREE.MeshPhongMaterial({
       color: skin.collar || skin.accent,
-      specular: 0xc2e6ff,
-      shininess: 58,
+      specular: 0x9ed4ff,
+      shininess: 46,
       emissive: skin.collar || skin.accent,
-      emissiveIntensity: 0.08,
+      emissiveIntensity: 0.1,
     });
     const trimMat = new THREE.MeshPhongMaterial({
       color: skin.trim,
       specular: 0xfffce0,
-      shininess: 130,
-      emissive: 0x5c3000,
-      emissiveIntensity: 0.25,
+      shininess: 120,
+      emissive: 0x633600,
+      emissiveIntensity: 0.26,
     });
     const gemMat = new THREE.MeshPhongMaterial({
       color: skin.gem,
@@ -2177,7 +2215,7 @@ export class AssetFactory {
     const wheelMat = new THREE.MeshPhongMaterial({
       color: skin.wheel || 0x1e74f5,
       specular: 0xd9f0ff,
-      shininess: 95,
+      shininess: 85,
     });
 
     // Chunky glossy Pixar belly profile (exact Royal Smash silhouette!)
@@ -2189,7 +2227,7 @@ export class AssetFactory {
       new THREE.Vector2(0.72, 0.56),
       new THREE.Vector2(0.01, 0.56),
     ];
-    const bellyGeo = new THREE.LatheGeometry(bellyPts, 24);
+    const bellyGeo = new THREE.LatheGeometry(bellyPts, 28);
     bellyGeo.rotateX(-Math.PI / 2);
     barrelPivot.add(new THREE.Mesh(bellyGeo, bodyMat));
 
@@ -2220,11 +2258,11 @@ export class AssetFactory {
         new THREE.Vector2(0.45, 0.85),
         new THREE.Vector2(0.01, 0.85),
       ];
-      const neckGeo = new THREE.LatheGeometry(neckPts, 24);
+      const neckGeo = new THREE.LatheGeometry(neckPts, 28);
       neckGeo.rotateX(-Math.PI / 2);
       barrelPivot.add(new THREE.Mesh(neckGeo, collarMat));
 
-      const muzzleRing = new THREE.Mesh(new THREE.TorusGeometry(0.65, 0.14, 10, 22), trimMat);
+      const muzzleRing = new THREE.Mesh(new THREE.TorusGeometry(0.65, 0.14, 12, 28), trimMat);
       muzzleRing.position.z = -1.3;
       barrelPivot.add(muzzleRing);
 
@@ -2234,30 +2272,30 @@ export class AssetFactory {
       barrelPivot.add(bore);
     }
 
-    // Gleaming golden waist belt rings
-    const midRing = new THREE.Mesh(new THREE.TorusGeometry(0.74, 0.1, 8, 22), trimMat);
+    // Gleaming smooth 32-segment golden waist belt rings (zero polygon intersection!)
+    const midRing = new THREE.Mesh(new THREE.TorusGeometry(0.74, 0.095, 10, 32), trimMat);
     midRing.position.z = -0.48;
     barrelPivot.add(midRing);
 
-    const rearRing = new THREE.Mesh(new THREE.TorusGeometry(0.86, 0.08, 8, 20), trimMat);
-    rearRing.position.z = 0.42;
+    const rearRing = new THREE.Mesh(new THREE.TorusGeometry(0.915, 0.055, 10, 32), trimMat);
+    rearRing.position.z = 0.28;
     barrelPivot.add(rearRing);
 
-    // Sculpted 3D Golden Royal Crown Crest right on top of the muzzle collar!
+    // Sculpted 3D Golden Royal Crown Crest adhered cleanly onto the blue muzzle neck (f_21 / f_24!)
     const crownShape = new THREE.Shape();
     crownShape.moveTo(-0.24, -0.15);
     crownShape.lineTo(-0.28, 0.12);
-    crownShape.lineTo(-0.1, -0.02);
-    crownShape.lineTo(0, 0.18);
-    crownShape.lineTo(0.1, -0.02);
+    crownShape.lineTo(-0.1, -0.01);
+    crownShape.lineTo(0, 0.19);
+    crownShape.lineTo(0.1, -0.01);
     crownShape.lineTo(0.28, 0.12);
     crownShape.lineTo(0.24, -0.15);
     crownShape.closePath();
-    const crownGeo = new THREE.ExtrudeGeometry(crownShape, { depth: 0.06, bevelEnabled: true, bevelSize: 0.016, bevelThickness: 0.016, bevelSegments: 1 });
+    const crownGeo = new THREE.ExtrudeGeometry(crownShape, { depth: 0.05, bevelEnabled: true, bevelSize: 0.016, bevelThickness: 0.016, bevelSegments: 1 });
     crownGeo.center();
     const crownCrest = new THREE.Mesh(crownGeo, trimMat);
-    crownCrest.position.set(0, 0.68, -0.84);
-    crownCrest.rotation.x = -0.35;
+    crownCrest.position.set(0, 0.65, -0.88);
+    crownCrest.rotation.x = -1.28;
     barrelPivot.add(crownCrest);
 
     // Distinct silhouette ornaments per Cannon Skin!
@@ -2346,27 +2384,32 @@ export class AssetFactory {
 
     root.add(barrelPivot);
 
-    // Chunky glossy Toy Carriage Wheels
-    [-0.96, 0.96].forEach((sideX) => {
+    // Sleek glossy Royal Blue Toy Carriage Wheels (exact f_21 / f_24 blue rim profile!)
+    [-0.92, 0.92].forEach((sideX) => {
       const wheel = new THREE.Group();
-      const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.24, 18), wheelMat);
+      const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.56, 0.2, 18), wheelMat);
       rim.rotation.z = Math.PI / 2;
       wheel.add(rim);
-      const tire = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.11, 8, 18), trimMat);
+      const tire = new THREE.Mesh(new THREE.TorusGeometry(0.54, 0.115, 10, 20), wheelMat);
       tire.rotation.y = Math.PI / 2;
       wheel.add(tire);
-      const hub = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 10), upgradeLevel >= 20 ? gemMat : trimMat);
-      hub.position.x = sideX > 0 ? 0.12 : -0.12;
+      const hub = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 10), upgradeLevel >= 20 ? gemMat : trimMat);
+      hub.position.x = sideX > 0 ? 0.11 : -0.11;
       wheel.add(hub);
-      wheel.position.set(sideX, -0.42, 0.12);
+      wheel.position.set(sideX, -0.32, 0.18);
       root.add(wheel);
     });
 
-    // Decorative curved royal deck parapet frame at the base (exact Royal Smash framing!)
-    const deckTrim = new THREE.Mesh(new THREE.TorusGeometry(1.42, 0.1, 8, 22, Math.PI), trimMat);
+    // Octagonal Golden-Rimmed Wooden Platform Parapet at the Base (exact Royal Smash f_21 & f_24 bottom deck!)
+    const deckWood = new THREE.Mesh(new THREE.CylinderGeometry(1.54, 1.66, 0.22, 8), this.woodMat);
+    deckWood.rotation.y = Math.PI / 8;
+    deckWood.position.set(0, -0.62, 0.18);
+    root.add(deckWood);
+
+    const deckTrim = new THREE.Mesh(new THREE.TorusGeometry(1.58, 0.15, 8, 8), trimMat);
     deckTrim.rotation.x = Math.PI / 2;
-    deckTrim.rotation.z = Math.PI;
-    deckTrim.position.set(0, -0.82, 0.25);
+    deckTrim.rotation.z = Math.PI / 8;
+    deckTrim.position.set(0, -0.53, 0.18);
     root.add(deckTrim);
 
     return { root, barrelPivot, muzzleFlash, bodyMat, accentMat: collarMat, trimMat, gemMat };

@@ -3438,3 +3438,1993 @@ body {
 }
 
 
+
+/* ==========================================================================
+   EGY SMASH V9 — EXACT ROYAL SMASH / DREAM GAMES VISUAL SYSTEM OVERHAUL
+   (Splash IMG_5959 | Home IMG_5962 | Shop IMG_5964-65 | Rankings IMG_5963 |
+    Team IMG_5961 | Collection IMG_5960 | Clean 2-Item Gameplay HUD f_21-24)
+   ========================================================================== */
+
+:root {
+  --rs-nav-h: calc(82px + env(safe-area-inset-bottom, 0px));
+  --rs-burgundy-bg: #47031e;
+  --rs-burgundy-dark: #340115;
+  --rs-crimson-top: #c21652;
+  --rs-crimson-mid: #960a3c;
+  --rs-crimson-bot: #70052b;
+  --rs-gold-hi: #fff39e;
+  --rs-gold-mid: #ffc821;
+  --rs-gold-lo: #c96c00;
+  --rs-crown-wallpaper: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='76' height='76' viewBox='0 0 76 76'%3E%3Cg fill='%2361082c' fill-opacity='0.36'%3E%3Cpath d='M24 29l2-10 6 5 6-8 6 8 6-5 2 10H24zm1 3h26v3H25v-3z'/%3E%3Cpath d='M-14 67l2-10 6 5 6-8 6 8 6-5 2 10h-28zm1 3h26v3h-26v-3z'/%3E%3Cpath d='M62 67l2-10 6 5 6-8 6 8 6-5 2 10H62zm1 3h26v3H63v-3z'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+/* ---------- 1. SPLASH / LOADING SCREEN (IMG_5959) ---------- */
+.splash-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(14, 10, 42, 0.16) 0%,
+    rgba(0, 0, 0, 0) 35%,
+    rgba(0, 0, 0, 0) 78%,
+    rgba(24, 10, 6, 0.45) 100%
+  );
+  pointer-events: none;
+}
+
+.rs-splash-overlay {
+  padding: calc(env(safe-area-inset-top, 12px) + 38px) 18px calc(env(safe-area-inset-bottom, 16px) + 28px);
+}
+
+.rs-splash-logo-wrap {
+  margin-top: 2dvh;
+}
+
+.rs-logo-badge {
+  width: 84%;
+  max-width: 326px;
+  height: auto;
+  filter: drop-shadow(0 12px 22px rgba(10, 4, 32, 0.6));
+  animation: floatBob 2.8s ease-in-out infinite;
+}
+
+.rs-splash-bottom {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding-bottom: 4px;
+}
+
+.rs-loading-text {
+  font-family: var(--font-num);
+  font-size: clamp(1.38rem, 6.2cqi, 1.72rem);
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  color: #ffffff;
+  -webkit-text-stroke: 5px #23197a;
+  paint-order: stroke fill;
+  text-shadow:
+    0 3.5px 0 #140d52,
+    0 7px 14px rgba(0, 0, 0, 0.55);
+}
+
+/* ---------- 2. HOME / LOBBY TOP BAR, ORBS & PLAY BUTTON (IMG_5962) ---------- */
+.rs-lobby-vignette {
+  background: linear-gradient(
+    180deg,
+    rgba(8, 36, 92, 0.12) 0%,
+    rgba(0, 0, 0, 0) 16%,
+    rgba(0, 0, 0, 0) 74%,
+    rgba(14, 48, 10, 0.34) 90%,
+    rgba(74, 8, 32, 0.72) 100%
+  );
+}
+
+.rs-topbar {
+  direction: ltr;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: calc(env(safe-area-inset-top, 10px) + 10px) 10px 4px;
+}
+
+.rs-avatar-btn {
+  width: clamp(46px, 12.6cqi, 54px);
+  height: clamp(46px, 12.6cqi, 54px);
+  flex-shrink: 0;
+  border-radius: 15px;
+  border: 3.5px solid #ffd026;
+  background: linear-gradient(180deg, #3ba3ff, #1354c7);
+  padding: 0;
+  cursor: pointer;
+  overflow: hidden;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.65),
+    0 3.5px 0 #914d00,
+    0 7px 14px rgba(0, 0, 0, 0.34);
+  transition: transform 0.12s ease;
+}
+
+.rs-avatar-btn:active {
+  transform: scale(0.93);
+}
+
+.rs-stat-pill {
+  position: relative;
+  direction: ltr;
+  display: inline-flex;
+  align-items: center;
+  height: clamp(33px, 9.2cqi, 38px);
+  min-width: clamp(104px, 28cqi, 126px);
+  padding: 0 12px 0 32px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #fffdf8 0%, #f7e8ce 100%);
+  border: 2.5px solid #e5c496;
+  box-shadow:
+    inset 0 2px 0 #ffffff,
+    0 3.5px 0 #b38956,
+    0 6px 12px rgba(0, 0, 0, 0.25);
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+
+.rs-stat-pill:active {
+  transform: scale(0.95);
+}
+
+.rs-coin-orb,
+.rs-heart-orb {
+  position: absolute;
+  left: -8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: clamp(36px, 10cqi, 42px);
+  height: clamp(36px, 10cqi, 42px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.28));
+}
+
+.rs-svg-ico {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.rs-plus-dot {
+  position: absolute;
+  right: -3px;
+  bottom: -2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #64f035, #1ea617);
+  border: 2px solid #ffffff;
+  color: #ffffff;
+  font-family: var(--font-num);
+  font-size: 0.86rem;
+  font-weight: 900;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 0 #0d610a;
+}
+
+.rs-heart-num {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-bottom: 2px;
+  font-family: var(--font-num);
+  font-size: clamp(0.95rem, 4.2cqi, 1.12rem);
+  font-weight: 900;
+  color: #ffffff;
+  -webkit-text-stroke: 2.2px #6b0413;
+  paint-order: stroke fill;
+}
+
+.rs-pill-val {
+  width: 100%;
+  text-align: center;
+  font-family: var(--font-num);
+  font-size: clamp(0.86rem, 3.85cqi, 1.04rem);
+  font-weight: 900;
+  color: #7d3609;
+  letter-spacing: -0.01em;
+}
+
+.rs-full-txt {
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: clamp(0.8rem, 3.5cqi, 0.96rem);
+}
+
+.rs-corner-count {
+  position: absolute;
+  top: -8px;
+  right: -5px;
+  min-width: 21px;
+  height: 21px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ff3b52, #bf0822);
+  border: 2px solid #ffe596;
+  color: #ffffff;
+  font-family: var(--font-num);
+  font-size: 0.72rem;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.35);
+}
+
+.rs-gear-btn {
+  width: clamp(42px, 11.4cqi, 48px);
+  height: clamp(42px, 11.4cqi, 48px);
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 3.5px solid #ffd43b;
+  background: radial-gradient(circle at 35% 25%, #e82a5f 0%, #a30b37 70%, #700423 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 7px;
+  cursor: pointer;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.45),
+    0 3.5px 0 #753b00,
+    0 7px 14px rgba(0, 0, 0, 0.36);
+  transition: transform 0.12s ease;
+}
+
+.rs-gear-btn:active {
+  transform: translateY(2px) scale(0.93);
+}
+
+.rs-gear-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  filter: drop-shadow(0 2px 2px rgba(54, 2, 18, 0.55));
+}
+
+/* Lobby Side Event Orbs (Clean Royal Smash Gold-Rimmed Medallions) */
+.rs-side-col {
+  top: clamp(92px, 13.5dvh, 116px);
+  gap: clamp(12px, 2.2dvh, 18px);
+}
+
+.rs-orb {
+  width: clamp(54px, 14.8cqi, 64px);
+  height: clamp(54px, 14.8cqi, 64px);
+  border: 3.5px solid #ffd335;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.55),
+    0 4px 0 #8a4800,
+    0 8px 14px rgba(0, 0, 0, 0.36);
+}
+
+.eb-icon.emerald-orb {
+  background: radial-gradient(circle at 32% 25%, #6eff8e, #18ad3e 72%, #0a5e21);
+}
+
+.rs-eb-tag {
+  margin-top: -10px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #2779f5, #1245ad);
+  border: 2px solid #ffd952;
+  color: #ffffff;
+  font-family: var(--font-display);
+  font-size: clamp(0.56rem, 2.4cqi, 0.66rem);
+  font-weight: 900;
+  -webkit-text-stroke: 1.4px #082366;
+  paint-order: stroke fill;
+  box-shadow: 0 2.5px 0 #082366, 0 4px 8px rgba(0, 0, 0, 0.35);
+}
+
+.rs-eb-tag.purple-tag {
+  background: linear-gradient(180deg, #9f38ff, #5e0eb8);
+  -webkit-text-stroke-color: #320469;
+  box-shadow: 0 2.5px 0 #320469, 0 4px 8px rgba(0, 0, 0, 0.35);
+}
+
+.rs-eb-tag.green-tag {
+  background: linear-gradient(180deg, #4ce62e, #168f12);
+  -webkit-text-stroke-color: #084a06;
+  box-shadow: 0 2.5px 0 #084a06, 0 4px 8px rgba(0, 0, 0, 0.35);
+}
+
+.rs-eb-tag.gold-tag {
+  background: linear-gradient(180deg, #ffc926, #cc6600);
+  -webkit-text-stroke-color: #5e2800;
+  box-shadow: 0 2.5px 0 #5e2800, 0 4px 8px rgba(0, 0, 0, 0.35);
+}
+
+/* Center Bottom Royal Smash Double-Bezel Green Play Button (IMG_5962) */
+.rs-play-area {
+  bottom: calc(var(--rs-nav-h) + 18px);
+}
+
+.rs-play-btn {
+  width: clamp(220px, 62cqi, 268px);
+  padding: 5px;
+  border-radius: 30px;
+  border: 2px solid #fff39e;
+  background: linear-gradient(180deg, #ffe359 0%, #f59600 55%, #bf5b00 100%);
+  box-shadow:
+    0 5px 0 #783300,
+    0 12px 24px rgba(0, 0, 0, 0.48);
+  cursor: pointer;
+  transition: transform 0.1s ease;
+}
+
+.rs-play-btn:active {
+  transform: translateY(4px) scale(0.97);
+}
+
+.rs-play-inner {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: 12px 20px 14px;
+  border-radius: 24px;
+  background: linear-gradient(180deg, #5ced32 0%, #29bf1d 54%, #179112 100%);
+  box-shadow:
+    inset 0 3px 0 rgba(255, 255, 255, 0.62),
+    inset 0 -5px 0 #0d630a;
+  overflow: hidden;
+}
+
+.rs-play-inner::before {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 14px;
+  right: 14px;
+  height: 42%;
+  border-radius: 18px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0.02));
+  pointer-events: none;
+}
+
+.rs-play-btn.is-hard .rs-play-inner {
+  background: linear-gradient(180deg, #3d75f2 0%, #1d46b5 56%, #102a78 100%);
+  box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.5), inset 0 -5px 0 #09194d;
+}
+
+.rs-play-btn.is-superhard .rs-play-inner {
+  background: linear-gradient(180deg, #5d2b91 0%, #371361 56%, #20083d 100%);
+  box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.45), inset 0 -5px 0 #120324;
+}
+
+.rs-play-label {
+  position: relative;
+  z-index: 2;
+  font-family: var(--font-num);
+  font-size: clamp(1.52rem, 7cqi, 1.92rem);
+  font-weight: 900;
+  line-height: 1.05;
+  color: #ffffff;
+  -webkit-text-stroke: 3.8px #0a4d08;
+  paint-order: stroke fill;
+  text-shadow: 0 3px 0 #063305;
+}
+
+.rs-play-btn.is-hard .rs-play-label {
+  -webkit-text-stroke-color: #091d59;
+  text-shadow: 0 3px 0 #051138;
+}
+
+.rs-play-btn.is-superhard .rs-play-label {
+  -webkit-text-stroke-color: #1c0538;
+  text-shadow: 0 3px 0 #100221;
+}
+
+/* ---------- 3. 5-TAB ROYAL SMASH CONNECTED FOLDER-TAB BOTTOM NAVBAR ---------- */
+.bottom-nav.rs-bottom-nav {
+  direction: ltr;
+  height: var(--rs-nav-h);
+  z-index: 22;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  align-items: stretch;
+  gap: 0;
+  padding: 0 0 env(safe-area-inset-bottom, 0px) 0;
+  background: linear-gradient(180deg, #b8144d 0%, #8f0938 56%, #6b0428 100%);
+  border-top: 4px solid #ffd43b;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 246, 180, 0.45),
+    0 -2px 0 #914800,
+    0 -10px 24px rgba(0, 0, 0, 0.48);
+}
+
+.bottom-nav.rs-bottom-nav::before {
+  display: none;
+}
+
+.rs-bottom-nav .nav-tab {
+  position: relative;
+  border-radius: 0;
+  background: transparent;
+  border: none;
+  padding: 6px 2px;
+  gap: 2px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.16s cubic-bezier(0.22, 1.35, 0.36, 1);
+}
+
+/* Vertical crimson divider seams between inactive tabs (IMG_5962) */
+.rs-bottom-nav .nav-tab:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  top: 10px;
+  bottom: 10px;
+  width: 1.5px;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 160, 195, 0.24) 0%,
+    rgba(42, 1, 16, 0.62) 50%,
+    rgba(255, 160, 195, 0.18) 100%
+  );
+  pointer-events: none;
+}
+
+.rs-bottom-nav .nav-tab.active::after {
+  display: none !important;
+}
+
+/* CRITICAL ROYAL SMASH RULE: Hide text labels on all 4 inactive tabs! */
+.rs-bottom-nav .nav-tab .nav-lbl {
+  display: none;
+}
+
+/* Connected Folder-Tab Rise ONLY on the Active Tab! */
+.rs-bottom-nav .nav-tab.active {
+  z-index: 5;
+  margin-top: -16px;
+  padding: 6px 2px 5px;
+  border-radius: 20px 20px 0 0;
+  background: linear-gradient(180deg, #cf1958 0%, #990a3d 55%, #6e0429 100%);
+  border-top: 4px solid #ffd43b;
+  border-left: 3.5px solid #ffd43b;
+  border-right: 3.5px solid #ffd43b;
+  border-bottom: none;
+  transform: none;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 246, 190, 0.55),
+    0 -6px 14px rgba(0, 0, 0, 0.34);
+}
+
+.rs-bottom-nav .nav-tab.active::before {
+  display: none;
+}
+
+.rs-bottom-nav .nav-tab.active .nav-lbl {
+  display: block;
+  font-family: var(--font-display);
+  font-size: clamp(0.65rem, 2.75cqi, 0.78rem);
+  font-weight: 900;
+  line-height: 1.05;
+  color: #ffffff;
+  -webkit-text-stroke: 2.4px #450219;
+  paint-order: stroke fill;
+  text-shadow: 0 2px 0 #29010e;
+}
+
+.rs-nav-ico-wrap {
+  position: relative;
+  width: clamp(46px, 12.6cqi, 54px);
+  height: clamp(46px, 12.6cqi, 54px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.rs-bottom-nav .nav-tab.active .rs-nav-ico-wrap {
+  width: clamp(50px, 13.6cqi, 58px);
+  height: clamp(50px, 13.6cqi, 58px);
+  transform: translateY(-1px);
+}
+
+.rs-nav-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  filter: drop-shadow(0 4px 4px rgba(38, 2, 15, 0.58));
+}
+
+.rs-nav-badge {
+  position: absolute;
+  top: 0;
+  right: -2px;
+  min-width: 21px;
+  height: 21px;
+  padding: 0 4px;
+  border-radius: 50%;
+  font-family: var(--font-num);
+  font-size: 0.76rem;
+  font-weight: 900;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2.5px 5px rgba(0, 0, 0, 0.45);
+}
+
+.rs-nav-badge.green-bang {
+  background: linear-gradient(180deg, #5ef032, #1aa315);
+  border: 2px solid #d4ff9e;
+  -webkit-text-stroke: 1.4px #094f07;
+  paint-order: stroke fill;
+}
+
+.rs-nav-badge.red-num {
+  background: linear-gradient(180deg, #ff384f, #b8061e);
+  border: 2px solid #ffb8c2;
+  -webkit-text-stroke: 1.4px #59020e;
+  paint-order: stroke fill;
+}
+
+/* ---------- 4. 100% FULL-BLEED EDGE-TO-EDGE SECTIONS (Shop, Rankings, Team, Collection) ---------- */
+.tab-panel.rs-full-panel {
+  position: absolute;
+  inset: 0 0 var(--rs-nav-h) 0;
+  z-index: 18;
+  padding: 0;
+  background-color: var(--rs-burgundy-bg);
+  background-image:
+    var(--rs-crown-wallpaper),
+    radial-gradient(circle at 50% 18%, #63072c 0%, #47031e 58%, #300113 100%);
+  background-size: 76px 76px, 100% 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* Shared Royal Smash Full-Width Crimson Top Header + 24K Gold Rail (IMG_5960, 5961, 5963) */
+.rs-section-header {
+  position: relative;
+  z-index: 5;
+  flex-shrink: 0;
+  padding: calc(env(safe-area-inset-top, 8px) + 12px) 14px 12px;
+  background: linear-gradient(180deg, #c21652 0%, #990a3d 100%);
+  border-bottom: 3.5px solid #ffd43b;
+  box-shadow:
+    inset 0 -2px 0 rgba(135, 58, 0, 0.45),
+    0 5px 14px rgba(0, 0, 0, 0.42);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.rs-section-title {
+  font-family: var(--font-display);
+  font-size: clamp(1.42rem, 6.4cqi, 1.78rem);
+  font-weight: 900;
+  line-height: 1.08;
+  color: #ffffff;
+  -webkit-text-stroke: 3.5px #4d031d;
+  paint-order: stroke fill;
+  text-shadow: 0 3px 0 #300111;
+}
+
+/* ---------- 4A. ROYAL SMASH SHOP (IMG_5964 & IMG_5965) ---------- */
+.rs-shop-floating-top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 10;
+  pointer-events: none;
+}
+
+.rs-shop-coin-pill {
+  position: absolute;
+  top: calc(env(safe-area-inset-top, 8px) + 12px);
+  left: 14px;
+  pointer-events: auto;
+}
+
+.rs-hanging-sign-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: clamp(198px, 54cqi, 238px);
+  margin: 0 auto;
+}
+
+.rs-hang-rods {
+  width: 64%;
+  height: calc(env(safe-area-inset-top, 6px) + 12px);
+  display: flex;
+  justify-content: space-between;
+}
+
+.rs-hang-rod {
+  position: relative;
+  width: 6px;
+  height: 100%;
+  background: linear-gradient(90deg, #9c4b00, #ffe875 45%, #d67a00);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+
+.rs-hang-rod::after {
+  content: '';
+  position: absolute;
+  bottom: -3px;
+  left: -4px;
+  width: 14px;
+  height: 6px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #fff3a1, #d47600);
+  border: 1px solid #783800;
+}
+
+.rs-hanging-plaque {
+  width: 100%;
+  padding: 6px 18px 8px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ffd438 0%, #f59e0b 58%, #d97706 100%);
+  border: 3.5px solid #fff3a6;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.65),
+    inset 0 -3px 0 #b85800,
+    0 4px 0 #7a3400,
+    0 10px 20px rgba(0, 0, 0, 0.5);
+  text-align: center;
+}
+
+.rs-hanging-plaque span {
+  font-family: var(--font-display);
+  font-size: clamp(1.26rem, 5.8cqi, 1.58rem);
+  font-weight: 900;
+  color: #ffffff;
+  -webkit-text-stroke: 3.5px #6e2800;
+  paint-order: stroke fill;
+  text-shadow: 0 3px 0 #4a1900;
+}
+
+.rs-shop-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 18px;
+}
+
+.rs-shop-hero {
+  position: relative;
+  width: 100%;
+  height: clamp(248px, 65cqi, 286px);
+  flex-shrink: 0;
+  overflow: hidden;
+  background: #6e062c;
+}
+
+.rs-shop-hero-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 16%;
+  display: block;
+}
+
+.rs-shop-hero-fade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(74, 3, 30, 0.45) 0%, rgba(74, 3, 30, 0) 34%);
+  pointer-events: none;
+}
+
+/* 24K Golden Shelf Ledge + Bundles / Cannons Plaque */
+.rs-golden-ledge {
+  position: relative;
+  z-index: 4;
+  height: 36px;
+  flex-shrink: 0;
+  background: linear-gradient(180deg, #fff199 0%, #ffc61e 42%, #d97a00 88%, #8f4600 100%);
+  border-top: 2px solid #fff9c7;
+  border-bottom: 3px solid #6e3200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45);
+  margin-bottom: 14px;
+}
+
+.rs-ledge-plaque {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ffda47 0%, #e88d00 100%);
+  border: 3px solid #fff2a6;
+  box-shadow:
+    0 4px 0 #823c00,
+    0 7px 14px rgba(0, 0, 0, 0.42);
+}
+
+.rs-ledge-tab {
+  border: none;
+  border-radius: 999px;
+  padding: 4px 14px;
+  background: transparent;
+  font-family: var(--font-display);
+  font-size: clamp(0.8rem, 3.5cqi, 0.96rem);
+  font-weight: 900;
+  color: #fff6d6;
+  -webkit-text-stroke: 2.2px #6b2b00;
+  paint-order: stroke fill;
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.15s ease;
+}
+
+.rs-ledge-tab.active {
+  background: linear-gradient(180deg, #fff7b8 0%, #ffc821 55%, #d97700 100%);
+  box-shadow: inset 0 2px 0 #ffffff, 0 2px 0 #823c00;
+  color: #ffffff;
+}
+
+.rs-shop-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 0 11px;
+}
+
+/* Blue Free Watch / Mystery Gift Bar (IMG_5964) */
+.rs-watch-bar {
+  position: relative;
+  direction: ltr;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 11px;
+  border-radius: 22px;
+  background: linear-gradient(180deg, #1d82f5 0%, #0d54c2 100%);
+  border: 3.5px solid #f7c948;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.45),
+    0 5px 0 #783b00,
+    0 10px 18px rgba(0, 0, 0, 0.42);
+}
+
+.rs-watch-info-dot {
+  position: absolute;
+  top: -7px;
+  left: -5px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #63c7ff, #1677e6);
+  border: 2px solid #ffffff;
+  color: #ffffff;
+  font-family: var(--font-num);
+  font-size: 0.76rem;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.rs-watch-mystery-tray {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  padding: 6px 10px;
+  border-radius: 15px;
+  background: linear-gradient(180deg, #f5e6d0, #ebd5b8);
+  border: 2px solid #0a3887;
+  box-shadow: inset 0 2px 5px rgba(84, 45, 10, 0.25);
+}
+
+.rs-mystery-slot {
+  position: relative;
+  width: 40px;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.rs-mystery-slot img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.rs-mystery-q {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-num);
+  font-size: 1.25rem;
+  font-weight: 900;
+  color: #ffffff;
+  -webkit-text-stroke: 2.5px #6b2b00;
+  paint-order: stroke fill;
+}
+
+/* Gold-Rimmed Glossy Green Action Button on Shop Cards (IMG_5964 / IMG_5965) */
+.rs-green-price-btn {
+  padding: 3.5px;
+  border-radius: 22px;
+  border: none;
+  background: linear-gradient(180deg, #ffe259 0%, #e08200 100%);
+  box-shadow: 0 3.5px 0 #6e3000, 0 6px 10px rgba(0, 0, 0, 0.32);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.1s ease;
+}
+
+.rs-green-price-btn:active {
+  transform: translateY(3px) scale(0.96);
+}
+
+.rs-green-price-btn > span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 112px;
+  padding: 8px 14px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #5ced32 0%, #24b81b 58%, #158c11 100%);
+  box-shadow: inset 0 2.5px 0 rgba(255, 255, 255, 0.55), inset 0 -3px 0 #0c5e09;
+  font-family: var(--font-num);
+  font-size: clamp(0.86rem, 3.7cqi, 1.02rem);
+  font-weight: 900;
+  color: #ffffff;
+  -webkit-text-stroke: 2.3px #0a4a07;
+  paint-order: stroke fill;
+}
+
+/* Two-Tone Royal Smash Vault & Cannon Card (IMG_5964 & IMG_5965) */
+.rs-vault-card {
+  border-radius: 24px;
+  border: 3.5px solid #f2c249;
+  background: #f7ece0;
+  overflow: hidden;
+  box-shadow:
+    0 5px 0 #753900,
+    0 12px 22px rgba(0, 0, 0, 0.46);
+}
+
+.rs-vault-top {
+  direction: ltr;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 11px 10px;
+  background: linear-gradient(180deg, #faf2e8 0%, #efe1cf 100%);
+}
+
+.rs-vault-art-col {
+  width: clamp(86px, 24cqi, 102px);
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.rs-vault-svg-wrap {
+  width: 78px;
+  height: 68px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.rs-vault-svg-wrap svg,
+.rs-vault-svg-wrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 5px rgba(82, 38, 0, 0.3));
+}
+
+.rs-vault-coins-amt {
+  margin-top: -8px;
+  font-family: var(--font-num);
+  font-size: clamp(1.06rem, 4.6cqi, 1.24rem);
+  font-weight: 900;
+  color: #ffffff;
+  -webkit-text-stroke: 3px #7a3200;
+  paint-order: stroke fill;
+  text-shadow: 0 2px 0 #4f1f00;
+}
+
+.rs-vault-tray {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  padding: 8px 6px;
+  border-radius: 18px;
+  background: #e9d9c5;
+  border: 1.5px solid #cfb89d;
+  box-shadow: inset 0 2px 5px rgba(92, 54, 18, 0.16);
+}
+
+.rs-tray-col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 4px;
+}
+
+.rs-tray-col + .rs-tray-col {
+  border-left: 1.5px solid #cbb497;
+}
+
+.rs-tray-grid-2x2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 8px;
+}
+
+.rs-mini-perk {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.rs-mini-perk img,
+.rs-mini-perk svg {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+}
+
+.rs-perk-qty {
+  margin-top: -5px;
+  font-family: var(--font-num);
+  font-size: 0.74rem;
+  font-weight: 900;
+  color: #ffffff;
+  -webkit-text-stroke: 2.2px #6b2900;
+  paint-order: stroke fill;
+}
+
+.rs-vault-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px 10px;
+  border-top: 2px solid rgba(255, 255, 255, 0.45);
+  background-image: var(--rs-crown-wallpaper);
+  background-size: 64px 64px;
+}
+
+.rs-vault-bottom.banner-crimson {
+  background-color: #b8124c;
+}
+
+.rs-vault-bottom.banner-gold {
+  background-color: #e0960e;
+}
+
+.rs-vault-bottom.banner-blue {
+  background-color: #1167d6;
+}
+
+.rs-vault-bottom.banner-purple {
+  background-color: #6f1ec9;
+}
+
+.rs-vault-title {
+  font-family: var(--font-display);
+  font-size: clamp(1.06rem, 4.7cqi, 1.32rem);
+  font-weight: 900;
+  color: #ffffff;
+  -webkit-text-stroke: 2.8px rgba(38, 6, 22, 0.85);
+  paint-order: stroke fill;
+  text-shadow: 0 2.5px 0 rgba(20, 3, 12, 0.75);
+}
+
+/* Two-Tone Cannon Upgrade Track Styling Inside Royal Smash Shop */
+.rs-cannon-tracks-wrap {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rs-cannon-evo-tag {
+  align-self: flex-start;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #741ee0, #480c99);
+  border: 1.5px solid #ffd84d;
+  color: #fff4b8;
+  font-family: var(--font-display);
+  font-size: 0.65rem;
+  font-weight: 800;
+}
+
+.rs-cannon-tracks-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+}
+
+.rs-ctrack-box {
+  background: #e9d9c5;
+  border: 1.5px solid #cdb598;
+  border-radius: 12px;
+  padding: 5px 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+
+.rs-ctrack-lbl {
+  font-size: 0.62rem;
+  font-weight: 900;
+  color: #632806;
+}
+
+.rs-ctrack-bar {
+  width: 90%;
+  height: 6px;
+  border-radius: 999px;
+  background: #471d6b;
+  overflow: hidden;
+}
+
+.rs-ctrack-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #47e635, #a8ff52);
+}
+
+.rs-ctrack-btn {
+  width: 100%;
+  border: 1.5px solid #ffe066;
+  border-radius: 9px;
+  padding: 3px 4px;
+  background: linear-gradient(180deg, #5ced32, #1ea317);
+  color: #ffffff;
+  font-family: var(--font-num);
+  font-size: 0.68rem;
+  font-weight: 900;
+  -webkit-text-stroke: 1.6px #094a07;
+  paint-order: stroke fill;
+  cursor: pointer;
+}
+
+.rs-ctrack-btn:disabled {
+  background: #9c8f80;
+  border-color: #cfc4b6;
+  cursor: default;
+}
+
+/* ---------- 4B. ROYAL SMASH RANKINGS (IMG_5963) ---------- */
+.rs-rankings-controls {
+  flex-shrink: 0;
+  background: linear-gradient(180deg, #a81045 0%, #800831 100%);
+  padding: 10px 14px 0;
+  border-bottom: 3px solid #2b0110;
+}
+
+.rs-pill-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 4px;
+  border-radius: 999px;
+  background: #610425;
+  border: 2px solid #c72860;
+  box-shadow: inset 0 3px 6px rgba(0, 0, 0, 0.45);
+  margin-bottom: 10px;
+}
+
+.rs-pill-opt {
+  border: none;
+  border-radius: 999px;
+  padding: 8px 10px;
+  background: transparent;
+  font-family: var(--font-display);
+  font-size: clamp(0.9rem, 4cqi, 1.06rem);
+  font-weight: 900;
+  color: #d696ad;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.rs-pill-opt.active {
+  background: linear-gradient(180deg, #ffd438 0%, #f59400 65%, #d46b00 100%);
+  border: 2px solid #fff5a8;
+  color: #ffffff;
+  -webkit-text-stroke: 2.5px #6b2a00;
+  paint-order: stroke fill;
+  box-shadow: 0 3px 0 #7a3400;
+}
+
+.rs-folder-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  padding: 0 6px;
+}
+
+.rs-folder-tab {
+  border-radius: 0 0 16px 16px;
+  padding: 7px 10px 9px;
+  background: #47031c;
+  border: 3px solid #7d4e1d;
+  border-top: none;
+  font-family: var(--font-display);
+  font-size: clamp(0.9rem, 3.9cqi, 1.05rem);
+  font-weight: 900;
+  color: #b57b8e;
+  cursor: pointer;
+}
+
+.rs-folder-tab.active {
+  background: linear-gradient(180deg, #b8144d 0%, #8c0937 100%);
+  border-color: #f5b82e;
+  color: #ffffff;
+  -webkit-text-stroke: 2.4px #4a031b;
+  paint-order: stroke fill;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
+}
+
+.rs-rankings-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 10px 18px;
+}
+
+/* Creamy 3D Parchment Leaderboard Row (IMG_5963) */
+.rs-rank-row {
+  direction: ltr;
+  display: flex;
+  align-items: center;
+  min-height: 62px;
+  border-radius: 20px;
+  background: linear-gradient(180deg, #fffdf5 0%, #f5e6c8 100%);
+  border: 3px solid #e6b245;
+  box-shadow:
+    inset 0 2px 0 #ffffff,
+    0 4px 0 #8c5210,
+    0 7px 14px rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+  padding-right: 12px;
+}
+
+.rs-rank-row.is-me {
+  background: linear-gradient(180deg, #e8ffd4 0%, #c2f598 100%);
+  border-color: #46cf2d;
+}
+
+.rs-rank-tab {
+  width: 40px;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-right: 2.5px solid rgba(130, 74, 14, 0.3);
+  border-radius: 0 22px 22px 0;
+  background: linear-gradient(180deg, #f0cda0, #deb27c);
+  font-family: var(--font-num);
+  font-size: 1.08rem;
+  font-weight: 900;
+  color: #ffffff;
+  -webkit-text-stroke: 2.5px #6e3608;
+  paint-order: stroke fill;
+  flex-shrink: 0;
+}
+
+.rs-rank-tab.rank-1 {
+  background: linear-gradient(180deg, #ffd83b, #e69500);
+  -webkit-text-stroke-color: #6b3000;
+}
+
+.rs-rank-tab.rank-2 {
+  background: linear-gradient(180deg, #b8d2eb, #7ea1c4);
+  -webkit-text-stroke-color: #25405e;
+}
+
+.rs-rank-tab.rank-3 {
+  background: linear-gradient(180deg, #ed8d47, #bd5918);
+  -webkit-text-stroke-color: #5c2200;
+}
+
+.rs-rank-avatar {
+  width: 46px;
+  height: 46px;
+  margin: 0 9px 0 8px;
+  border-radius: 13px;
+  border: 2.5px solid #f0b429;
+  background: linear-gradient(180deg, #3da1ff, #1452c4);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.rs-rank-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.rs-rank-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.rs-rank-name {
+  font-family: var(--font-display);
+  font-size: clamp(0.86rem, 3.7cqi, 1rem);
+  font-weight: 900;
+  color: #290e04;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rs-rank-clan {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: #705845;
+  margin-top: 1px;
+}
+
+.rs-clan-dot {
+  width: 13px;
+  height: 14px;
+  border-radius: 3px;
+  display: inline-block;
+  border: 1.5px solid #ffd43b;
+}
+
+.rs-crest-shield {
+  width: 40px;
+  height: 46px;
+  margin: 0 8px;
+  flex-shrink: 0;
+  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.28));
+}
+
+.rs-rank-score-col {
+  min-width: 68px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.rs-score-lbl {
+  font-family: var(--font-display);
+  font-size: 0.64rem;
+  font-weight: 900;
+  color: #6b2b0a;
+  line-height: 1;
+}
+
+.rs-score-num {
+  font-family: var(--font-num);
+  font-size: clamp(1.1rem, 4.8cqi, 1.3rem);
+  font-weight: 900;
+  line-height: 1.05;
+  color: #ffffff;
+  -webkit-text-stroke: 3px #853808;
+  paint-order: stroke fill;
+  text-shadow: 0 2px 0 #592203;
+}
+
+/* ---------- 4C. ROYAL SMASH TEAM & LIFE REQUESTS (IMG_5961) ---------- */
+.rs-team-top-card {
+  direction: ltr;
+  margin: 10px 10px 6px;
+  padding: 9px 12px;
+  border-radius: 20px;
+  background: linear-gradient(180deg, #b8154e 0%, #820732 100%);
+  border: 2.5px solid #d93870;
+  box-shadow: 0 5px 12px rgba(0, 0, 0, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+}
+
+.rs-team-identity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.rs-team-emblem {
+  width: 36px;
+  height: 40px;
+  display: block;
+  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.35));
+}
+
+.rs-team-name {
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 900;
+  color: #ffffff;
+  -webkit-text-stroke: 2.4px #450219;
+  paint-order: stroke fill;
+}
+
+.rs-team-sub {
+  font-family: var(--font-num);
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #ffd9e6;
+}
+
+.rs-gold-pill-btn {
+  padding: 6px 20px;
+  border-radius: 16px;
+  border: 2.5px solid #fff3a6;
+  background: linear-gradient(180deg, #ffd438 0%, #e88900 100%);
+  font-family: var(--font-display);
+  font-size: 0.94rem;
+  font-weight: 900;
+  color: #ffffff;
+  -webkit-text-stroke: 2.2px #6b2a00;
+  paint-order: stroke fill;
+  box-shadow: 0 3px 0 #753200;
+  cursor: pointer;
+}
+
+.rs-team-browser {
+  margin: 0 10px 6px;
+  padding: 8px;
+  border-radius: 16px;
+  background: rgba(34, 2, 15, 0.92);
+  border: 2px solid #ffd43b;
+  max-height: 170px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rs-team-chat-bar {
+  margin: 0 10px 6px;
+  display: flex;
+  gap: 6px;
+}
+
+.rs-team-chat-bar input {
+  flex: 1;
+  border-radius: 14px;
+  border: 2.5px solid #ffd43b;
+  background: #fff9ed;
+  color: #3d1405;
+  padding: 7px 12px;
+  font-family: var(--font-ui);
+  font-size: 0.86rem;
+  font-weight: 800;
+  outline: none;
+}
+
+.rs-chat-send-btn {
+  padding: 6px 14px;
+  border-radius: 14px;
+}
+
+.rs-team-feed {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 6px 10px 12px;
+}
+
+/* Green Join Pill & Cream Leave Pill (IMG_5961) */
+.rs-feed-pill {
+  padding: 7px 14px;
+  border-radius: 999px;
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: clamp(0.78rem, 3.4cqi, 0.9rem);
+  font-weight: 900;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.32);
+}
+
+.rs-feed-pill.join-pill {
+  background: linear-gradient(180deg, #74ff3b 0%, #46d91c 100%);
+  color: #0b2404;
+}
+
+.rs-feed-pill.join-pill b {
+  color: #ffffff;
+  -webkit-text-stroke: 2px #0f4506;
+  paint-order: stroke fill;
+}
+
+.rs-feed-pill.leave-pill {
+  background: linear-gradient(180deg, #fffdf7 0%, #ede0cc 100%);
+  color: #9e6b52;
+}
+
+.rs-feed-pill.leave-pill b {
+  color: #2c124d;
+}
+
+/* Blue-Header Speech-Bubble Life Request Card (IMG_5961) */
+.rs-life-req-row {
+  direction: ltr;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.rs-req-avatar {
+  width: 52px;
+  height: 52px;
+  border-radius: 15px;
+  border: 3px solid #ffd026;
+  background: linear-gradient(180deg, #3da1ff, #1452c4);
+  overflow: hidden;
+  flex-shrink: 0;
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.36);
+}
+
+.rs-req-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.rs-req-bubble {
+  position: relative;
+  flex: 1;
+  border-radius: 20px;
+  background: linear-gradient(180deg, #fffaf0 0%, #efe1cc 100%);
+  box-shadow: 0 5px 12px rgba(0, 0, 0, 0.38);
+  overflow: visible;
+}
+
+.rs-req-bubble::before {
+  content: '';
+  position: absolute;
+  left: -8px;
+  top: 50%;
+  transform: translateY(-50%);
+  border-width: 8px 9px 8px 0;
+  border-style: solid;
+  border-color: transparent #f7ecda transparent transparent;
+}
+
+.rs-req-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 14px;
+  border-radius: 20px 20px 0 0;
+  background: linear-gradient(180deg, #1ea1ff 0%, #0b75e6 100%);
+}
+
+.rs-req-user {
+  font-family: var(--font-display);
+  font-size: 0.92rem;
+  font-weight: 900;
+  color: #ffffff;
+  -webkit-text-stroke: 2px #073878;
+  paint-order: stroke fill;
+}
+
+.rs-req-tag {
+  font-family: var(--font-display);
+  font-size: 0.76rem;
+  font-weight: 900;
+  color: #230a4d;
+}
+
+.rs-req-body {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px 10px;
+}
+
+.rs-req-meter-wrap {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  padding-left: 16px;
+}
+
+.rs-req-heart-svg {
+  position: absolute;
+  left: 0;
+  z-index: 2;
+  width: 40px;
+  height: 36px;
+  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.28));
+}
+
+.rs-req-bar {
+  position: relative;
+  width: 100%;
+  height: 22px;
+  border-radius: 10px;
+  background: #4e22b5;
+  border: 2.5px solid #e6a82e;
+  overflow: hidden;
+}
+
+.rs-req-fill {
+  height: 100%;
+  background: linear-gradient(180deg, #5ef032, #20ad15);
+  transition: width 0.25s ease;
+}
+
+.rs-req-count {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-num);
+  font-size: 0.8rem;
+  font-weight: 900;
+  color: #ffffff;
+  -webkit-text-stroke: 2px #1c0b45;
+  paint-order: stroke fill;
+}
+
+.rs-help-btn {
+  min-width: 82px;
+  padding: 7px 14px;
+  border-radius: 15px;
+  border: 2.5px solid #f2b632;
+  background: linear-gradient(180deg, #5ced32 0%, #22b319 100%);
+  font-family: var(--font-display);
+  font-size: 0.88rem;
+  font-weight: 900;
+  color: #ffffff;
+  -webkit-text-stroke: 2px #0b4a07;
+  paint-order: stroke fill;
+  box-shadow: 0 3px 0 #753900;
+  cursor: pointer;
+}
+
+.rs-help-btn.sent {
+  background: linear-gradient(180deg, #9e9e9e, #757575);
+  border-color: #c2b5a3;
+  -webkit-text-stroke-color: #3d3d3d;
+  box-shadow: 0 2px 0 #525252;
+  cursor: default;
+}
+
+/* Twin Big Bottom Team Action Buttons (Request & Message — IMG_5961) */
+.rs-team-bottom-bar {
+  direction: ltr;
+  flex-shrink: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  padding: 8px 12px 14px;
+}
+
+.rs-big-action-btn {
+  min-width: 0;
+  width: 100%;
+  padding: 4px;
+  border-radius: 24px;
+  border: 2px solid #fff29c;
+  background: linear-gradient(180deg, #ffe054, #d97800);
+  box-shadow: 0 4.5px 0 #753300, 0 9px 18px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+  transition: transform 0.1s ease;
+}
+
+.rs-big-action-btn:active {
+  transform: translateY(3px) scale(0.97);
+}
+
+.rs-big-action-btn > * {
+  vertical-align: middle;
+}
+
+.rs-big-action-btn.green-act {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 10px 10px;
+  background: linear-gradient(180deg, #5ced32 0%, #24b81b 58%, #158c11 100%);
+  border: 4px solid #f5b324;
+  box-shadow:
+    inset 0 2.5px 0 rgba(255, 255, 255, 0.55),
+    0 4.5px 0 #753300,
+    0 8px 16px rgba(0, 0, 0, 0.45);
+}
+
+.rs-big-action-btn.orange-act {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 10px 10px;
+  background: linear-gradient(180deg, #ffc929 0%, #f58c00 58%, #cc6200 100%);
+  border: 4px solid #ffd95e;
+  box-shadow:
+    inset 0 2.5px 0 rgba(255, 255, 255, 0.55),
+    0 4.5px 0 #753300,
+    0 8px 16px rgba(0, 0, 0, 0.45);
+}
+
+.rs-big-action-btn span {
+  font-family: var(--font-display);
+  font-size: clamp(0.96rem, 4.1cqi, 1.14rem);
+  font-weight: 900;
+  color: #ffffff;
+  -webkit-text-stroke: 2.5px #3b1700;
+  paint-order: stroke fill;
+  white-space: nowrap;
+}
+
+.rs-big-action-btn.green-act span {
+  -webkit-text-stroke-color: #0a4a07;
+}
+
+.rs-btn-ico {
+  width: 30px;
+  height: 28px;
+  flex-shrink: 0;
+}
+
+/* ---------- 4D. ROYAL SMASH COLLECTION + 1M MAP TOGGLE (IMG_5960) ---------- */
+.rs-col-mode-switch {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 999px;
+  background: #630426;
+  border: 2px solid #f5c242;
+}
+
+.rs-col-mode-btn {
+  border: none;
+  border-radius: 999px;
+  padding: 4px 14px;
+  background: transparent;
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  font-weight: 900;
+  color: #e8b0c4;
+  cursor: pointer;
+}
+
+.rs-col-mode-btn.active {
+  background: linear-gradient(180deg, #ffd438, #e68600);
+  color: #ffffff;
+  -webkit-text-stroke: 2px #6b2a00;
+  paint-order: stroke fill;
+}
+
+.rs-collection-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  padding: 18px 12px;
+  overflow: hidden;
+}
+
+.rs-violet-aura {
+  position: absolute;
+  width: 340px;
+  height: 310px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(216, 84, 255, 0.62) 0%,
+    rgba(148, 32, 212, 0.28) 46%,
+    rgba(71, 3, 30, 0) 74%
+  );
+  pointer-events: none;
+}
+
+.rs-fanned-cards {
+  direction: ltr;
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding-top: 14px;
+}
+
+.rs-dest-card {
+  position: relative;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  transition: transform 0.2s cubic-bezier(0.22, 1.4, 0.36, 1);
+}
+
+.rs-dest-card.card-left {
+  width: clamp(104px, 28.5cqi, 124px);
+  transform: translateX(14px) translateY(12px) rotate(-12deg);
+  z-index: 1;
+}
+
+.rs-dest-card.card-center {
+  width: clamp(122px, 33.5cqi, 144px);
+  transform: translateY(-6px);
+  z-index: 3;
+}
+
+.rs-dest-card.card-right {
+  width: clamp(104px, 28.5cqi, 124px);
+  transform: translateX(-14px) translateY(12px) rotate(12deg);
+  z-index: 2;
+}
+
+.rs-dest-card:hover {
+  z-index: 5;
+  filter: brightness(1.06);
+}
+
+.rs-card-stars {
+  position: absolute;
+  top: -15px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  display: flex;
+  gap: 1px;
+  white-space: nowrap;
+}
+
+.rs-3d-star {
+  font-size: 1.35rem;
+  line-height: 1;
+  color: #ffd838;
+  -webkit-text-stroke: 2px #8a4000;
+  paint-order: stroke fill;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.45));
+}
+
+.rs-card-frame {
+  border-radius: 18px;
+  padding: 4px;
+  background: linear-gradient(180deg, #e0d4ff 0%, #8e74d6 100%);
+  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.55);
+  overflow: hidden;
+}
+
+.rs-card-frame img {
+  width: 100%;
+  aspect-ratio: 3 / 3.9;
+  object-fit: cover;
+  border-radius: 13px 13px 0 0;
+  display: block;
+}
+
+.rs-card-footer {
+  padding: 5px 6px 6px;
+  border-radius: 0 0 13px 13px;
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: clamp(0.72rem, 3cqi, 0.84rem);
+  font-weight: 900;
+  color: #ffffff;
+  -webkit-text-stroke: 1.8px rgba(0, 0, 0, 0.55);
+  paint-order: stroke fill;
+}
+
+.rs-card-footer.blue-foot {
+  background: linear-gradient(180deg, #2196f3, #0d62c2);
+}
+
+.rs-card-footer.crimson-foot {
+  background: linear-gradient(180deg, #c9184a, #85082c);
+}
+
+.rs-card-footer.green-foot {
+  background: linear-gradient(180deg, #24bd5a, #0e8236);
+}
+
+.rs-coming-soon {
+  position: relative;
+  z-index: 2;
+  font-family: var(--font-num);
+  font-size: clamp(1.48rem, 6.8cqi, 1.9rem);
+  font-weight: 900;
+  letter-spacing: 0.01em;
+  color: #ffbe1e;
+  -webkit-text-stroke: 3.5px #6b2600;
+  paint-order: stroke fill;
+  text-shadow: 0 4px 0 #421400, 0 8px 18px rgba(0, 0, 0, 0.55);
+}
+
+.rs-open-map-cta {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 22px;
+  border-radius: 999px;
+  border: 3px solid #ffe059;
+  background: linear-gradient(180deg, #2788ff 0%, #104eb8 100%);
+  font-family: var(--font-display);
+  font-size: 0.94rem;
+  font-weight: 900;
+  color: #ffffff;
+  -webkit-text-stroke: 2px #072463;
+  paint-order: stroke fill;
+  box-shadow: 0 4px 0 #072463, 0 8px 18px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+}
+
+/* ---------- 5. ROYAL SMASH ULTRA-CLEAN 2-ELEMENT GAMEPLAY HUD & BOOSTERS (f_21 & f_24) ---------- */
+.rs-game-topbar {
+  direction: ltr;
+  padding: calc(env(safe-area-inset-top, 10px) + 10px) 14px 0;
+}
+
+.rs-balls-plaque {
+  position: relative;
+  width: clamp(74px, 19.5cqi, 86px);
+  padding: 13px 6px 6px;
+  margin-top: 8px;
+  border-radius: 20px;
+  background: linear-gradient(180deg, #b81249 0%, #78062a 100%);
+  border: 3px solid #6b0323;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 160, 195, 0.45),
+    0 5px 0 #4a0217,
+    0 9px 18px rgba(0, 0, 0, 0.42);
+}
+
+.rs-balls-pill {
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 2px 13px 3px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #cf1753, #8f0835);
+  border: 2.5px solid #ffd43b;
+  box-shadow: 0 2.5px 0 #59031e;
+  white-space: nowrap;
+}
+
+.rs-balls-pill .balls-lbl {
+  font-size: clamp(0.68rem, 2.85cqi, 0.78rem);
+  -webkit-text-stroke: 1.8px #4f021b;
+  paint-order: stroke fill;
+}
+
+.rs-balls-well {
+  border-radius: 14px;
+  padding: 4px 4px 5px;
+  background: #ffffff;
+  box-shadow: inset 0 -3px 0 #d9dce6;
+}
+
+.rs-balls-well .balls-num {
+  font-size: clamp(1.7rem, 7.6cqi, 2.15rem);
+  font-weight: 900;
+  color: #fde8ec;
+  -webkit-text-stroke: 3.6px #78122b;
+  paint-order: stroke fill;
+  text-shadow: 0 2.5px 0 #52091b;
+}
+
+.rs-game-gear {
+  width: clamp(46px, 12.2cqi, 52px);
+  height: clamp(46px, 12.2cqi, 52px);
+  margin-top: 6px;
+}
+
+/* 4 Corner Purple-and-Gold Royal Smash Booster Orbs (f_21 & f_24) */
+.rs-boosters-dock {
+  bottom: calc(env(safe-area-inset-bottom, 8px) + 18px);
+  gap: 14px;
+}
+
+.rs-booster-orb {
+  width: clamp(60px, 16cqi, 70px);
+  height: clamp(60px, 16cqi, 70px);
+  border: 3.5px solid #ffd338;
+  background: radial-gradient(circle at 32% 24%, #9e47ff 0%, #5e13ba 68%, #3c0782 100%);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.45),
+    0 4px 0 #783b00,
+    0 8px 16px rgba(0, 0, 0, 0.44);
+  overflow: visible;
+}
+
+.rs-booster-orb::before {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.28) 0%,
+    rgba(255, 255, 255, 0.04) 45%,
+    rgba(255, 255, 255, 0) 50%
+  );
+  pointer-events: none;
+}
+
+.b-inf-glyph {
+  position: absolute;
+  bottom: 5px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: var(--font-num);
+  font-size: 1.35rem;
+  font-weight: 900;
+  line-height: 0.85;
+  color: #ffffff;
+  -webkit-text-stroke: 2.6px #3a0778;
+  paint-order: stroke fill;
+  pointer-events: none;
+}
+
+.rs-b-count {
+  bottom: -4px;
+  right: -4px;
+  min-width: 25px;
+  height: 25px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #e81e3c, #9e061d);
+  border: 2px solid #ffb5c0;
+  font-size: 0.76rem;
+  font-weight: 900;
+  -webkit-text-stroke: 1.6px #4d020d;
+  paint-order: stroke fill;
+}
