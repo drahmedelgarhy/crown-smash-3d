@@ -1,12 +1,88 @@
 import { MAX_LEVEL } from '../game/Levels.js';
+import { CANNON_SKINS, HERO_CATALOG } from '../game/AssetFactory.js';
 
-const STORAGE_KEY = 'egy_smash_3d_v3';
+const STORAGE_KEY = 'egy_smash_3d_v6';
+const LEGACY_KEY = 'egy_smash_3d_v3';
 
 const DEFAULT_MISSIONS = [
-  { id: 'levels', titleKey: 'mLevels', icon: './assets/icons/ico_trophy.png', progress: 0, target: 3, reward: 300, claimed: false },
-  { id: 'smash', titleKey: 'mSmash', icon: './assets/icons/ico_hammer.png', progress: 0, target: 40, reward: 250, claimed: false },
-  { id: 'boosters', titleKey: 'mBoosters', icon: './assets/icons/ico_rocket.png', progress: 0, target: 3, reward: 200, claimed: false },
-  { id: 'tnt', titleKey: 'mTnt', icon: './assets/icons/ico_mega.png', progress: 0, target: 2, reward: 180, claimed: false },
+  { id: 'levels', titleKey: 'mLevels', icon: './assets/icons/ico_trophy.png', progress: 0, target: 3, reward: 300, points: 120, claimed: false },
+  { id: 'smash', titleKey: 'mSmash', icon: './assets/icons/ico_hammer.png', progress: 0, target: 40, reward: 250, points: 150, claimed: false },
+  { id: 'upgrade', titleKey: 'mUpgrade', icon: './assets/icons/cannon_royal_gold.png', progress: 0, target: 1, reward: 220, points: 180, claimed: false },
+  { id: 'boosters', titleKey: 'mBoosters', icon: './assets/icons/ico_rocket.png', progress: 0, target: 2, reward: 200, points: 150, claimed: false },
+  { id: 'tnt', titleKey: 'mTnt', icon: './assets/icons/ico_mega.png', progress: 0, target: 2, reward: 180, points: 150, claimed: false },
+];
+
+export const DAILY_MILESTONES = [
+  { id: 'ms_20', threshold: 20, coins: 150, diamonds: 4 },
+  { id: 'ms_200', threshold: 200, coins: 350, diamonds: 8 },
+  { id: 'ms_500', threshold: 500, coins: 650, diamonds: 14 },
+  { id: 'ms_1000', threshold: 1000, coins: 1200, diamonds: 25 },
+];
+
+export const EGYPT_TEAMS = [
+  {
+    id: 'egypt_qamar',
+    name: 'Egypt Qamar',
+    badge: './assets/icons/ico_pyramid.png',
+    points: 13190,
+    activity: 'High',
+    members: [
+      { name: 'Alaa', level: 327, helps: 8 },
+      { name: 'TidalWave', level: 321, helps: 6 },
+      { name: 'Ahmed', level: 307, helps: 4 },
+      { name: 'FlintSpark', level: 305, helps: 5 },
+      { name: 'LunaWolf', level: 300, helps: 7 },
+    ],
+  },
+  {
+    id: 'cairo_eagles',
+    name: 'Cairo Eagles',
+    badge: './assets/icons/ico_trophy.png',
+    points: 14820,
+    activity: 'High',
+    members: [
+      { name: 'CairoLegend', level: 412, helps: 12 },
+      { name: 'NileKing', level: 388, helps: 9 },
+      { name: 'GizaHawk', level: 344, helps: 6 },
+      { name: 'OmarPro', level: 315, helps: 5 },
+    ],
+  },
+  {
+    id: 'alex_stars',
+    name: 'Alex Stars',
+    badge: './assets/icons/ico_star.png',
+    points: 11940,
+    activity: 'High',
+    members: [
+      { name: 'AlexandriaAce', level: 356, helps: 11 },
+      { name: 'SeaPharaoh', level: 298, helps: 7 },
+      { name: 'MinaWave', level: 274, helps: 4 },
+    ],
+  },
+  {
+    id: 'mizo_kings',
+    name: 'MIZO Kings',
+    badge: './assets/icons/ico_flame.png',
+    points: 10650,
+    activity: 'Active',
+    members: [
+      { name: 'MIZO', level: 342, helps: 9 },
+      { name: 'LuxorBlaze', level: 289, helps: 5 },
+      { name: 'KarnakPro', level: 260, helps: 3 },
+    ],
+  },
+  {
+    id: 'hamza_pharaohs',
+    name: 'Hamza Pharaohs',
+    badge: './assets/icons/ico_mega.png',
+    points: 9840,
+    activity: 'Active',
+    members: [
+      { name: 'Hamza', level: 319, helps: 10 },
+      { name: 'NubiaStar', level: 276, helps: 6 },
+      { name: 'RamsesJr', level: 248, helps: 4 },
+    ],
+  },
 ];
 
 const MOCK_PLAYERS = [
@@ -20,6 +96,28 @@ const MOCK_PLAYERS = [
   { name: 'NubiaStar', score: 310, country: 'LOCAL', badge: './assets/icons/ico_triple.png' },
 ];
 
+const STREAK_RIVALS = [
+  { name: 'IronClaw', points: 1496, icon: './assets/icons/hero_desert_guardian.png' },
+  { name: 'DiceDemon', points: 522, icon: './assets/icons/hero_nile_mage.png' },
+  { name: 'VortexVic', points: 332, icon: './assets/icons/hero_karnak_engineer.png' },
+  { name: 'CairoAce', points: 185, icon: './assets/icons/hero_young_pharaoh.png' },
+];
+
+function createDefaultBoatRace() {
+  return {
+    stage: 1,
+    targetWins: 5,
+    playerWins: 1,
+    rivals: [
+      { name: 'MarinaMax', color: '#e61c74', wins: 2, avatar: './assets/icons/hero_nile_mage.png' },
+      { name: 'PaddlePaz', color: '#ff3b30', wins: 1, avatar: './assets/icons/hero_karnak_engineer.png' },
+      { name: 'BayBelle', color: '#9926f5', wins: 2, avatar: './assets/icons/hero_desert_guardian.png' },
+      { name: 'SpraySky', color: '#ff9500', wins: 3, avatar: './assets/icons/hero_young_pharaoh.png' },
+    ],
+    claimed: false,
+  };
+}
+
 function createDefaultState() {
   return {
     lang: 'ar',
@@ -27,14 +125,31 @@ function createDefaultState() {
     completedLevels: [],
     levelStars: {},
     coins: 2500,
+    diamonds: 45,
     welcomeClaimed: false,
     equippedCannon: 'giza',
     ownedCannons: ['giza'],
+    cannonUpgrades: {
+      giza: { power: 1, sight: 1, charge: 1 },
+    },
+    equippedHero: 'young_pharaoh',
+    ownedHeroes: ['young_pharaoh'],
     streak: 0,
     bestStreak: 0,
+    streakPoints: 22,
     totalSmashed: 0,
     firstTryWins: 0,
     chestProgress: 0,
+    dailyGainPoints: 80,
+    claimedMilestones: [],
+    boatRace: createDefaultBoatRace(),
+    towerTrap: {
+      step: 1,
+      maxSteps: 7,
+      playersLeft: 84,
+      claimed: false,
+    },
+    teamId: 'egypt_qamar',
     boosters: {
       star: 5,
       infinity: 5,
@@ -52,6 +167,13 @@ function createDefaultState() {
   };
 }
 
+function migrateCannonId(id) {
+  if (id === 'tut') return 'horus';
+  if (id === 'crystal') return 'prism';
+  if (id === 'ramses') return 'ra_solar';
+  return CANNON_SKINS.some((c) => c.id === id) ? id : 'giza';
+}
+
 class GameStore {
   constructor() {
     this.state = this.load();
@@ -60,24 +182,52 @@ class GameStore {
 
   load() {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_KEY);
       if (!raw) return createDefaultState();
       const parsed = JSON.parse(raw);
       const def = createDefaultState();
+
+      const ownedCannons = Array.isArray(parsed.ownedCannons) && parsed.ownedCannons.length > 0
+        ? [...new Set(parsed.ownedCannons.map(migrateCannonId))]
+        : def.ownedCannons;
+
+      const equippedCannon = migrateCannonId(parsed.equippedCannon || 'giza');
+      if (!ownedCannons.includes(equippedCannon)) ownedCannons.push(equippedCannon);
+
+      const ownedHeroes = Array.isArray(parsed.ownedHeroes) && parsed.ownedHeroes.length > 0
+        ? parsed.ownedHeroes.filter((id) => HERO_CATALOG.some((h) => h.id === id))
+        : def.ownedHeroes;
+      if (ownedHeroes.length === 0) ownedHeroes.push('young_pharaoh');
+
+      const equippedHero = HERO_CATALOG.some((h) => h.id === parsed.equippedHero) ? parsed.equippedHero : 'young_pharaoh';
+      const cannonUpgrades = { ...def.cannonUpgrades, ...(parsed.cannonUpgrades || {}) };
+      ownedCannons.forEach((cid) => {
+        if (!cannonUpgrades[cid]) cannonUpgrades[cid] = { power: 1, sight: 1, charge: 1 };
+      });
+
+      const mergedMissions = def.missions.map((dm) => {
+        const found = Array.isArray(parsed.missions) ? parsed.missions.find((m) => m.id === dm.id) : null;
+        return found ? { ...dm, ...found } : dm;
+      });
+
       return {
         ...def,
         ...parsed,
+        diamonds: typeof parsed.diamonds === 'number' ? parsed.diamonds : def.diamonds,
+        ownedCannons,
+        equippedCannon,
+        cannonUpgrades,
+        ownedHeroes,
+        equippedHero,
         boosters: { ...def.boosters, ...(parsed.boosters || {}) },
         settings: { ...def.settings, ...(parsed.settings || {}) },
         levelStars: { ...(parsed.levelStars || {}) },
         completedLevels: Array.isArray(parsed.completedLevels) ? parsed.completedLevels : [],
         claimedMapChests: Array.isArray(parsed.claimedMapChests) ? parsed.claimedMapChests : [],
-        ownedCannons: Array.isArray(parsed.ownedCannons) && parsed.ownedCannons.length > 0
-          ? parsed.ownedCannons
-          : def.ownedCannons,
-        missions: Array.isArray(parsed.missions) && parsed.missions.length === def.missions.length
-          ? parsed.missions.map((m, idx) => ({ ...def.missions[idx], ...m }))
-          : def.missions,
+        claimedMilestones: Array.isArray(parsed.claimedMilestones) ? parsed.claimedMilestones : [],
+        boatRace: parsed.boatRace && Array.isArray(parsed.boatRace.rivals) ? parsed.boatRace : def.boatRace,
+        towerTrap: parsed.towerTrap ? { ...def.towerTrap, ...parsed.towerTrap } : def.towerTrap,
+        missions: mergedMissions,
       };
     } catch {
       return createDefaultState();
@@ -98,30 +248,103 @@ class GameStore {
     this.save();
   }
 
-  buyCannon(skinId, cost) {
-    if (this.state.ownedCannons.includes(skinId)) {
-      this.state.equippedCannon = skinId;
+  // ==================== CANNON & HERO PROGRESSION (LV 1-50) ====================
+  getCannonUpgradeState(cannonId = this.state.equippedCannon) {
+    const u = (this.state.cannonUpgrades && this.state.cannonUpgrades[cannonId]) || { power: 1, sight: 1, charge: 1 };
+    const totalLevel = Math.min(50, Math.max(1, (u.power || 1) + (u.sight || 1) + (u.charge || 1) - 2));
+    return {
+      power: u.power || 1,
+      sight: u.sight || 1,
+      charge: u.charge || 1,
+      totalLevel,
+    };
+  }
+
+  getUpgradeCost(trackLevel) {
+    return Math.round(180 + trackLevel * 145 + trackLevel * trackLevel * 18);
+  }
+
+  upgradeCannonTrack(cannonId, track) {
+    if (!this.state.ownedCannons.includes(cannonId)) return false;
+    if (!['power', 'sight', 'charge'].includes(track)) return false;
+    if (!this.state.cannonUpgrades[cannonId]) {
+      this.state.cannonUpgrades[cannonId] = { power: 1, sight: 1, charge: 1 };
+    }
+    const cur = this.state.cannonUpgrades[cannonId][track] || 1;
+    const maxTrack = track === 'power' ? 20 : 16; // Combined max = 20 + 16 + 16 - 2 = Lv 50!
+    if (cur >= maxTrack) return false;
+    const cost = this.getUpgradeCost(cur);
+    if (!this.spendCoins(cost)) return false;
+    this.state.cannonUpgrades[cannonId][track] = cur + 1;
+    this.incrementMission('upgrade', 1);
+    this.addDailyGainPoints(45);
+    this.save();
+    return true;
+  }
+
+  getActiveLoadout() {
+    const cannon = CANNON_SKINS.find((c) => c.id === this.state.equippedCannon) || CANNON_SKINS[0];
+    const hero = HERO_CATALOG.find((h) => h.id === this.state.equippedHero) || HERO_CATALOG[0];
+    const up = this.getCannonUpgradeState(cannon.id);
+
+    const powerMult = Number((cannon.basePower * (1 + (up.power - 1) * 0.035) * hero.powerMult).toFixed(2));
+    const sightDots = Math.min(16, 8 + Math.floor(up.sight * 0.5) + (hero.sightBonus || 0));
+    const goldMult = hero.goldMult || 1.0;
+    const bonusBalls = hero.bonusBalls || 0;
+
+    return {
+      cannonId: cannon.id,
+      heroId: hero.id,
+      cannonLevel: up.totalLevel,
+      powerMult,
+      sightDots,
+      goldMult,
+      bonusBalls,
+      upgrades: up,
+    };
+  }
+
+  buyOrEquipCannon(cannonId) {
+    const spec = CANNON_SKINS.find((c) => c.id === cannonId);
+    if (!spec) return false;
+    if (this.state.ownedCannons.includes(cannonId)) {
+      this.state.equippedCannon = cannonId;
       this.save();
       return true;
     }
-    if (!this.spendCoins(cost)) return false;
-    this.state.ownedCannons.push(skinId);
-    this.state.equippedCannon = skinId;
+    const ok = spec.currency === 'diamonds' ? this.spendDiamonds(spec.cost) : this.spendCoins(spec.cost);
+    if (!ok) return false;
+    this.state.ownedCannons.push(cannonId);
+    this.state.cannonUpgrades[cannonId] = { power: 1, sight: 1, charge: 1 };
+    this.state.equippedCannon = cannonId;
+    this.addDailyGainPoints(60);
     this.save();
     return true;
   }
 
-  equipCannon(skinId) {
-    if (!this.state.ownedCannons.includes(skinId)) return false;
-    this.state.equippedCannon = skinId;
+  buyOrEquipHero(heroId) {
+    const spec = HERO_CATALOG.find((h) => h.id === heroId);
+    if (!spec) return false;
+    if (this.state.ownedHeroes.includes(heroId)) {
+      this.state.equippedHero = heroId;
+      this.save();
+      return true;
+    }
+    const ok = spec.currency === 'diamonds' ? this.spendDiamonds(spec.cost) : this.spendCoins(spec.cost);
+    if (!ok) return false;
+    this.state.ownedHeroes.push(heroId);
+    this.state.equippedHero = heroId;
+    this.addDailyGainPoints(80);
     this.save();
     return true;
   }
 
+  // ==================== DUAL ECONOMY: GOLD COINS + NILE DIAMONDS ====================
   claimWelcomeGift() {
     if (this.state.welcomeClaimed) return false;
     this.state.welcomeClaimed = true;
     this.state.coins += 10000;
+    this.state.diamonds += 30;
     this.state.boosters.star += 3;
     this.state.boosters.infinity += 3;
     this.state.boosters.mega += 3;
@@ -131,13 +354,25 @@ class GameStore {
   }
 
   addCoins(amount) {
-    this.state.coins = Math.max(0, this.state.coins + amount);
+    this.state.coins = Math.max(0, this.state.coins + Math.round(amount));
     this.save();
   }
 
   spendCoins(amount) {
     if (this.state.coins < amount) return false;
     this.state.coins -= amount;
+    this.save();
+    return true;
+  }
+
+  addDiamonds(amount) {
+    this.state.diamonds = Math.max(0, this.state.diamonds + Math.round(amount));
+    this.save();
+  }
+
+  spendDiamonds(amount) {
+    if (this.state.diamonds < amount) return false;
+    this.state.diamonds -= amount;
     this.save();
     return true;
   }
@@ -156,6 +391,11 @@ class GameStore {
     return true;
   }
 
+  // ==================== DAILY GAINS & MILESTONE CHESTS ====================
+  addDailyGainPoints(pts) {
+    this.state.dailyGainPoints = Math.min(1000, (this.state.dailyGainPoints || 0) + pts);
+  }
+
   incrementMission(id, amount = 1) {
     const m = this.state.missions.find((item) => item.id === id);
     if (!m || m.claimed) return;
@@ -168,14 +408,98 @@ class GameStore {
     if (!m || m.claimed || m.progress < m.target) return 0;
     m.claimed = true;
     this.state.coins += m.reward;
+    this.addDailyGainPoints(m.points || 120);
     this.save();
     return m.reward;
   }
 
-  hasUnclaimedMissions() {
-    return this.state.missions.some((m) => !m.claimed && m.progress >= m.target);
+  canClaimMilestone(msId) {
+    const ms = DAILY_MILESTONES.find((m) => m.id === msId);
+    if (!ms) return false;
+    return this.state.dailyGainPoints >= ms.threshold && !this.state.claimedMilestones.includes(msId);
   }
 
+  claimMilestone(msId) {
+    if (!this.canClaimMilestone(msId)) return null;
+    const ms = DAILY_MILESTONES.find((m) => m.id === msId);
+    this.state.claimedMilestones.push(msId);
+    this.state.coins += ms.coins;
+    this.state.diamonds += ms.diamonds;
+    this.save();
+    return ms;
+  }
+
+  hasUnclaimedMissions() {
+    const anyMission = this.state.missions.some((m) => !m.claimed && m.progress >= m.target);
+    const anyMs = DAILY_MILESTONES.some((ms) => this.canClaimMilestone(ms.id));
+    return anyMission || anyMs;
+  }
+
+  // ==================== COMPETITIONS: BOAT RACE, TOWER TRAP, STREAK WHEEL, TEAMS ====================
+  getStreakMultiplier() {
+    const s = this.state.streak || 0;
+    if (s >= 6) return 20;
+    if (s >= 4) return 10;
+    if (s >= 2) return 5;
+    return 1;
+  }
+
+  claimBoatRaceReward() {
+    const br = this.state.boatRace;
+    if (!br || br.playerWins < br.targetWins) return null;
+    const reward = { coins: 500 + br.stage * 150, diamonds: 12 + br.stage * 3 };
+    this.state.coins += reward.coins;
+    this.state.diamonds += reward.diamonds;
+    this.state.boatRace = {
+      ...createDefaultBoatRace(),
+      stage: br.stage + 1,
+      playerWins: 0,
+      rivals: createDefaultBoatRace().rivals.map((r) => ({ ...r, wins: Math.floor(Math.random() * 2) })),
+    };
+    this.save();
+    return reward;
+  }
+
+  resetBoatRace() {
+    this.state.boatRace = {
+      ...createDefaultBoatRace(),
+      stage: this.state.boatRace.stage || 1,
+      playerWins: 0,
+      rivals: createDefaultBoatRace().rivals.map((r) => ({ ...r, wins: 0 })),
+    };
+    this.save();
+  }
+
+  claimTowerTrapReward() {
+    const tt = this.state.towerTrap;
+    if (!tt || tt.step < tt.maxSteps) return null;
+    const reward = { coins: 1000, diamonds: 25 };
+    this.state.coins += reward.coins;
+    this.state.diamonds += reward.diamonds;
+    this.state.towerTrap = { step: 0, maxSteps: 7, playersLeft: 100, claimed: false };
+    this.save();
+    return reward;
+  }
+
+  joinTeam(teamId) {
+    if (!EGYPT_TEAMS.some((tm) => tm.id === teamId)) return;
+    this.state.teamId = teamId;
+    this.save();
+  }
+
+  getStreakBoard(playerDisplayName = 'Pharaoh Hero') {
+    const list = STREAK_RIVALS.map((r) => ({ ...r, isMe: false }));
+    list.push({
+      name: playerDisplayName,
+      points: this.state.streakPoints || 22,
+      icon: './assets/egy_avatar.jpg',
+      isMe: true,
+    });
+    list.sort((a, b) => b.points - a.points);
+    return list;
+  }
+
+  // ==================== DAILY GIFT & MAP CHESTS ====================
   canClaimDailyGift() {
     const today = new Date().toISOString().slice(0, 10);
     return this.state.dailyGiftDate !== today;
@@ -185,9 +509,12 @@ class GameStore {
     this.state.dailyGiftDate = new Date().toISOString().slice(0, 10);
     if (reward.kind === 'coins') {
       this.state.coins += reward.amount;
+    } else if (reward.kind === 'diamonds') {
+      this.state.diamonds += reward.amount;
     } else if (reward.kind === 'booster') {
       this.state.boosters[reward.booster] = (this.state.boosters[reward.booster] || 0) + reward.amount;
     }
+    this.addDailyGainPoints(40);
     this.save();
   }
 
@@ -203,20 +530,27 @@ class GameStore {
     this.state.claimedMapChests.push(milestoneLv);
     const isMajor = milestoneLv % 10 === 0;
     const coins = isMajor ? 450 : 220;
+    const diamonds = isMajor ? 10 : 5;
     const boosterKeys = ['star', 'infinity', 'mega', 'rocket'];
     const booster = boosterKeys[(Math.floor(milestoneLv / 5)) % boosterKeys.length];
     const boosterQty = isMajor ? 2 : 1;
     this.state.coins += coins;
+    this.state.diamonds += diamonds;
     this.state.boosters[booster] = (this.state.boosters[booster] || 0) + boosterQty;
     this.save();
-    return { coins, booster, boosterQty };
+    return { coins, diamonds, booster, boosterQty };
   }
 
+  // ==================== LEVEL OUTCOMES ====================
   recordLevelWin(levelNum, piecesSmashed, ballsLeft, isSuperHard, stars = 3, skillBonusCoins = 0) {
-    const baseCoins = isSuperHard ? 180 : 75;
+    const loadout = this.getActiveLoadout();
+    const baseCoins = Math.round((isSuperHard ? 180 : 80) * loadout.goldMult);
     const bonusBalls = Math.max(0, ballsLeft) * 15;
     const skillBonus = Math.max(0, skillBonusCoins || 0);
     const totalEarned = baseCoins + bonusBalls + skillBonus;
+
+    // Earn Nile Diamonds on EVERY win (more for 3 stars & Boss Citadels!)
+    const diamondsEarned = (isSuperHard ? 8 : 3) + (stars === 3 ? 2 : 0);
 
     if (!this.state.completedLevels.includes(levelNum)) {
       this.state.completedLevels.push(levelNum);
@@ -230,9 +564,29 @@ class GameStore {
     }
 
     this.state.coins += totalEarned;
+    this.state.diamonds += diamondsEarned;
     this.state.streak += 1;
     this.state.bestStreak = Math.max(this.state.bestStreak, this.state.streak);
+    const mult = this.getStreakMultiplier();
+    this.state.streakPoints = (this.state.streakPoints || 0) + 15 * mult;
     this.state.totalSmashed += piecesSmashed;
+
+    // Advance Boat Race & Tower Trap!
+    if (this.state.boatRace && this.state.boatRace.playerWins < this.state.boatRace.targetWins) {
+      this.state.boatRace.playerWins = Math.min(this.state.boatRace.targetWins, this.state.boatRace.playerWins + 1);
+      // Randomly nudge 1 rival slightly so the race feels alive
+      const rIdx = levelNum % this.state.boatRace.rivals.length;
+      const rv = this.state.boatRace.rivals[rIdx];
+      if (rv && rv.wins < this.state.boatRace.targetWins - 1 && Math.random() < 0.45) {
+        rv.wins += 1;
+      }
+    }
+    if (this.state.towerTrap && this.state.towerTrap.step < this.state.towerTrap.maxSteps) {
+      this.state.towerTrap.step += 1;
+      this.state.towerTrap.playersLeft = Math.max(12, Math.round(100 * Math.pow(0.76, this.state.towerTrap.step)));
+    }
+
+    this.addDailyGainPoints(45 + stars * 10);
 
     this.state.chestProgress += 1;
     let chestBonus = 0;
@@ -240,18 +594,34 @@ class GameStore {
       this.state.chestProgress = 0;
       chestBonus = 300;
       this.state.coins += chestBonus;
+      this.state.diamonds += 6;
     }
 
     this.incrementMission('levels', 1);
     this.incrementMission('smash', piecesSmashed);
     this.save();
 
-    return { baseCoins, bonusBalls, skillBonus, totalEarned, chestBonus, stars };
+    return {
+      baseCoins,
+      bonusBalls,
+      skillBonus,
+      totalEarned,
+      diamondsEarned,
+      chestBonus,
+      stars,
+      streakMult: mult,
+      boatWins: this.state.boatRace.playerWins,
+      towerStep: this.state.towerTrap.step,
+    };
   }
 
   recordLevelFail(piecesSmashed) {
     this.state.streak = 0;
     this.state.totalSmashed += piecesSmashed;
+    if (this.state.towerTrap && this.state.towerTrap.step > 0 && this.state.towerTrap.step < this.state.towerTrap.maxSteps) {
+      this.state.towerTrap.step = 0;
+      this.state.towerTrap.playersLeft = 100;
+    }
     this.incrementMission('smash', piecesSmashed);
     this.save();
   }

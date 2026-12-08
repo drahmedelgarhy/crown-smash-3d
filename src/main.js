@@ -1,7 +1,7 @@
-import { store } from './state/Store.js';
+import { store, DAILY_MILESTONES, EGYPT_TEAMS } from './state/Store.js';
 import { sound } from './audio/SoundEngine.js';
 import { GameEngine } from './game/GameEngine.js';
-import { CANNON_SKINS } from './game/AssetFactory.js';
+import { CANNON_SKINS, HERO_CATALOG } from './game/AssetFactory.js';
 import { getLevelConfig, getChapterInfo, getCycleUnlock, MAX_LEVEL } from './game/Levels.js';
 import { LANGUAGES, createTranslator } from './i18n/Translations.js';
 
@@ -9,16 +9,16 @@ const t = createTranslator(() => store.state.lang);
 
 // 10 Cleanly Spaced Stepping-Stone Coordinates tracing the painted winding road in egy_map_road.jpg!
 const ROAD_SPOTS = [
-  { x: 50.0, y: 80.2, cpX: 65, cpY: 79 }, // 1 — Bottom Oasis Fork (clean gap above pager!)
-  { x: 70.5, y: 74.6, cpX: 78, cpY: 71 }, // 2 — Palm Curve
-  { x: 75.5, y: 66.8, cpX: 65, cpY: 63 }, // 3 — Eastern Bend
-  { x: 50.5, y: 63.6, cpX: 37, cpY: 63 }, // 4 — Southern Dune Road
-  { x: 26.8, y: 60.6, cpX: 43, cpY: 51 }, // 5 — Before Nile Bridge -> curves across stone bridge!
-  { x: 30.2, y: 44.2, cpX: 37, cpY: 40 }, // 6 — Past Nile Bridge & Nubian Village
-  { x: 49.0, y: 38.0, cpX: 60, cpY: 36 }, // 7 — Mid Desert Ridge
-  { x: 66.8, y: 32.4, cpX: 52, cpY: 27 }, // 8 — Upper Dunes Turn
-  { x: 34.5, y: 29.4, cpX: 39, cpY: 23 }, // 9 — Approach to Pyramids
-  { x: 51.5, y: 22.4 },                   // 10 — Grand Citadel before Sphinx & Karnak
+  { x: 50.0, y: 80.2, cpX: 65, cpY: 79 },
+  { x: 70.5, y: 74.6, cpX: 78, cpY: 71 },
+  { x: 75.5, y: 66.8, cpX: 65, cpY: 63 },
+  { x: 50.5, y: 63.6, cpX: 37, cpY: 63 },
+  { x: 26.8, y: 60.6, cpX: 43, cpY: 51 },
+  { x: 30.2, y: 44.2, cpX: 37, cpY: 40 },
+  { x: 49.0, y: 38.0, cpX: 60, cpY: 36 },
+  { x: 66.8, y: 32.4, cpX: 52, cpY: 27 },
+  { x: 34.5, y: 29.4, cpX: 39, cpY: 23 },
+  { x: 51.5, y: 22.4 },
 ];
 
 // ==================== DOM ELEMENTS ====================
@@ -35,7 +35,14 @@ const worldFxLayer = document.getElementById('world-fx-layer');
 
 const loadingBarFill = document.getElementById('loading-bar-fill');
 const lobbyCoins = document.getElementById('lobby-coins');
+const lobbyDiamonds = document.getElementById('lobby-diamonds');
 const coinsPillBtn = document.getElementById('btn-coins-quick');
+const diamondsPillBtn = document.getElementById('btn-diamonds-quick');
+const lobbyHeroAvatar = document.getElementById('lobby-hero-avatar');
+const profileHeroImg = document.getElementById('profile-hero-img');
+const lobbyCannonMini = document.getElementById('lobby-cannon-mini');
+const lobbyCannonLvTag = document.getElementById('lobby-cannon-lv-tag');
+const lobbyStreakMultTag = document.getElementById('lobby-streak-mult-tag');
 const hudStreakNum = document.getElementById('hud-streak-num');
 const langQuickCode = document.getElementById('lang-quick-code');
 const lobbyPlayLabel = document.getElementById('lobby-play-label');
@@ -44,6 +51,8 @@ const lobbySuperHard = document.getElementById('lobby-super-hard');
 const dotMissions = document.getElementById('dot-missions');
 const dotDaily = document.getElementById('dot-daily');
 const dotMapChests = document.getElementById('dot-map-chests');
+const dotBoatRace = document.getElementById('dot-boatrace');
+const dotTowerTrap = document.getElementById('dot-towertrap');
 
 // Gameplay HUD
 const gameBgImg = document.getElementById('game-bg-img');
@@ -66,6 +75,9 @@ const panels = {
   levels: document.getElementById('panel-levels'),
 };
 
+const modalBoatRace = document.getElementById('modal-boatrace');
+const modalTowerTrap = document.getElementById('modal-towertrap');
+const modalStreakWheel = document.getElementById('modal-streakwheel');
 const modalPrelevel = document.getElementById('modal-prelevel');
 const modalWelcome = document.getElementById('modal-welcome');
 const modalDaily = document.getElementById('modal-daily');
@@ -81,17 +93,13 @@ let activeLevelId = 1;
 let prelevelTargetId = 1;
 let prelevelSelectedBooster = null;
 let leaderboardScope = 'GLOBAL';
-let shopSubTab = 'boosters';
+let shopSubTab = 'cannons';
 let mapPageStart = 1;
 let lastHud = null;
 let settingsInGame = false;
 let fireworksRaf = null;
 let comboTimer = null;
 let toastTimer = null;
-
-function hexToCss(num) {
-  return `#${num.toString(16).padStart(6, '0')}`;
-}
 
 function getDiffLabelKey(cfg) {
   if (cfg.superHard || cfg.difficulty === 'superHard') return 'diffSuperHard';
@@ -101,7 +109,7 @@ function getDiffLabelKey(cfg) {
   return 'diffEasy';
 }
 
-// ==================== JUICY GLOBAL REWARD ANIMATIONS (Flying Coins + Floating Popups + Toast!) ====================
+// ==================== JUICY GLOBAL REWARD ANIMATIONS ====================
 function showRewardToast(text) {
   clearTimeout(toastTimer);
   rewardToast.textContent = text;
@@ -112,10 +120,11 @@ function showRewardToast(text) {
   toastTimer = setTimeout(() => rewardToast.classList.add('hidden'), 2100);
 }
 
-function spawnFlyingCoins(originX, originY, count = 8) {
+function spawnFlyingCoins(originX, originY, count = 8, iconSrc = './assets/icons/ico_coin.png') {
   if (!flyingCoinsLayer) return;
   const frameRect = appFrame.getBoundingClientRect();
-  const targetRect = coinsPillBtn ? coinsPillBtn.getBoundingClientRect() : null;
+  const targetBtn = iconSrc.includes('diamond') ? diamondsPillBtn : coinsPillBtn;
+  const targetRect = targetBtn ? targetBtn.getBoundingClientRect() : null;
 
   const endX = targetRect && activeScreen === 'lobby'
     ? targetRect.left - frameRect.left + targetRect.width * 0.45
@@ -126,7 +135,7 @@ function spawnFlyingCoins(originX, originY, count = 8) {
 
   for (let i = 0; i < count; i++) {
     const img = document.createElement('img');
-    img.src = './assets/icons/ico_coin.png';
+    img.src = iconSrc;
     img.className = 'flying-coin';
     const spreadX = (Math.random() - 0.5) * 70;
     const spreadY = (Math.random() - 0.5) * 50;
@@ -141,11 +150,11 @@ function spawnFlyingCoins(originX, originY, count = 8) {
     setTimeout(() => img.remove(), 900 + i * 42);
   }
 
-  if (coinsPillBtn && activeScreen === 'lobby') {
+  if (targetBtn && activeScreen === 'lobby') {
     setTimeout(() => {
-      coinsPillBtn.classList.remove('coin-bump');
-      void coinsPillBtn.offsetWidth;
-      coinsPillBtn.classList.add('coin-bump');
+      targetBtn.classList.remove('coin-bump');
+      void targetBtn.offsetWidth;
+      targetBtn.classList.add('coin-bump');
     }, 450);
   }
 }
@@ -194,6 +203,9 @@ function applyLanguage() {
   if (!panels.leaderboard.classList.contains('hidden')) renderLeaderboard();
   if (!panels.levels.classList.contains('hidden')) renderScenicMap();
   if (!modalMissions.classList.contains('hidden')) renderMissions();
+  if (!modalBoatRace.classList.contains('hidden')) renderBoatRace();
+  if (!modalTowerTrap.classList.contains('hidden')) renderTowerTrap();
+  if (!modalStreakWheel.classList.contains('hidden')) renderStreakWheel();
   if (!modalPrelevel.classList.contains('hidden')) openPreLevelModal(prelevelTargetId, true);
   if (!modalSettings.classList.contains('hidden')) {
     document.getElementById('settings-title').textContent = settingsInGame ? t('pausedTitle') : t('settingsTitle');
@@ -243,9 +255,14 @@ function closeAllPanels() {
   });
 }
 
+function syncEngineLoadout() {
+  if (!engine) return;
+  engine.setLoadout(store.getActiveLoadout());
+}
+
 function ensureEngine() {
   if (engine) {
-    engine.setCannonSkin(store.state.equippedCannon);
+    syncEngineLoadout();
     return engine;
   }
   engine = new GameEngine(webglContainer, {
@@ -283,15 +300,16 @@ function ensureEngine() {
       openLoseModal(res);
     },
   });
-  engine.setCannonSkin(store.state.equippedCannon);
+  syncEngineLoadout();
   return engine;
 }
 
-// ==================== SCULPTED ROYAL PRE-LEVEL POPUP WITH CYCLE UNLOCK SHOWCASE ====================
+// ==================== SCULPTED ROYAL PRE-LEVEL POPUP ====================
 function openPreLevelModal(rawLevelNum, silent = false) {
   const levelNum = Math.max(1, Math.min(MAX_LEVEL, Math.floor(rawLevelNum)));
   const cfg = getLevelConfig(levelNum);
   const unlock = cfg.unlock || getCycleUnlock(levelNum);
+  const loadout = store.getActiveLoadout();
 
   if (!silent) {
     if (unlock.isDebut) sound.playUnlockFanfare();
@@ -307,10 +325,9 @@ function openPreLevelModal(rawLevelNum, silent = false) {
   diffBadge.className = `prelevel-diff-badge ${cfg.superHard ? 'superHard' : cfg.difficulty || 'normal'}`;
 
   document.getElementById('prelevel-world-line').textContent = t(cfg.worldKey);
-  document.getElementById('prelevel-balls-val').textContent = String(cfg.balls);
+  document.getElementById('prelevel-balls-val').textContent = String(cfg.balls + (loadout.bonusBalls || 0));
   document.getElementById('prelevel-pieces-val').textContent = String(cfg.pieces ? cfg.pieces.length : 10);
 
-  // Showcase Cycle Material / New Unlock Strip!
   const unlockStrip = document.getElementById('prelevel-unlock-strip');
   const unlockIco = document.getElementById('prelevel-unlock-ico');
   const unlockNewTag = document.getElementById('prelevel-new-tag');
@@ -341,10 +358,9 @@ function startLevel(rawLevelNum, startBooster = null) {
   sound.unlock();
   sound.playButton();
   closeAllPanels();
-  modalPrelevel.classList.add('hidden');
-  modalWin.classList.add('hidden');
-  modalLose.classList.add('hidden');
-  modalSettings.classList.add('hidden');
+  [modalPrelevel, modalWin, modalLose, modalSettings, modalBoatRace, modalTowerTrap, modalStreakWheel].forEach((m) =>
+    m && m.classList.add('hidden')
+  );
   splitAirPrompt.classList.add('hidden');
   if (worldFxLayer) worldFxLayer.innerHTML = '';
   stopFireworks();
@@ -368,18 +384,20 @@ function startLevel(rawLevelNum, startBooster = null) {
   });
 }
 
-// ==================== CLEAN GAMEPLAY HUD ====================
+// ==================== CLEAN VIDEO-GRADE GAMEPLAY HUD ====================
 function updateGameHud(hud) {
   lastHud = hud;
 
-  const prevBalls = parseInt(gameBallsNum.textContent || '0', 10);
-  gameBallsNum.textContent = String(hud.balls);
-  if (hud.balls !== prevBalls) {
+  const isRapid = (hud.rapidFireLeft || 0) > 0;
+  const displayBalls = isRapid ? '∞' : String(hud.balls);
+  if (gameBallsNum.textContent !== displayBalls) {
+    gameBallsNum.textContent = displayBalls;
     ballsCounterCard.classList.remove('pop');
     void ballsCounterCard.offsetWidth;
     ballsCounterCard.classList.add('pop');
   }
-  ballsCounterCard.classList.toggle('low', hud.balls <= 3 && hud.balls > 0);
+  ballsCounterCard.classList.toggle('rapid-active', isRapid);
+  ballsCounterCard.classList.toggle('low', !isRapid && hud.balls <= 3 && hud.balls > 0);
 
   gameLevelBadge.textContent = `${t('levelLabel')} ${hud.levelId.toLocaleString()}`;
   gameLeftBadge.textContent = `${hud.remaining} ${t('leftLbl')}`;
@@ -398,15 +416,18 @@ function updateGameHud(hud) {
   });
 
   document.querySelectorAll('.tactical-chip').forEach((btn) => {
-    const isSel = !hud.activeBooster && btn.dataset.orb === hud.selectedOrb;
+    const isSel = !hud.activeBooster && !isRapid && btn.dataset.orb === hud.selectedOrb;
     btn.classList.toggle('active', isSel);
   });
 
   document.querySelectorAll('.booster-btn').forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.booster === hud.activeBooster);
+    btn.classList.toggle('active', btn.dataset.booster === hud.activeBooster || (isRapid && btn.dataset.booster === 'infinity'));
   });
 
-  if (hud.activeBooster) {
+  if (isRapid) {
+    boosterActiveBanner.textContent = t('rapidFireActive', { n: Math.ceil(hud.rapidFireLeft) });
+    boosterActiveBanner.classList.remove('hidden');
+  } else if (hud.activeBooster) {
     const promptKeys = {
       star: 'boosterStarPrompt',
       infinity: 'boosterTriplePrompt',
@@ -451,8 +472,19 @@ function hasAnyClaimableMapChest() {
 
 function refreshLobbyUI() {
   const s = store.state;
+  const loadout = store.getActiveLoadout();
+  const heroSpec = HERO_CATALOG.find((h) => h.id === s.equippedHero) || HERO_CATALOG[0];
+  const cannonSpec = CANNON_SKINS.find((c) => c.id === s.equippedCannon) || CANNON_SKINS[0];
+
   lobbyCoins.textContent = s.coins.toLocaleString();
+  if (lobbyDiamonds) lobbyDiamonds.textContent = s.diamonds.toLocaleString();
   hudStreakNum.textContent = String(s.streak);
+
+  if (lobbyHeroAvatar) lobbyHeroAvatar.src = heroSpec.icon;
+  if (profileHeroImg) profileHeroImg.src = heroSpec.icon;
+  if (lobbyCannonMini) lobbyCannonMini.src = cannonSpec.icon;
+  if (lobbyCannonLvTag) lobbyCannonLvTag.textContent = `${t('cannonLvlTag')} ${loadout.cannonLevel}`;
+  if (lobbyStreakMultTag) lobbyStreakMultTag.textContent = `x${store.getStreakMultiplier()}`;
 
   const cfg = getLevelConfig(s.currentLevel);
   lobbyPlayLabel.textContent = `${t('levelLabel')} ${s.currentLevel.toLocaleString()}`;
@@ -462,6 +494,8 @@ function refreshLobbyUI() {
   dotMissions.classList.toggle('hidden', !store.hasUnclaimedMissions());
   dotDaily.classList.toggle('hidden', !store.canClaimDailyGift());
   if (dotMapChests) dotMapChests.classList.toggle('hidden', !hasAnyClaimableMapChest());
+  if (dotBoatRace) dotBoatRace.classList.toggle('hidden', !(s.boatRace && s.boatRace.playerWins >= s.boatRace.targetWins));
+  if (dotTowerTrap) dotTowerTrap.classList.toggle('hidden', !(s.towerTrap && s.towerTrap.step >= s.towerTrap.maxSteps));
 
   refreshSettingsButtons();
 }
@@ -480,8 +514,8 @@ function renderScenicMap() {
   const pageEnd = Math.min(MAX_LEVEL, mapPageStart + 9);
   const chInfo = getChapterInfo(mapPageStart);
   const unlockInfo = getCycleUnlock(mapPageStart);
+  const heroSpec = HERO_CATALOG.find((h) => h.id === store.state.equippedHero) || HERO_CATALOG[0];
 
-  // Highlight active Era Pill
   document.querySelectorAll('.era-pill').forEach((pill) => {
     const s = Number(pill.dataset.start);
     let active = false;
@@ -497,7 +531,6 @@ function renderScenicMap() {
   prevBtn.disabled = mapPageStart <= 1;
   nextBtn.disabled = pageEnd >= MAX_LEVEL;
 
-  // Draw Glowing Animated SVG Road Connectors linking all 10 stepping stones!
   if (svg) {
     let pathsHtml = '';
     for (let i = 0; i < ROAD_SPOTS.length - 1; i++) {
@@ -535,9 +568,8 @@ function renderScenicMap() {
     btn.style.top = `${spot.y}%`;
     btn.setAttribute('aria-label', `${t('levelLabel')} ${lv}`);
 
-    // Animated Pharaoh Cub Avatar Pin bouncing live right over the player's current level!
     const topPinHtml = isCurrent
-      ? `<span class="map-hero-pin"><img src="./assets/egy_avatar.jpg" alt="" /></span>`
+      ? `<span class="map-hero-pin"><img src="${heroSpec.icon}" alt="" /></span>`
       : cfg.superHard
       ? `<img src="./assets/icons/ico_trophy.png" alt="" class="road-node-crown" />`
       : '';
@@ -557,7 +589,6 @@ function renderScenicMap() {
     btn.addEventListener('click', () => openPreLevelModal(lv));
     container.appendChild(btn);
 
-    // Interactive Clickable Milestone Gift Chest right next to Lv 5 & Lv 10 on EVERY page!
     if (idx === 4 || idx === 9) {
       const claimed = store.state.claimedMapChests.includes(lv);
       const ready = store.canClaimMapChest(lv);
@@ -579,8 +610,8 @@ function renderScenicMap() {
             sound.playGiftOpen();
             const frameRect = appFrame.getBoundingClientRect();
             const r = chestBtn.getBoundingClientRect();
-            spawnFlyingCoins(r.left - frameRect.left + r.width / 2, r.top - frameRect.top + r.height / 2, 12);
-            showRewardToast(`+${res.coins} ${t('goldUnit')} • +${res.boosterQty} ★`);
+            spawnFlyingCoins(r.left - frameRect.left + r.width / 2, r.top - frameRect.top + r.height / 2, 10);
+            showRewardToast(`+${res.coins} ${t('goldUnit')} • +${res.diamonds} ${t('diamondUnit')}`);
             refreshLobbyUI();
             renderScenicMap();
           }
@@ -597,7 +628,7 @@ function renderScenicMap() {
   }
 }
 
-// ==================== SHOP & PHARAOH CANNON FORGE ====================
+// ==================== ARSENAL: 5 UPGRADEABLE CANNONS (LV 1-50), 4 HEROES & BOOSTERS ====================
 const SHOP_ITEMS = [
   { id: 'star', icon: './assets/icons/ico_star.png', titleKey: 'shopStarTitle', descKey: 'shopStarDesc', cost: 450, qty: 3 },
   { id: 'infinity', icon: './assets/icons/ico_triple.png', titleKey: 'shopTripleTitle', descKey: 'shopTripleDesc', cost: 400, qty: 3 },
@@ -605,13 +636,6 @@ const SHOP_ITEMS = [
   { id: 'rocket', icon: './assets/icons/ico_rocket.png', titleKey: 'shopRocketTitle', descKey: 'shopRocketDesc', cost: 550, qty: 3 },
   { id: 'bundle', icon: './assets/icons/ico_chest.png', titleKey: 'shopBundleTitle', descKey: 'shopBundleDesc', cost: 1100, qty: 2 },
 ];
-
-const SKIN_KEYS = {
-  giza: { nameKey: 'skinGiza', descKey: 'skinGizaDesc' },
-  tut: { nameKey: 'skinTut', descKey: 'skinTutDesc' },
-  crystal: { nameKey: 'skinCrystal', descKey: 'skinCrystalDesc' },
-  ramses: { nameKey: 'skinRamses', descKey: 'skinRamsesDesc' },
-};
 
 function renderShop() {
   const container = document.getElementById('shop-list');
@@ -621,53 +645,79 @@ function renderShop() {
     tab.classList.toggle('active', tab.dataset.shoptab === shopSubTab);
   });
 
+  // TAB 1: 5 UPGRADEABLE CANNONS (LV 1-50 across Power / Aim / Charge!)
   if (shopSubTab === 'cannons') {
     CANNON_SKINS.forEach((skin) => {
       const owned = store.state.ownedCannons.includes(skin.id);
       const equipped = store.state.equippedCannon === skin.id;
-      const meta = SKIN_KEYS[skin.id] || { nameKey: 'skinGiza', descKey: 'skinGizaDesc' };
+      const up = store.getCannonUpgradeState(skin.id);
+      const curIcon = skin.currency === 'diamonds' ? './assets/icons/icon_diamond.png' : './assets/icons/ico_coin.png';
 
-      const bodyCss = hexToCss(skin.body);
-      const accentCss = hexToCss(skin.accent);
-      const gemCss = hexToCss(skin.gem);
-      const trimCss = hexToCss(skin.trim);
-
-      const row = document.createElement('div');
-      row.className = 'shop-item';
+      const card = document.createElement('div');
+      card.className = `arsenal-card ${equipped ? 'is-equipped' : ''}`;
 
       let actionHtml = '';
       if (equipped) {
         actionHtml = `<span class="btn-equipped">${t('equipped')}</span>`;
       } else if (owned) {
-        actionHtml = `<button class="btn-glossy-blue shop-buy-btn">${t('equipBtn')}</button>`;
+        actionHtml = `<button class="btn-glossy-blue shop-buy-btn" data-action="equip">${t('equipBtn')}</button>`;
       } else {
-        actionHtml = `<button class="btn-glossy-green shop-buy-btn">${skin.cost.toLocaleString()} <img src="./assets/icons/ico_coin.png" alt="" class="btn-coin-tiny" /></button>`;
+        actionHtml = `<button class="btn-glossy-green shop-buy-btn" data-action="buy">${skin.cost.toLocaleString()} <img src="${curIcon}" alt="" class="btn-coin-tiny" /></button>`;
       }
 
-      row.innerHTML = `
-        <div class="shop-left">
-          <div class="cannon-swatch" style="background:linear-gradient(145deg, ${bodyCss} 30%, ${accentCss} 100%); border-color:${trimCss};">
-            <span class="cannon-swatch-gem" style="background:${gemCss}; color:${gemCss};"></span>
+      let tracksHtml = '';
+      if (owned) {
+        const tracks = [
+          { key: 'power', label: t('trackPower'), lv: up.power, max: 20 },
+          { key: 'sight', label: t('trackSight'), lv: up.sight, max: 16 },
+          { key: 'charge', label: t('trackCharge'), lv: up.charge, max: 16 },
+        ];
+        tracksHtml = `
+          <div class="upgrade-tracks-grid">
+            ${tracks
+              .map((tr) => {
+                const pct = Math.min(100, Math.round((tr.lv / tr.max) * 100));
+                const cost = store.getUpgradeCost(tr.lv);
+                const maxed = tr.lv >= tr.max;
+                return `
+                  <div class="track-box">
+                    <span class="track-name">${tr.label}</span>
+                    <span class="track-lv">${tr.lv}/${tr.max}</span>
+                    <div class="track-bar"><div class="track-bar-fill" style="width:${pct}%"></div></div>
+                    <button class="btn-mini-up" data-upgrade="${tr.key}" ${maxed ? 'disabled' : ''}>
+                      ${maxed ? t('maxTag') : `${cost} <img src="./assets/icons/ico_coin.png" alt="" class="btn-coin-tiny" />`}
+                    </button>
+                  </div>
+                `;
+              })
+              .join('')}
           </div>
-          <div>
-            <div class="shop-title">${t(meta.nameKey)}</div>
-            <div class="shop-desc">${t(meta.descKey)}</div>
+        `;
+      }
+
+      card.innerHTML = `
+        <div class="arsenal-top">
+          <div class="arsenal-left">
+            <img src="${skin.icon}" alt="" class="medallion-thumb" />
+            <div>
+              <div class="arsenal-title-row">
+                <span class="shop-title">${t(skin.nameKey)}</span>
+                ${owned ? `<span class="lv-chip">${t('cannonLvlTag')} ${up.totalLevel}/50</span>` : ''}
+              </div>
+              <div class="shop-desc">${t(skin.descKey)}</div>
+            </div>
           </div>
+          ${actionHtml}
         </div>
-        ${actionHtml}
+        ${tracksHtml}
       `;
 
-      const btn = row.querySelector('button');
-      if (btn) {
-        btn.addEventListener('click', () => {
-          if (owned) {
-            sound.playButton();
-            store.equipCannon(skin.id);
-            if (engine) engine.setCannonSkin(skin.id);
-            renderShop();
-          } else if (store.buyCannon(skin.id, skin.cost)) {
+      const mainBtn = card.querySelector('[data-action]');
+      if (mainBtn) {
+        mainBtn.addEventListener('click', () => {
+          if (store.buyOrEquipCannon(skin.id)) {
             sound.playGiftOpen();
-            if (engine) engine.setCannonSkin(skin.id);
+            syncEngineLoadout();
             refreshLobbyUI();
             renderShop();
           } else {
@@ -676,11 +726,81 @@ function renderShop() {
         });
       }
 
-      container.appendChild(row);
+      card.querySelectorAll('[data-upgrade]').forEach((upBtn) => {
+        upBtn.addEventListener('click', (e) => {
+          const track = upBtn.dataset.upgrade;
+          if (store.upgradeCannonTrack(skin.id, track)) {
+            sound.playUpgradeFanfare ? sound.playUpgradeFanfare() : sound.playGiftOpen();
+            const frameRect = appFrame.getBoundingClientRect();
+            const r = e.currentTarget.getBoundingClientRect();
+            spawnFlyingCoins(r.left - frameRect.left + r.width / 2, r.top - frameRect.top + r.height / 2, 5);
+            syncEngineLoadout();
+            refreshLobbyUI();
+            renderShop();
+          } else {
+            sound.playLoseJingle();
+          }
+        });
+      });
+
+      container.appendChild(card);
     });
     return;
   }
 
+  // TAB 2: 4 UNLOCKABLE EGYPTIAN HEROES (Visibly Holding & Steering the 3D Cannon!)
+  if (shopSubTab === 'heroes') {
+    HERO_CATALOG.forEach((hero) => {
+      const owned = store.state.ownedHeroes.includes(hero.id);
+      const equipped = store.state.equippedHero === hero.id;
+      const curIcon = hero.currency === 'diamonds' ? './assets/icons/icon_diamond.png' : './assets/icons/ico_coin.png';
+
+      const card = document.createElement('div');
+      card.className = `arsenal-card ${equipped ? 'is-equipped' : ''}`;
+
+      let actionHtml = '';
+      if (equipped) {
+        actionHtml = `<span class="btn-equipped">${t('equipped')}</span>`;
+      } else if (owned) {
+        actionHtml = `<button class="btn-glossy-blue shop-buy-btn">${t('equipBtn')}</button>`;
+      } else {
+        actionHtml = `<button class="btn-glossy-green shop-buy-btn">${hero.cost.toLocaleString()} <img src="${curIcon}" alt="" class="btn-coin-tiny" /></button>`;
+      }
+
+      card.innerHTML = `
+        <div class="arsenal-top">
+          <div class="arsenal-left">
+            <img src="${hero.icon}" alt="" class="medallion-thumb hero-thumb" />
+            <div>
+              <div class="shop-title">${t(hero.nameKey)}</div>
+              <div class="shop-desc">${t(hero.descKey)}</div>
+              <span class="perk-chip">★ ${t(hero.perkKey)}</span>
+            </div>
+          </div>
+          ${actionHtml}
+        </div>
+      `;
+
+      const btn = card.querySelector('button');
+      if (btn) {
+        btn.addEventListener('click', () => {
+          if (store.buyOrEquipHero(hero.id)) {
+            sound.playGiftOpen();
+            syncEngineLoadout();
+            refreshLobbyUI();
+            renderShop();
+          } else {
+            sound.playLoseJingle();
+          }
+        });
+      }
+
+      container.appendChild(card);
+    });
+    return;
+  }
+
+  // TAB 3: BOOSTERS + FREE GOLD & NILE DIAMOND DROPS
   const bonusRow = document.createElement('div');
   bonusRow.className = 'shop-item';
   bonusRow.innerHTML = `
@@ -702,6 +822,28 @@ function renderShop() {
     refreshLobbyUI();
   });
   container.appendChild(bonusRow);
+
+  const diamondRow = document.createElement('div');
+  diamondRow.className = 'shop-item';
+  diamondRow.innerHTML = `
+    <div class="shop-left">
+      <div class="shop-ico"><img src="./assets/icons/icon_diamond.png" alt="" /></div>
+      <div>
+        <div class="shop-title">${t('diamondDropTitle')}</div>
+        <div class="shop-desc">${t('diamondDropDesc')}</div>
+      </div>
+    </div>
+    <button class="btn-glossy-blue shop-buy-btn">+10 <img src="./assets/icons/icon_diamond.png" alt="" class="btn-coin-tiny" /></button>
+  `;
+  diamondRow.querySelector('button').addEventListener('click', (e) => {
+    sound.playCoin();
+    store.addDiamonds(10);
+    const frameRect = appFrame.getBoundingClientRect();
+    const r = e.currentTarget.getBoundingClientRect();
+    spawnFlyingCoins(r.left - frameRect.left + r.width / 2, r.top - frameRect.top + r.height / 2, 6, './assets/icons/icon_diamond.png');
+    refreshLobbyUI();
+  });
+  container.appendChild(diamondRow);
 
   SHOP_ITEMS.forEach((item) => {
     const row = document.createElement('div');
@@ -734,12 +876,51 @@ function renderShop() {
   });
 }
 
-// ==================== LEADERBOARD PANEL ====================
+// ==================== LEADERBOARD & EGYPT TEAMS PANEL ====================
 function renderLeaderboard() {
   const container = document.getElementById('leaderboard-list');
-  const rows = store.getLeaderboard(leaderboardScope, t('heroName'));
   container.innerHTML = '';
 
+  if (leaderboardScope === 'TEAMS') {
+    EGYPT_TEAMS.forEach((team) => {
+      const isMine = store.state.teamId === team.id;
+      const card = document.createElement('div');
+      card.className = `team-card ${isMine ? 'my-team' : ''}`;
+      card.innerHTML = `
+        <div class="team-card-top">
+          <div class="shop-left">
+            <div class="shop-ico"><img src="${team.badge}" alt="" /></div>
+            <div>
+              <div class="shop-title">${team.name}</div>
+              <div class="shop-desc">${t('teamPointsLbl')}: <b>${team.points.toLocaleString()}</b> • ${team.members.length + (isMine ? 1 : 0)}/50</div>
+            </div>
+          </div>
+          ${
+            isMine
+              ? `<span class="btn-equipped">${t('teamJoinedTag')}</span>`
+              : `<button class="btn-glossy-green shop-buy-btn">${t('teamJoinBtn')}</button>`
+          }
+        </div>
+        <div class="team-members-chips">
+          ${isMine ? `<span class="tm-chip">★ ${t('heroName')} (${t('levelLabel')} ${store.state.currentLevel})</span>` : ''}
+          ${team.members.map((m) => `<span class="tm-chip">${m.name} • Lv ${m.level}</span>`).join('')}
+        </div>
+      `;
+      const joinBtn = card.querySelector('button');
+      if (joinBtn) {
+        joinBtn.addEventListener('click', () => {
+          sound.playGiftOpen();
+          store.joinTeam(team.id);
+          showRewardToast(`${team.name}!`);
+          renderLeaderboard();
+        });
+      }
+      container.appendChild(card);
+    });
+    return;
+  }
+
+  const rows = store.getLeaderboard(leaderboardScope, t('heroName'));
   rows.forEach((entry, idx) => {
     const rank = idx + 1;
     const rankCls = rank === 1 ? 'top1' : rank === 2 ? 'top2' : rank === 3 ? 'top3' : '';
@@ -755,18 +936,114 @@ function renderLeaderboard() {
   });
 }
 
-// ==================== DAILY GIFT 9-CARD PICKER WITH FLYING COINS ====================
+// ==================== LIVE COMPETITIONS: BOAT RACE, 7-STAGE TOWER TRAP, STREAK WHEEL ====================
+function openBoatRaceModal() {
+  sound.playButton();
+  renderBoatRace();
+  modalBoatRace.classList.remove('hidden');
+}
+
+function renderBoatRace() {
+  const br = store.state.boatRace;
+  const heroSpec = HERO_CATALOG.find((h) => h.id === store.state.equippedHero) || HERO_CATALOG[0];
+  document.getElementById('boatrace-stage-lbl').textContent = `${t('boatRaceStage')} ${br.stage} • ${br.playerWins}/${br.targetWins}`;
+
+  const track = document.getElementById('boat-lanes-track');
+  track.innerHTML = '';
+
+  const lanes = [
+    { name: t('heroName'), color: '#1ad442', wins: br.playerWins, avatar: heroSpec.icon, isMe: true },
+    ...br.rivals.map((r) => ({ ...r, isMe: false })),
+  ];
+
+  lanes.forEach((lane) => {
+    const pct = Math.min(76, Math.round((lane.wins / br.targetWins) * 76));
+    const el = document.createElement('div');
+    el.className = `boat-lane ${lane.isMe ? 'is-me' : ''}`;
+    el.innerHTML = `
+      <img src="${lane.avatar}" alt="" class="boat-avatar" />
+      <span class="boat-name-lbl">${lane.name}</span>
+      <div class="boat-vessel" style="background:${lane.color}; margin-left:${pct}%;">⛵ ${lane.wins}/${br.targetWins}</div>
+    `;
+    track.appendChild(el);
+  });
+
+  const canClaim = br.playerWins >= br.targetWins;
+  document.getElementById('btn-claim-boatrace').classList.toggle('hidden', !canClaim);
+  document.getElementById('btn-play-from-boatrace').classList.toggle('hidden', canClaim);
+}
+
+function openTowerTrapModal() {
+  sound.playButton();
+  renderTowerTrap();
+  modalTowerTrap.classList.remove('hidden');
+}
+
+function renderTowerTrap() {
+  const tt = store.state.towerTrap;
+  document.getElementById('tower-status-lbl').textContent = `${tt.step} / ${tt.maxSteps} • ${tt.playersLeft} ${t('towerPlayersLeft')}`;
+
+  const wrap = document.getElementById('tower-stairs-wrap');
+  wrap.innerHTML = '';
+  for (let f = 1; f <= tt.maxSteps; f++) {
+    const row = document.createElement('div');
+    const isCleared = f <= tt.step;
+    const isNext = f === tt.step + 1;
+    const isTop = f === tt.maxSteps;
+    row.className = `tower-floor ${isCleared ? 'cleared' : ''} ${isNext ? 'current-step' : ''} ${isTop ? 'top-prize' : ''}`;
+    row.innerHTML = `
+      <span>${t('towerStepLbl')} ${f}</span>
+      <span>${isTop ? '💎 +25 • 🪙 +1,000' : isCleared ? '✓' : isNext ? '▶' : '🔒'}</span>
+    `;
+    wrap.appendChild(row);
+  }
+
+  const canClaim = tt.step >= tt.maxSteps;
+  document.getElementById('btn-claim-towertrap').classList.toggle('hidden', !canClaim);
+  document.getElementById('btn-play-from-towertrap').classList.toggle('hidden', canClaim);
+}
+
+function openStreakWheelModal() {
+  sound.playButton();
+  renderStreakWheel();
+  modalStreakWheel.classList.remove('hidden');
+}
+
+function renderStreakWheel() {
+  const mult = store.getStreakMultiplier();
+  document.getElementById('sw-current-badge').textContent = `x${mult} • 🔥 ${store.state.streak}`;
+  document.querySelectorAll('.sw-seg').forEach((seg) => {
+    seg.classList.toggle('active', Number(seg.dataset.mult) === mult);
+  });
+
+  const list = document.getElementById('streak-rivals-list');
+  list.innerHTML = '';
+  store.getStreakBoard(t('heroName')).forEach((entry, idx) => {
+    const row = document.createElement('div');
+    row.className = `lb-row ${entry.isMe ? 'me' : ''}`;
+    row.innerHTML = `
+      <span class="lb-rank ${idx === 0 ? 'top1' : idx === 1 ? 'top2' : idx === 2 ? 'top3' : ''}">${idx + 1}</span>
+      <span class="lb-avatar"><img src="${entry.icon}" alt="" /></span>
+      <span class="lb-name">${entry.name}${entry.isMe ? ` ${t('youTag')}` : ''}</span>
+      <span class="lb-score">${entry.points}</span>
+    `;
+    list.appendChild(row);
+  });
+}
+
+// ==================== DAILY GIFT 9-CARD PICKER (GOLD + NILE DIAMONDS + BOOSTERS!) ====================
 function buildDailyPool() {
   const g = t('goldUnit');
+  const d = t('diamondUnit');
   return [
-    { kind: 'coins', amount: 150, icon: './assets/icons/ico_coin.png', label: `150 ${g}` },
     { kind: 'coins', amount: 250, icon: './assets/icons/ico_coin.png', label: `250 ${g}` },
+    { kind: 'diamonds', amount: 10, icon: './assets/icons/icon_diamond.png', label: `10 ${d}` },
     { kind: 'coins', amount: 500, icon: './assets/icons/ico_chest.png', label: `500 ${g}` },
+    { kind: 'diamonds', amount: 20, icon: './assets/icons/icon_diamond.png', label: `20 ${d}` },
     { kind: 'booster', booster: 'star', amount: 2, icon: './assets/icons/ico_star.png', label: '×2 Star' },
     { kind: 'booster', booster: 'rocket', amount: 2, icon: './assets/icons/ico_rocket.png', label: '×2 Rocket' },
     { kind: 'booster', booster: 'mega', amount: 2, icon: './assets/icons/ico_mega.png', label: '×2 Mega' },
-    { kind: 'booster', booster: 'infinity', amount: 2, icon: './assets/icons/ico_triple.png', label: '×2 Volley' },
-    { kind: 'coins', amount: 100, icon: './assets/icons/ico_coin.png', label: `100 ${g}` },
+    { kind: 'booster', booster: 'infinity', amount: 2, icon: './assets/icons/ico_triple.png', label: '×2 ∞' },
     { kind: 'coins', amount: 350, icon: './assets/icons/ico_coin.png', label: `350 ${g}` },
   ];
 }
@@ -803,7 +1080,8 @@ function openDailyGiftModal() {
       store.claimDailyGift(reward);
       const frameRect = appFrame.getBoundingClientRect();
       const r = card.getBoundingClientRect();
-      spawnFlyingCoins(r.left - frameRect.left + r.width / 2, r.top - frameRect.top + r.height / 2, 10);
+      const flyIco = reward.kind === 'diamonds' ? './assets/icons/icon_diamond.png' : './assets/icons/ico_coin.png';
+      spawnFlyingCoins(r.left - frameRect.left + r.width / 2, r.top - frameRect.top + r.height / 2, 10, flyIco);
       refreshLobbyUI();
 
       grid.querySelectorAll('.mystery-card').forEach((c, i) => {
@@ -822,7 +1100,7 @@ function openDailyGiftModal() {
   modalDaily.classList.remove('hidden');
 }
 
-// ==================== MISSIONS & PROFILE MODALS ====================
+// ==================== DAILY GAINS (4 MILESTONE CHESTS) & MISSIONS MODAL ====================
 function openMissionsModal() {
   sound.playButton();
   renderMissions();
@@ -830,6 +1108,44 @@ function openMissionsModal() {
 }
 
 function renderMissions() {
+  // 1. Render 4 Milestone Chests Bar (20 / 200 / 500 / 1000)
+  const msRow = document.getElementById('daily-milestones-row');
+  const dgFill = document.getElementById('daily-gains-fill');
+  if (msRow && dgFill) {
+    const pts = store.state.dailyGainPoints || 0;
+    dgFill.style.width = `${Math.min(100, Math.round((pts / 1000) * 100))}%`;
+    msRow.innerHTML = '';
+    DAILY_MILESTONES.forEach((ms) => {
+      const claimed = store.state.claimedMilestones.includes(ms.id);
+      const ready = store.canClaimMilestone(ms.id);
+      const btn = document.createElement('button');
+      btn.className = `dg-ms-btn ${ready ? 'ready' : claimed ? 'claimed' : ''}`;
+      btn.innerHTML = `
+        <img src="./assets/icons/ico_chest.png" alt="" />
+        <span>${claimed ? '✓' : ms.threshold}</span>
+      `;
+      btn.addEventListener('click', (e) => {
+        if (ready) {
+          const reward = store.claimMilestone(ms.id);
+          if (reward) {
+            sound.playGiftOpen();
+            const frameRect = appFrame.getBoundingClientRect();
+            const r = e.currentTarget.getBoundingClientRect();
+            spawnFlyingCoins(r.left - frameRect.left + r.width / 2, r.top - frameRect.top + r.height / 2, 8, './assets/icons/icon_diamond.png');
+            showRewardToast(`+${reward.coins} ${t('goldUnit')} • +${reward.diamonds} ${t('diamondUnit')}`);
+            renderMissions();
+            refreshLobbyUI();
+          }
+        } else {
+          sound.playButton();
+          showRewardToast(`${pts} / ${ms.threshold}`);
+        }
+      });
+      msRow.appendChild(btn);
+    });
+  }
+
+  // 2. Render Daily Task Cards
   const list = document.getElementById('missions-list');
   list.innerHTML = '';
 
@@ -906,7 +1222,7 @@ function openSettingsModal(inGame = false) {
   modalSettings.classList.remove('hidden');
 }
 
-// ==================== WIN & LOSE MODALS + FIREWORKS ====================
+// ==================== DUAL-REWARD WIN & LOSE MODALS + FIREWORKS ====================
 function openWinModal(reward) {
   const stars = reward.stars || 3;
   document.getElementById('win-star-1').classList.toggle('dimmed', stars < 1);
@@ -915,11 +1231,18 @@ function openWinModal(reward) {
 
   const total = reward.totalEarned + reward.chestBonus;
   document.getElementById('win-coins-num').textContent = `+${total}`;
+  const diamEl = document.getElementById('win-diamonds-num');
+  if (diamEl) diamEl.textContent = `+${reward.diamondsEarned || 3}`;
 
   const parts = [`${t('arenaRewardLbl')} +${reward.baseCoins}`, `${t('orbsBonusLbl')} +${reward.bonusBalls}`];
   if (reward.skillBonus > 0) parts.push(`${t('skillBonusLbl')} +${reward.skillBonus}`);
   if (reward.chestBonus > 0) parts.push(`+${reward.chestBonus}`);
   document.getElementById('win-breakdown').textContent = parts.join(' • ');
+
+  const compPill = document.getElementById('win-comp-pill');
+  if (compPill) {
+    compPill.textContent = `⛵ ${reward.boatWins}/5 • 🏛️ ${reward.towerStep}/7 • 🔥 x${reward.streakMult || 1}`;
+  }
 
   const cp = store.state.chestProgress;
   document.getElementById('win-chest-text').textContent =
@@ -1004,11 +1327,58 @@ function stopFireworks() {
 function bindUIEvents() {
   document.getElementById('btn-play-current').addEventListener('click', () => openPreLevelModal(store.state.currentLevel));
 
-  // Instant Discovery Shortcuts for Citadel (Lv10), Glass (Lv11), Rubber (Lv21), Moving Stage (Lv51)!
-  document.getElementById('btn-quick-boss').addEventListener('click', () => openPreLevelModal(10));
-  document.getElementById('btn-quick-glass').addEventListener('click', () => openPreLevelModal(11));
-  document.getElementById('btn-quick-rubber').addEventListener('click', () => openPreLevelModal(21));
-  document.getElementById('btn-quick-moving').addEventListener('click', () => openPreLevelModal(51));
+  // Competition & Progression Medallions
+  document.getElementById('btn-open-boatrace').addEventListener('click', openBoatRaceModal);
+  document.getElementById('btn-open-towertrap').addEventListener('click', openTowerTrapModal);
+  document.getElementById('btn-open-streakwheel').addEventListener('click', openStreakWheelModal);
+  document.getElementById('btn-open-arsenal').addEventListener('click', () => {
+    sound.playButton();
+    shopSubTab = 'cannons';
+    openTab('shop');
+  });
+
+  // Competition Modal Actions
+  document.getElementById('btn-close-boatrace').addEventListener('click', () => { sound.playButton(); modalBoatRace.classList.add('hidden'); });
+  document.getElementById('btn-play-from-boatrace').addEventListener('click', () => {
+    modalBoatRace.classList.add('hidden');
+    openPreLevelModal(store.state.currentLevel);
+  });
+  document.getElementById('btn-claim-boatrace').addEventListener('click', (e) => {
+    const res = store.claimBoatRaceReward();
+    if (res) {
+      sound.playWinFanfare();
+      const frameRect = appFrame.getBoundingClientRect();
+      const r = e.currentTarget.getBoundingClientRect();
+      spawnFlyingCoins(r.left - frameRect.left + r.width / 2, r.top - frameRect.top + r.height / 2, 12);
+      showRewardToast(`+${res.coins} ${t('goldUnit')} • +${res.diamonds} ${t('diamondUnit')}`);
+      refreshLobbyUI();
+      renderBoatRace();
+    }
+  });
+
+  document.getElementById('btn-close-towertrap').addEventListener('click', () => { sound.playButton(); modalTowerTrap.classList.add('hidden'); });
+  document.getElementById('btn-play-from-towertrap').addEventListener('click', () => {
+    modalTowerTrap.classList.add('hidden');
+    openPreLevelModal(store.state.currentLevel);
+  });
+  document.getElementById('btn-claim-towertrap').addEventListener('click', (e) => {
+    const res = store.claimTowerTrapReward();
+    if (res) {
+      sound.playWinFanfare();
+      const frameRect = appFrame.getBoundingClientRect();
+      const r = e.currentTarget.getBoundingClientRect();
+      spawnFlyingCoins(r.left - frameRect.left + r.width / 2, r.top - frameRect.top + r.height / 2, 12, './assets/icons/icon_diamond.png');
+      showRewardToast(`+${res.coins} ${t('goldUnit')} • +${res.diamonds} ${t('diamondUnit')}`);
+      refreshLobbyUI();
+      renderTowerTrap();
+    }
+  });
+
+  document.getElementById('btn-close-streakwheel').addEventListener('click', () => { sound.playButton(); modalStreakWheel.classList.add('hidden'); });
+  document.getElementById('btn-play-from-streak').addEventListener('click', () => {
+    modalStreakWheel.classList.add('hidden');
+    openPreLevelModal(store.state.currentLevel);
+  });
 
   // Pre-Level Popup Actions
   document.getElementById('btn-close-prelevel').addEventListener('click', () => {
@@ -1037,8 +1407,16 @@ function bindUIEvents() {
   document.getElementById('btn-lobby-settings').addEventListener('click', () => openSettingsModal(false));
   document.getElementById('btn-coins-quick').addEventListener('click', () => {
     sound.playButton();
+    shopSubTab = 'boosters';
     openTab('shop');
   });
+  if (diamondsPillBtn) {
+    diamondsPillBtn.addEventListener('click', () => {
+      sound.playButton();
+      shopSubTab = 'boosters';
+      openTab('shop');
+    });
+  }
 
   function openTab(tabName) {
     closeAllPanels();
@@ -1077,7 +1455,6 @@ function bindUIEvents() {
     });
   });
 
-  // Scrollable Era Quick-Jump Strip (1..1,000,000!)
   document.querySelectorAll('.era-pill').forEach((pill) => {
     pill.addEventListener('click', () => {
       sound.playButton();
@@ -1126,7 +1503,8 @@ function bindUIEvents() {
     sound.playWinFanfare();
     store.claimWelcomeGift();
     modalWelcome.classList.add('hidden');
-    spawnFlyingCoins(appFrame.clientWidth * 0.5, appFrame.clientHeight * 0.52, 12);
+    spawnFlyingCoins(appFrame.clientWidth * 0.5, appFrame.clientHeight * 0.52, 10);
+    spawnFlyingCoins(appFrame.clientWidth * 0.55, appFrame.clientHeight * 0.52, 6, './assets/icons/icon_diamond.png');
     refreshLobbyUI();
   });
 
@@ -1185,7 +1563,6 @@ function bindUIEvents() {
     const nextLv = Math.min(MAX_LEVEL, activeLevelId + 1);
     const unlock = getCycleUnlock(nextLv);
     if (unlock.isDebut) {
-      // Celebrate new 10-level cycle unlock right inside Pre-Level Card!
       modalWin.classList.add('hidden');
       stopFireworks();
       openPreLevelModal(nextLv);
@@ -1214,6 +1591,9 @@ function bindUIEvents() {
     modalLose.classList.add('hidden');
     showScreen('lobby');
   });
+
+  // Expose debug helper on window for visual verification screenshots only (zero side effects)
+  window.__egyDebug = { startLevel, openTab, openBoatRaceModal, openTowerTrapModal, openStreakWheelModal, openMissionsModal, store };
 }
 
 function boot() {

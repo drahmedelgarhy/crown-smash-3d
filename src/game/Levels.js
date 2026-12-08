@@ -155,6 +155,22 @@ function addGiftBox(pieces, x, baseY, z, size = 0.74) {
   pieces.push({ kind: 'giftBox', x, y: baseY + size / 2 + 0.004, z, size });
 }
 
+function addCrownCube(pieces, x, baseY, z, w = 0.72, h = 0.72, d = 0.7, color = 'orange', hp = 1) {
+  pieces.push({ kind: 'crownCube', x, y: baseY + h / 2 + 0.004, z, w, h, d, color, hp });
+}
+
+function addDominoBeam(pieces, x, baseY, z, w = 0.68, h = 2.04, d = 0.68, color = 'blue') {
+  pieces.push({ kind: 'dominoBeam', x, y: baseY + h / 2 + 0.004, z, w, h, d, color });
+}
+
+function addIceBlock(pieces, x, baseY, z, w = 0.72, h = 0.68, d = 0.7) {
+  pieces.push({ kind: 'iceBlock', x, y: baseY + h / 2 + 0.004, z, w, h, d });
+}
+
+function addRoyalDrum(pieces, x, baseY, z, radius = 0.34, height = 0.68, variant = 'blueCrown') {
+  pieces.push({ kind: 'royalDrum', x, y: baseY + height / 2 + 0.004, z, radius, height, variant });
+}
+
 function addJarStack(pieces, x, z, tiers, baseY = 0, radius = 0.33, h = 0.68, colorOffset = 0) {
   for (let i = 0; i < tiers; i++) {
     pieces.push({
@@ -339,102 +355,170 @@ function buildSignatureLevel(lv) {
   const prof = computeDifficultyProfile(lv);
   const rng = makeRng(lv * 313);
 
-  // LEVEL 1 — Joyful 10-Piece Candy Pyramid (Easy Intro)
+  // LEVEL 1 — Dense 7-Column Frosted Ice, Royal Purple Drum & Honey Jar Candy Wall (inspired by f_21!)
   if (lv === 1) {
     const pieces = [];
-    addColorRowPyramid(pieces, 4, 0, 0, 0.36, 0.72, 0);
+    const xs = [-2.22, -1.48, -0.74, 0, 0.74, 1.48, 2.22];
+    // Row 0: Glowing Frosted Cyan Ice Base (1 shot triggers a huge avalanche!)
+    xs.forEach((x) => addIceBlock(pieces, x, 0, 0, 0.72, 0.68, 0.72));
+    // Row 1: Vibrant Royal Purple Ankh/Fleur Drums with Gold Trim
+    xs.forEach((x) => addRoyalDrum(pieces, x, 0.69, 0, 0.34, 0.66, 'purpleFleur'));
+    // Row 2: Glossy Honey-Gold Striped-Lid Candy Jars + Center Royal Purple Drums
+    xs.forEach((x, i) => {
+      if (i === 3) addRoyalDrum(pieces, x, 1.36, 0, 0.34, 0.66, 'purpleFleur');
+      else pieces.push({ kind: 'canister', x, y: 1.36 + 0.33, z: 0, radius: 0.33, height: 0.66, color: i % 2 === 0 ? 'yellow' : 'orange' });
+    });
+    // Row 3: Asymmetric Stepped Royal Towers (Blue Crown Drums + Honey Jars)
+    [-2.22, -1.48, -0.74, 0.74, 1.48, 2.22].forEach((x, i) => {
+      if (i === 1 || i === 4) addRoyalDrum(pieces, x, 2.03, 0, 0.34, 0.66, 'blueCrown');
+      else if (i === 2 || i === 3) addRoyalDrum(pieces, x, 2.03, 0, 0.34, 0.66, 'purpleFleur');
+      else pieces.push({ kind: 'canister', x, y: 2.03 + 0.33, z: 0, radius: 0.33, height: 0.66, color: 'yellow' });
+    });
+    // Row 4: Crown Summit + Interactive Golden Gift Box!
+    addRoyalDrum(pieces, -1.48, 2.7, 0, 0.34, 0.66, 'blueCrown');
+    addRoyalDrum(pieces, -0.74, 2.7, 0, 0.34, 0.66, 'blueCrown');
+    addGiftBox(pieces, 1.48, 2.7, 0, 0.68);
     return {
-      id: 1, mode: 'clear', balls: 8, tactical: { split: 2, ricochet: 1, heavy: 1 },
-      ...ch, unlock: getCycleUnlock(1), difficulty: 'easy', superHard: false, stageWidth: 5.2, hasMovingStage: false,
-      tables: [{ x: 0, y: 0, z: 0, width: 5.2, depth: 2.5, doubleDeck: false }],
+      id: 1, mode: 'clear', balls: 12, tactical: { split: 2, ricochet: 1, heavy: 2 },
+      ...ch, unlock: getCycleUnlock(1), difficulty: 'easy', superHard: false, stageWidth: 5.5, hasMovingStage: false,
+      tables: [{ x: 0, y: 0, z: 0, width: 5.5, depth: 2.35, doubleDeck: false, tableTheme: 'wood' }],
       staticWalls: [], obstacles: [], portals: [], seesaws: [], pieces,
     };
   }
 
-  // LEVEL 2 — Twin Colorful Towers + Tall Royal Tubes
+  // LEVEL 2 — Staggered Twin Pedestal Tables: Cobalt & Gold Domino Skyscrapers + Crystal Clear Glass (inspired by f_24!)
   if (lv === 2) {
     const pieces = [];
-    addCobaltStone(pieces, -1.5, 0, 0, 0.92, 0.78, 0.78, 2);
-    addCobaltStone(pieces, 1.5, 0, 0, 0.92, 0.78, 0.78, 2);
-    addJarStack(pieces, -1.5, 0, 3, 0.8, 0.34, 0.7, 0);
-    addJarStack(pieces, 1.5, 0, 3, 0.8, 0.34, 0.7, 3);
-    addTallTube(pieces, -0.45, 0, 0.15, 1.54, 'red', 0.31);
-    addTallTube(pieces, 0.45, 0, 0.15, 1.54, 'purple', 0.31);
-    pieces.push({ kind: 'canister', x: -0.45, y: 1.9, z: 0.15, radius: 0.33, height: 0.68, color: 'yellow' });
-    pieces.push({ kind: 'canister', x: 0.45, y: 1.9, z: 0.15, radius: 0.33, height: 0.68, color: 'yellow' });
+    // LEFT STAGGERED TABLE (x = -1.32, z = -0.22): Tall Cobalt Domino Beams + Clear Glass Cubes + Embossed Blue Crown Cubes!
+    addGlassBlock(pieces, -2.02, 0, -0.22, 0.68, 1.36, 0.68, 'clear');
+    addDominoBeam(pieces, -2.02, 1.37, -0.22, 0.66, 2.04, 0.66, 'blue');
+    addCrownCube(pieces, -1.32, 0, -0.22, 0.68, 0.68, 0.68, 'blue', 1);
+    addCrownCube(pieces, -1.32, 0.69, -0.22, 0.68, 0.68, 0.68, 'blue', 1);
+    addCrownCube(pieces, -1.32, 1.38, -0.22, 0.68, 0.68, 0.68, 'blue', 1);
+    addGlassBlock(pieces, -1.32, 2.07, -0.22, 0.68, 0.68, 0.68, 'clear');
+    addCrownCube(pieces, -1.32, 2.76, -0.22, 0.68, 0.68, 0.68, 'blue', 1);
+    addDominoBeam(pieces, -0.62, 0, -0.22, 0.66, 2.04, 0.66, 'blue');
+    addGlassBlock(pieces, -0.62, 2.05, -0.22, 0.68, 1.36, 0.68, 'clear');
+
+    // RIGHT STAGGERED TABLE (x = 1.32, z = 0.28): Golden Embossed Crown Stack + Tall Gold Domino Beam + Clear Glass Base!
+    for (let row = 0; row < 4; row++) {
+      addCrownCube(pieces, 0.62, row * 0.69, 0.28, 0.68, 0.68, 0.68, 'gold', 1);
+      addCrownCube(pieces, 1.32, row * 0.69, 0.28, 0.68, 0.68, 0.68, 'gold', 1);
+    }
+    addCrownCube(pieces, 1.32, 4 * 0.69, 0.28, 0.68, 0.68, 0.68, 'gold', 1);
+    addGlassBlock(pieces, 2.02, 0, 0.28, 0.68, 1.36, 0.68, 'clear');
+    addDominoBeam(pieces, 2.02, 1.37, 0.28, 0.66, 2.04, 0.66, 'gold');
+
     return {
-      id: 2, mode: 'clear', balls: 9, tactical: { split: 2, ricochet: 1, heavy: 2 },
-      ...ch, unlock: getCycleUnlock(2), difficulty: 'easy', superHard: false, stageWidth: 5.4, hasMovingStage: false,
-      tables: [{ x: 0, y: 0, z: 0, width: 5.4, depth: 2.55, doubleDeck: false }],
+      id: 2, mode: 'clear', balls: 12, tactical: { split: 2, ricochet: 2, heavy: 2 },
+      ...ch, unlock: getCycleUnlock(2), difficulty: 'easy', superHard: false, stageWidth: 5.5, hasMovingStage: false,
+      tables: [
+        { x: -1.32, y: 0, z: -0.22, width: 2.38, depth: 1.75, doubleDeck: false, tableTheme: 'wood' },
+        { x: 1.32, y: 0, z: 0.28, width: 2.38, depth: 1.75, doubleDeck: false, tableTheme: 'wood' },
+      ],
       staticWalls: [], obstacles: [], portals: [], seesaws: [], pieces,
     };
   }
 
-  // LEVEL 3 — Royal Archway with Cobalt Bridge + Interactive Golden Gift Box!
+  // LEVEL 3 — Wide 5-Pillar Purple & Gold Royal Viaduct Bridge + Orange Honey Jars (inspired by f_28!)
   if (lv === 3) {
     const pieces = [];
-    addTallTube(pieces, -1.95, 0, 0, 1.72, 'red', 0.31);
-    addTallTube(pieces, 1.95, 0, 0, 1.72, 'red', 0.31);
-    addCobaltStone(pieces, -0.92, 0, 0, 0.7, 1.48, 0.76, 2);
-    addCobaltStone(pieces, 0.92, 0, 0, 0.7, 1.48, 0.76, 2);
-    addCobaltStone(pieces, 0, 1.5, 0, 2.55, 0.56, 0.78, 2);
-    addGiftBox(pieces, 0, 0, 0, 0.74); // Interactive Bonus Gift right under the Royal Arch!
-    addColorRowPyramid(pieces, 3, 2.08, 0, 0.33, 0.68, 2);
-    pieces.push({ kind: 'canister', x: -1.95, y: 2.08, z: 0, radius: 0.32, height: 0.66, color: 'blue' });
-    pieces.push({ kind: 'canister', x: 1.95, y: 2.08, z: 0, radius: 0.32, height: 0.66, color: 'blue' });
+    const pillarXs = [-2.28, -1.14, 0, 1.14, 2.28];
+    // 5 Columns: 2 stacked Cobalt Crown Drums + Purple Embossed Crown Block!
+    pillarXs.forEach((px, i) => {
+      addRoyalDrum(pieces, px, 0, 0, 0.35, 0.68, 'blueCrown');
+      addRoyalDrum(pieces, px, 0.69, 0, 0.35, 0.68, 'blueCrown');
+      if (i === 0 || i === 4) {
+        addRoyalDrum(pieces, px, 1.38, 0, 0.35, 0.68, 'blueCrown');
+        addCrownCube(pieces, px, 2.07, 0, 0.7, 0.7, 0.7, 'purple', 1);
+      } else {
+        addCrownCube(pieces, px, 1.38, 0, 0.7, 0.7, 0.7, 'purple', 1);
+      }
+    });
+    // Heavy Purple Embossed Lintel Beams spanning the center viaduct!
+    addDominoBeam(pieces, -0.57, 2.09, 0, 1.48, 0.64, 0.7, 'purple');
+    addDominoBeam(pieces, 0.57, 2.09, 0, 1.48, 0.64, 0.7, 'purple');
+    // Upper deck: Glossy Orange Honey Jars, Frosted Ice Blocks, Purple Cubes & Gift Box!
+    addIceBlock(pieces, -2.28, 2.78, 0, 0.72, 0.68, 0.7);
+    addIceBlock(pieces, 2.28, 2.78, 0, 0.72, 0.68, 0.7);
+    pieces.push({ kind: 'canister', x: -1.14, y: 2.74 + 0.34, z: 0, radius: 0.34, height: 0.68, color: 'orange' });
+    addCrownCube(pieces, 0, 2.74, 0, 0.7, 0.7, 0.7, 'purple', 1);
+    pieces.push({ kind: 'canister', x: 1.14, y: 2.74 + 0.34, z: 0, radius: 0.34, height: 0.68, color: 'orange' });
+    pieces.push({ kind: 'canister', x: -2.28, y: 3.47 + 0.34, z: 0, radius: 0.34, height: 0.68, color: 'orange' });
+    pieces.push({ kind: 'canister', x: 2.28, y: 3.47 + 0.34, z: 0, radius: 0.34, height: 0.68, color: 'orange' });
+    addGiftBox(pieces, 0, 3.45, 0, 0.7);
+
     return {
-      id: 3, mode: 'clear', balls: 9, tactical: { split: 2, ricochet: 2, heavy: 2 },
-      ...ch, unlock: getCycleUnlock(3), difficulty: 'normal', superHard: false, stageWidth: 5.6, hasMovingStage: false,
-      tables: [{ x: 0, y: 0, z: 0, width: 5.6, depth: 2.6, doubleDeck: false }],
+      id: 3, mode: 'clear', balls: 12, tactical: { split: 2, ricochet: 2, heavy: 2 },
+      ...ch, unlock: getCycleUnlock(3), difficulty: 'normal', superHard: false, stageWidth: 5.7, hasMovingStage: false,
+      tables: [{ x: 0, y: 0, z: 0, width: 5.7, depth: 2.2, doubleDeck: false, tableTheme: 'purple' }],
       staticWalls: [], obstacles: [], portals: [], seesaws: [], pieces,
     };
   }
 
-  // LEVEL 4 — Double-Depth Candy Gallery
+  // LEVEL 4 — Triple-Table Oasis + GIANT SPINNING OVERHEAD PROPELLER! (exact inspiration from f_15!)
   if (lv === 4) {
     const pieces = [];
-    addTallTube(pieces, -1.78, 0, -0.42, 1.65, 'purple', 0.31);
-    addTallTube(pieces, -0.96, 0, -0.42, 1.65, 'red', 0.31);
-    addCobaltStone(pieces, 0, 0, -0.42, 0.84, 1.65, 0.74, 2);
-    addTallTube(pieces, 0.96, 0, -0.42, 1.65, 'red', 0.31);
-    addTallTube(pieces, 1.78, 0, -0.42, 1.65, 'purple', 0.31);
-    [-1.38, -0.48, 0.48, 1.38].forEach((x, i) => {
-      pieces.push({ kind: 'canister', x, y: 2.01, z: -0.42, radius: 0.32, height: 0.66, color: i % 2 === 0 ? 'yellow' : 'magenta' });
+    // Left & Right Narrow Purple Piers stacked 4-high with Glowing Frosted Cyan Ice Towers!
+    [-2.42, 2.42].forEach((px) => {
+      for (let r = 0; r < 4; r++) {
+        addIceBlock(pieces, px, r * 0.7, 0, 0.74, 0.69, 0.72);
+      }
     });
-    addColorRowPyramid(pieces, 3, 0, 0.52, 0.34, 0.68, 1);
-    pieces.push({ kind: 'canister', x: -1.85, y: 0.35, z: 0.52, radius: 0.33, height: 0.68, color: 'turquoise' });
-    pieces.push({ kind: 'canister', x: 1.85, y: 0.35, z: 0.52, radius: 0.33, height: 0.68, color: 'turquoise' });
+    // Center Purple Citadel: Tall Orange Domino Beams + Orange Embossed Cubes + Glowing Ice + Sky-Blue Pyramid!
+    addDominoBeam(pieces, -1.11, 0, 0, 0.68, 2.08, 0.7, 'orange');
+    addCrownCube(pieces, -0.37, 0, 0, 0.7, 0.7, 0.7, 'orange', 1);
+    addDominoBeam(pieces, -0.37, 0.71, 0, 0.68, 1.38, 0.7, 'orange');
+    addCrownCube(pieces, 0.37, 0, 0, 0.7, 0.7, 0.7, 'orange', 1);
+    addIceBlock(pieces, 0.37, 0.71, 0, 0.7, 0.68, 0.7);
+    addCrownCube(pieces, 0.37, 1.4, 0, 0.7, 0.69, 0.7, 'orange', 1);
+    addDominoBeam(pieces, 1.11, 0, 0, 0.68, 2.08, 0.7, 'orange');
+
+    // Upper Glowing Ice + Sky-Blue Embossed Crown Pyramid!
+    [-1.11, -0.37, 0.37, 1.11].forEach((x, idx) => {
+      if (idx === 0 || idx === 3) addIceBlock(pieces, x, 2.1, 0, 0.7, 0.68, 0.7);
+      else addCrownCube(pieces, x, 2.1, 0, 0.7, 0.68, 0.7, 'sky', 1);
+    });
+    [-0.74, 0, 0.74].forEach((x) => addCrownCube(pieces, x, 2.79, 0, 0.7, 0.68, 0.7, 'sky', 1));
+    addCrownCube(pieces, -0.37, 3.48, 0, 0.7, 0.68, 0.7, 'sky', 1);
+    addCrownCube(pieces, 0.37, 3.48, 0, 0.7, 0.68, 0.7, 'sky', 1);
+    addIceBlock(pieces, 0, 4.17, 0, 0.64, 0.96, 0.68);
+
     return {
-      id: 4, mode: 'clear', balls: 10, tactical: { split: 2, ricochet: 2, heavy: 2 },
-      ...ch, unlock: getCycleUnlock(4), difficulty: 'normal', superHard: false, stageWidth: 5.7, hasMovingStage: false,
-      tables: [{ x: 0, y: 0, z: 0, width: 5.7, depth: 2.65, doubleDeck: false }],
-      staticWalls: [], obstacles: [], portals: [], seesaws: [], pieces,
+      id: 4, mode: 'clear', balls: 14, tactical: { split: 2, ricochet: 2, heavy: 2 },
+      ...ch, unlock: getCycleUnlock(4), difficulty: 'normal', superHard: false, stageWidth: 5.9, hasMovingStage: false,
+      tables: [
+        { x: -2.42, y: 0, z: 0, width: 1.08, depth: 1.75, doubleDeck: false, tableTheme: 'purple' },
+        { x: 0, y: 0, z: 0, width: 3.24, depth: 2.05, doubleDeck: false, tableTheme: 'purple' },
+        { x: 2.42, y: 0, z: 0, width: 1.08, depth: 1.75, doubleDeck: false, tableTheme: 'purple' },
+      ],
+      staticWalls: [],
+      obstacles: [{ kind: 'propeller', pivotX: 0, pivotY: 2.25, z: 1.48, poleLength: 5.6, bladeSpan: 2.1, speed: 1.35 }],
+      portals: [], seesaws: [], pieces,
     };
   }
 
-  // LEVEL 5 (HARD — First Swinging Royal Hammer + Hidden Inner TNT!)
+  // LEVEL 5 (HARD — Swinging Royal Hammer + Hidden TNT & Embossed Crown Fortress!)
   if (lv === 5) {
     const pieces = [];
-    addCobaltStone(pieces, -1.06, 0, 0.54, 0.96, 0.88, 0.72, 2);
-    addCobaltStone(pieces, 0, 0, 0.54, 0.96, 0.88, 0.72, 2);
-    addCobaltStone(pieces, 1.06, 0, 0.54, 0.96, 0.88, 0.72, 2);
-    [-1.06, 0, 1.06].forEach((x) => {
-      pieces.push({ kind: 'canister', x, y: 1.24, z: 0.54, radius: 0.33, height: 0.68, color: 'orange' });
+    [-1.48, -0.74, 0, 0.74, 1.48].forEach((x, idx) => {
+      if (idx === 2) pieces.push({ kind: 'tnt', x: 0, y: 0.44, z: 0.46, radius: 0.38, height: 0.84 });
+      else addCrownCube(pieces, x, 0, 0.46, 0.72, 0.72, 0.7, idx % 2 === 0 ? 'orange' : 'blue', 2);
     });
+    [-1.48, -0.74, 0.74, 1.48].forEach((x) => {
+      addIceBlock(pieces, x, 0.74, 0.46, 0.72, 0.68, 0.7);
+    });
+    [-2.0, -1.1, 1.1, 2.0].forEach((x, i) => {
+      addDominoBeam(pieces, x, 0, -0.45, 0.68, 2.06, 0.68, i % 2 === 0 ? 'purple' : 'gold');
+      addRoyalDrum(pieces, x, 2.08, -0.45, 0.34, 0.68, i % 2 === 0 ? 'blueCrown' : 'purpleFleur');
+    });
+    addDominoBeam(pieces, 0, 1.44, -0.45, 1.65, 0.64, 0.7, 'orange');
+    addGiftBox(pieces, 0, 2.1, -0.45, 0.74);
     pieces.push({ kind: 'tnt', x: 0, y: 0.44, z: -0.45, radius: 0.38, height: 0.84 });
-    addTallTube(pieces, -1.8, 0, -0.45, 1.62, 'purple', 0.31);
-    addTallTube(pieces, -0.92, 0, -0.45, 1.85, 'red', 0.31);
-    addTallTube(pieces, 0.92, 0, -0.45, 1.85, 'red', 0.31);
-    addTallTube(pieces, 1.8, 0, -0.45, 1.62, 'purple', 0.31);
-    addJarStack(pieces, -1.8, -0.45, 2, 1.64, 0.32, 0.66, 0);
-    addJarStack(pieces, 1.8, -0.45, 2, 1.64, 0.32, 0.66, 4);
-    pieces.push({ kind: 'canister', x: -0.92, y: 2.21, z: -0.45, radius: 0.32, height: 0.66, color: 'yellow' });
-    pieces.push({ kind: 'canister', x: 0.92, y: 2.21, z: -0.45, radius: 0.32, height: 0.66, color: 'yellow' });
-    addGiftBox(pieces, 0, 0.88, -0.45, 0.72);
     return {
-      id: 5, mode: 'clear', balls: 11, tactical: { split: 2, ricochet: 2, heavy: 2 },
+      id: 5, mode: 'clear', balls: 12, tactical: { split: 2, ricochet: 2, heavy: 2 },
       ...ch, unlock: getCycleUnlock(5), difficulty: 'hard', superHard: false, stageWidth: 5.8, hasMovingStage: false,
-      tables: [{ x: 0, y: 0, z: 0, width: 5.8, depth: 2.65, doubleDeck: true }],
+      tables: [{ x: 0, y: 0, z: 0, width: 5.8, depth: 2.55, doubleDeck: true, tableTheme: 'purple' }],
       staticWalls: [],
       obstacles: [{ kind: 'hammer', pivotX: 0, pivotY: 7.65, z: 1.88, armLength: 5.3, maxAngle: 0.68, speed: 1.25 }],
       portals: [], seesaws: [], pieces,
@@ -604,10 +688,20 @@ export function getLevelConfig(rawLevelNum) {
     };
   }
 
-  let tables = [{ x: 0, y: 0, z: 0, width: stageWidth, depth: 2.7, doubleDeck: isHard || lv >= 20, motion: stageMotion }];
+  const defaultTheme = lv % 2 === 0 ? 'purple' : 'wood';
+  let tables = [{ x: 0, y: 0, z: 0, width: stageWidth, depth: 2.55, doubleDeck: isHard || lv >= 20, motion: stageMotion, tableTheme: defaultTheme }];
 
   // Build available architectural archetypes based on unlocked 10-level cycles!
-  const archetypes = ['royalFacade', 'organColonnade', 'twinCitadels', 'lapisVault', 'tieredPyramid'];
+  const archetypes = [
+    'iceCandyWall',
+    'dominoTwinSkyscrapers',
+    'purpleViaductBridge',
+    'propellerTriplePier',
+    'royalFacade',
+    'organColonnade',
+    'twinCitadels',
+    'lapisVault',
+  ];
   if (hasGlass) archetypes.push('crystalGlassPalace', 'glassBridgeFort');
   if (hasRubber) archetypes.push('rubberPinballArena', 'bouncyCastle');
   if (hasTemple) archetypes.push('templeArchway', 'seesawArena');
@@ -623,7 +717,78 @@ export function getLevelConfig(rawLevelNum) {
 
   const wide = stageWidth >= 6.4;
 
-  if (arch === 'crystalGlassPalace') {
+  if (arch === 'iceCandyWall') {
+    tables[0].tableTheme = 'wood';
+    const cols = wide ? 8 : 7;
+    const sp = 0.74;
+    const sx = -((cols - 1) * sp) / 2;
+    for (let i = 0; i < cols; i++) {
+      const x = sx + i * sp;
+      addIceBlock(pieces, x, 0, 0, 0.72, 0.68, 0.72);
+      addRoyalDrum(pieces, x, 0.69, 0, 0.34, 0.66, (i + lv) % 2 === 0 ? 'purpleFleur' : 'blueCrown');
+      pieces.push({ kind: 'canister', x, y: 1.36 + 0.33, z: 0, radius: 0.33, height: 0.66, color: i % 2 === 0 ? 'yellow' : 'orange' });
+      if (i > 0 && i < cols - 1) {
+        addCrownCube(pieces, x, 2.03, 0, 0.7, 0.68, 0.7, CAN_COLORS[(i + lv) % 4 === 0 ? 5 : 4], 1);
+      }
+    }
+    addGiftBox(pieces, 0, 2.72, 0, 0.7);
+  } else if (arch === 'dominoTwinSkyscrapers') {
+    const shift = wide ? 1.56 : 1.34;
+    tables = [
+      { x: -shift, y: 0, z: -0.22, width: 2.42, depth: 1.8, doubleDeck: false, tableTheme: 'wood', motion: stageMotion },
+      { x: shift, y: 0, z: 0.28, width: 2.42, depth: 1.8, doubleDeck: false, tableTheme: 'wood', motion: stageMotion ? { ...stageMotion, phase: Math.PI } : null },
+    ];
+    const colA = lv % 2 === 0 ? 'blue' : 'purple';
+    const colB = lv % 2 === 0 ? 'gold' : 'orange';
+    addGlassBlock(pieces, -shift - 0.7, 0, -0.22, 0.68, 1.36, 0.68, 'clear');
+    addDominoBeam(pieces, -shift - 0.7, 1.37, -0.22, 0.66, 2.04, 0.66, colA);
+    for (let r = 0; r < 4; r++) addCrownCube(pieces, -shift, r * 0.69, -0.22, 0.68, 0.68, 0.68, colA, 1);
+    addDominoBeam(pieces, -shift + 0.7, 0, -0.22, 0.66, 2.04, 0.66, colA);
+    addGlassBlock(pieces, -shift + 0.7, 2.05, -0.22, 0.68, 1.36, 0.68, 'clear');
+
+    for (let r = 0; r < 4; r++) {
+      addCrownCube(pieces, shift - 0.7, r * 0.69, 0.28, 0.68, 0.68, 0.68, colB, 1);
+      addCrownCube(pieces, shift, r * 0.69, 0.28, 0.68, 0.68, 0.68, colB, 1);
+    }
+    addGlassBlock(pieces, shift + 0.7, 0, 0.28, 0.68, 1.36, 0.68, 'clear');
+    addDominoBeam(pieces, shift + 0.7, 1.37, 0.28, 0.66, 2.04, 0.66, colB);
+    addGiftBox(pieces, shift, 4 * 0.69, 0.28, 0.68);
+  } else if (arch === 'purpleViaductBridge') {
+    tables[0].tableTheme = 'purple';
+    const pXs = wide ? [-2.5, -1.25, 0, 1.25, 2.5] : [-2.2, -1.1, 0, 1.1, 2.2];
+    pXs.forEach((px, i) => {
+      addRoyalDrum(pieces, px, 0, 0, 0.35, 0.68, 'blueCrown');
+      addRoyalDrum(pieces, px, 0.69, 0, 0.35, 0.68, 'blueCrown');
+      addCrownCube(pieces, px, 1.38, 0, 0.7, 0.7, 0.7, 'purple', 1);
+      if (i === 0 || i === 4) addIceBlock(pieces, px, 2.09, 0, 0.7, 0.68, 0.7);
+    });
+    addDominoBeam(pieces, -0.58, 2.09, 0, 1.5, 0.64, 0.7, 'purple');
+    addDominoBeam(pieces, 0.58, 2.09, 0, 1.5, 0.64, 0.7, 'purple');
+    [-1.1, 0, 1.1].forEach((px, idx) => {
+      if (idx === 1) addGiftBox(pieces, px, 2.74, 0, 0.72);
+      else pieces.push({ kind: 'canister', x: px, y: 2.74 + 0.34, z: 0, radius: 0.34, height: 0.68, color: 'orange' });
+    });
+  } else if (arch === 'propellerTriplePier') {
+    tables = [
+      { x: -2.42, y: 0, z: 0, width: 1.08, depth: 1.75, doubleDeck: false, tableTheme: 'purple' },
+      { x: 0, y: 0, z: 0, width: 3.24, depth: 2.05, doubleDeck: false, tableTheme: 'purple', motion: stageMotion },
+      { x: 2.42, y: 0, z: 0, width: 1.08, depth: 1.75, doubleDeck: false, tableTheme: 'purple' },
+    ];
+    [-2.42, 2.42].forEach((px) => {
+      for (let r = 0; r < 4; r++) addIceBlock(pieces, px, r * 0.7, 0, 0.74, 0.69, 0.72);
+    });
+    addDominoBeam(pieces, -1.1, 0, 0, 0.68, 2.08, 0.7, 'orange');
+    addDominoBeam(pieces, 1.1, 0, 0, 0.68, 2.08, 0.7, 'orange');
+    addCrownCube(pieces, -0.37, 0, 0, 0.7, 0.7, 0.7, 'orange', 1);
+    addCrownCube(pieces, 0.37, 0, 0, 0.7, 0.7, 0.7, 'orange', 1);
+    addIceBlock(pieces, -0.37, 0.71, 0, 0.7, 0.68, 0.7);
+    addIceBlock(pieces, 0.37, 0.71, 0, 0.7, 0.68, 0.7);
+    addCrownCube(pieces, -0.37, 1.4, 0, 0.7, 0.69, 0.7, 'sky', 1);
+    addCrownCube(pieces, 0.37, 1.4, 0, 0.7, 0.69, 0.7, 'sky', 1);
+    [-0.74, 0, 0.74].forEach((x) => addCrownCube(pieces, x, 2.1, 0, 0.7, 0.68, 0.7, 'sky', 1));
+    addGiftBox(pieces, 0, 2.79, 0, 0.7);
+    obstacles.push({ kind: 'propeller', pivotX: 0, pivotY: 2.25, z: 1.5, poleLength: 5.6, bladeSpan: 2.1, speed: obstacleSpeed * 0.9 });
+  } else if (arch === 'crystalGlassPalace') {
     const cols = wide ? 6 : 5;
     const sp = wide ? 1.0 : 0.96;
     const sx = -((cols - 1) * sp) / 2;
@@ -774,8 +939,10 @@ export function getLevelConfig(rawLevelNum) {
   }
 
   // Smoothly escalating dynamic obstacles from Level 5+
-  if (seesaws.length === 0 && portals.length === 0 && lv >= 5 && (isHard || lv % 3 === 0)) {
-    if (lv % 6 === 0) {
+  if (obstacles.length === 0 && seesaws.length === 0 && portals.length === 0 && lv >= 5 && (isHard || lv % 3 === 0)) {
+    if (lv % 9 === 0) {
+      obstacles.push({ kind: 'propeller', pivotX: 0, pivotY: 2.25, z: 1.5, poleLength: 5.6, bladeSpan: 2.1, speed: obstacleSpeed * 0.9 });
+    } else if (lv % 6 === 0) {
       obstacles.push({ kind: 'shield', y: 1.75, z: 1.75, rangeX: 2.15, speed: obstacleSpeed, w: 1.46, h: 0.88 });
     } else {
       obstacles.push({ kind: 'hammer', pivotX: 0, pivotY: 7.75, z: 1.88, armLength: 5.35, maxAngle: 0.7, speed: obstacleSpeed * 0.92 });

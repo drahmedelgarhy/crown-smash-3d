@@ -7,7 +7,7 @@ import { sound } from '../audio/SoundEngine.js';
 
 const GRAVITY = -26;
 const SUBSTEP_DT = 1 / 120; // Fast 120Hz physics + swept CCD -> 60 FPS butter-smooth & ZERO tunneling!
-const CANNON_POS = new THREE.Vector3(0, -1.65, 6.82);
+const CANNON_POS = new THREE.Vector3(-0.22, -1.62, 5.25);
 const GROUP_SOLID = 1;
 const GROUP_PROJECTILE = 2;
 
@@ -31,6 +31,14 @@ export class GameEngine {
     this.levelConfig = null;
     this.currentStageWidth = 5.6;
     this.cannonSkin = 'giza';
+    this.heroId = 'young_pharaoh';
+    this.cannonLevel = 1;
+    this.powerMult = 1.0;
+    this.sightDots = 10;
+    this.bonusBalls = 0;
+    this.rapidFireTimer = 0;
+    this.muzzleFlashTimer = 0;
+    this.heroCheerTimer = 0;
     this.ballsLeft = 0;
     this.initialBalls = 10;
     this.totalTargets = 0;
@@ -90,7 +98,7 @@ export class GameEngine {
     // Capped at 1.5x DPR for sharp visuals AND ultra-lightweight 60 FPS on mobile/desktop!
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.08;
+    this.renderer.toneMappingExposure = 1.12;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -102,22 +110,22 @@ export class GameEngine {
 
   initScene() {
     this.scene = new THREE.Scene();
-    // Custom procedural dark-studio softbox reflections -> rich Pixar specular gloss WITHOUT white wash!
     this.envTexture = createStudioSoftboxEnv(this.renderer);
     this.scene.environment = this.envTexture;
 
-    this.camera = new THREE.PerspectiveCamera(44, 9 / 16, 0.2, 80);
-    this.baseCameraPos = new THREE.Vector3(0, 2.75, 12.6);
-    this.cameraLookAt = new THREE.Vector3(0, 1.48, 0);
+    // Close, bold front-on Pixar camera framing (towers fill ~88% width like reference video!)
+    this.camera = new THREE.PerspectiveCamera(43, 9 / 16, 0.2, 80);
+    this.baseCameraPos = new THREE.Vector3(0, 2.35, 11.15);
+    this.cameraLookAt = new THREE.Vector3(0, 1.32, 0);
     this.camera.position.copy(this.baseCameraPos);
     this.camera.lookAt(this.cameraLookAt);
 
-    // Crisp sunlit studio hemisphere + directional key + warm golden rim!
-    this.hemiLight = new THREE.HemisphereLight(0xf2f8ff, 0x455a2a, 0.72);
+    // Bright sunlit studio lighting for glossy candy-toy contrast!
+    this.hemiLight = new THREE.HemisphereLight(0xf6fbff, 0x526434, 0.82);
     this.scene.add(this.hemiLight);
 
-    this.sunLight = new THREE.DirectionalLight(0xfff5e4, 2.02);
-    this.sunLight.position.set(5.5, 12.5, 9.5);
+    this.sunLight = new THREE.DirectionalLight(0xfff7e8, 2.15);
+    this.sunLight.position.set(5.5, 12.5, 10.5);
     this.sunLight.castShadow = true;
     this.sunLight.shadow.mapSize.set(512, 512);
     this.sunLight.shadow.camera.near = 2;
@@ -130,13 +138,13 @@ export class GameEngine {
     this.sunLight.shadow.bias = -0.001;
     this.scene.add(this.sunLight);
 
-    this.rimLight = new THREE.DirectionalLight(0xffb85c, 0.62);
+    this.rimLight = new THREE.DirectionalLight(0xffca70, 0.68);
     this.rimLight.position.set(-6.5, 5.5, -5.5);
     this.scene.add(this.rimLight);
 
     const shadowCatcher = new THREE.Mesh(
       new THREE.PlaneGeometry(16, 10),
-      new THREE.ShadowMaterial({ opacity: 0.24 })
+      new THREE.ShadowMaterial({ opacity: 0.22 })
     );
     shadowCatcher.rotation.x = -Math.PI / 2;
     shadowCatcher.position.set(0, -2.58, 0);
@@ -146,7 +154,7 @@ export class GameEngine {
     this.assets = new AssetFactory();
     this.particles = new ParticleSystem(this.scene);
 
-    this.buildCannonMesh('giza');
+    this.buildCannonMesh('giza', 'young_pharaoh', 1);
 
     this.raycaster = new THREE.Raycaster();
     this.targetPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
@@ -154,23 +162,51 @@ export class GameEngine {
     this.handleResize();
   }
 
-  buildCannonMesh(skinId = 'giza') {
+  buildCannonMesh(skinId = 'giza', heroId = this.heroId || 'young_pharaoh', upgradeLevel = this.cannonLevel || 1) {
     this.cannonSkin = skinId;
+    this.heroId = heroId;
+    this.cannonLevel = upgradeLevel;
     if (this.cannonRoot) {
       this.scene.remove(this.cannonRoot);
     }
-    const cannon = this.assets.createRoyalCannonGroup(skinId);
+    const cannon = this.assets.createRoyalCannonGroup(skinId, upgradeLevel);
     this.cannonRoot = cannon.root;
     this.cannonPivot = cannon.barrelPivot;
+    this.muzzleFlash = cannon.muzzleFlash;
+
+    // Mount the 3D Pixar Egyptian Hero prominently beside & gripping the foreground Cannon!
+    const hero = this.assets.createEgyptianHeroGroup(heroId);
+    this.heroRig = hero;
+    hero.root.position.set(1.14, 0.08, 0.08);
+    hero.root.rotation.y = 0.62;
+    hero.root.scale.setScalar(1.12);
+    // Both arms visibly gripping the cannon carriage & side wheel handle!
+    hero.leftArm.rotation.y = 0.56;
+    hero.leftArm.rotation.x = -0.1;
+    hero.rightArm.rotation.y = 0.28;
+    hero.rightArm.rotation.x = -0.14;
+    this.cannonRoot.add(hero.root);
+
     this.cannonRoot.position.copy(CANNON_POS);
-    // Cleanly frames full Royal Cannon (muzzle, gem, crimson band & golden wheels!)
-    this.cannonRoot.scale.setScalar(0.8);
+    // Cleanly frames BOTH the bold Royal Cannon AND the 3D Egyptian Hero gripping it!
+    this.cannonRoot.scale.setScalar(0.76);
     this.scene.add(this.cannonRoot);
   }
 
   setCannonSkin(skinId) {
     if (this.cannonSkin === skinId) return;
-    this.buildCannonMesh(skinId);
+    this.buildCannonMesh(skinId, this.heroId, this.cannonLevel);
+  }
+
+  setLoadout({ cannonId = 'giza', heroId = 'young_pharaoh', cannonLevel = 1, powerMult = 1.0, sightDots = 10, bonusBalls = 0 } = {}) {
+    this.powerMult = powerMult;
+    this.sightDots = Math.max(8, Math.min(16, Math.round(sightDots)));
+    this.bonusBalls = bonusBalls;
+    const needsRebuild =
+      this.cannonSkin !== cannonId || this.heroId !== heroId || this.cannonLevel !== cannonLevel;
+    if (needsRebuild) {
+      this.buildCannonMesh(cannonId, heroId, cannonLevel);
+    }
   }
 
   initAimVisuals() {
@@ -198,14 +234,14 @@ export class GameEngine {
     this.reticleMesh.add(centerDot);
 
     this.arcDots = [];
-    const dotGeo = new THREE.SphereGeometry(0.062, 10, 8);
-    for (let i = 0; i < 10; i++) {
+    const dotGeo = new THREE.SphereGeometry(0.064, 10, 8);
+    for (let i = 0; i < 16; i++) {
       const m = new THREE.Mesh(
         dotGeo,
         new THREE.MeshBasicMaterial({
           color: i % 2 === 0 ? 0x00f5ff : 0xffdf4d,
           transparent: true,
-          opacity: 0.85 - i * 0.055,
+          opacity: Math.max(0.25, 0.9 - i * 0.04),
         })
       );
       this.arcDots.push(m);
@@ -279,23 +315,21 @@ export class GameEngine {
     const aspect = w / h;
     this.camera.aspect = aspect;
 
-    // Auto-frame expanded & moving stages cleanly so ALL towers stay 100% inside viewport even at peak swing!
-    const maxExtent = this.currentStageMaxHalfExtent || (this.currentStageWidth * 0.52);
-    const targetHalfWidth = Math.max(3.85, maxExtent + 0.62);
-    const baseDist = 12.6;
+    // Close, bold front-on framing so towers fill ~88% of phone width (matching reference video!)
+    const maxExtent = this.currentStageMaxHalfExtent || (this.currentStageWidth * 0.5);
+    const targetHalfWidth = Math.max(3.15, maxExtent + 0.36);
+    const baseDist = 11.15;
     const neededTanHalfVFov = targetHalfWidth / (baseDist * aspect);
     const computedVFov = THREE.MathUtils.radToDeg(2 * Math.atan(neededTanHalfVFov));
 
-    const cappedFov = Math.min(70, Math.max(43, computedVFov));
+    const cappedFov = Math.min(64, Math.max(42, computedVFov));
     this.camera.fov = cappedFov;
 
-    // If a wide moving stage on a narrow portrait phone needs even wider framing than 70deg FOV,
-    // smoothly pull the camera back instead of distorting FOV (zero edge clipping & zero fisheye!).
     const tanHalfFov = Math.tan(THREE.MathUtils.degToRad(cappedFov * 0.5));
     const neededDist = targetHalfWidth / (aspect * tanHalfFov);
-    const camZ = Math.min(16.2, Math.max(baseDist, neededDist));
+    const camZ = Math.min(15.2, Math.max(baseDist, neededDist));
     const extraZ = camZ - baseDist;
-    this.baseCameraPos.set(0, 2.75 + extraZ * 0.14, camZ);
+    this.baseCameraPos.set(0, 2.35 + extraZ * 0.12, camZ);
     this.camera.position.copy(this.baseCameraPos);
     this.camera.lookAt(this.cameraLookAt);
     this.camera.updateProjectionMatrix();
@@ -412,11 +446,15 @@ export class GameEngine {
       }
     }
     this.currentStageMaxHalfExtent = maxHalfExtent;
-    this.ballsLeft = cfg.balls;
-    this.initialBalls = cfg.balls;
+    const totalStartBalls = cfg.balls + (this.bonusBalls || 0);
+    this.ballsLeft = totalStartBalls;
+    this.initialBalls = totalStartBalls;
     this.selectedOrb = 'sniper';
     this.tacticalCounts = { ...(cfg.tactical || { split: 2, ricochet: 2, heavy: 2 }) };
     this.activeBooster = null;
+    this.rapidFireTimer = 0;
+    this.muzzleFlashTimer = 0;
+    this.heroCheerTimer = 0;
     this.clearedTargets = 0;
     this.piecesSmashedThisRun = 0;
     this.skillBonusCoins = 0;
@@ -434,29 +472,29 @@ export class GameEngine {
 
     if (cfg.theme === 'karnak') {
       this.sunLight.color.setHex(0xffda9e);
-      this.sunLight.intensity = 2.12;
+      this.sunLight.intensity = 2.18;
       this.hemiLight.color.setHex(0xffd8b5);
       this.hemiLight.groundColor.setHex(0x523916);
-      this.hemiLight.intensity = 0.7;
+      this.hemiLight.intensity = 0.78;
     } else if (cfg.theme === 'nubia') {
       this.sunLight.color.setHex(0xfff7e6);
-      this.sunLight.intensity = 2.08;
+      this.sunLight.intensity = 2.15;
       this.hemiLight.color.setHex(0xd8f6ff);
       this.hemiLight.groundColor.setHex(0x6b5228);
-      this.hemiLight.intensity = 0.74;
+      this.hemiLight.intensity = 0.82;
     } else {
-      this.sunLight.color.setHex(0xfff5e4);
-      this.sunLight.intensity = 2.04;
-      this.hemiLight.color.setHex(0xf0f8ff);
-      this.hemiLight.groundColor.setHex(0x425924);
-      this.hemiLight.intensity = 0.72;
+      this.sunLight.color.setHex(0xfff7e8);
+      this.sunLight.intensity = 2.15;
+      this.hemiLight.color.setHex(0xf4fbff);
+      this.hemiLight.groundColor.setHex(0x4c6230);
+      this.hemiLight.intensity = 0.82;
     }
 
-    // 1. Static OR Dynamic Moving Stages (Lv 51+ Gliding, Waving & Twin Counter-Moving Platforms!)
+    // 1. Static OR Dynamic Moving Stages (with wood / purple-gold / gold Royal Table Themes!)
     (cfg.tables || []).forEach((tb) => {
       const thickness = 0.36;
       const isMoving = Boolean(tb.motion);
-      const mesh = this.assets.createWoodenTableGroup(tb.width, tb.depth, thickness, tb.doubleDeck, isMoving);
+      const mesh = this.assets.createWoodenTableGroup(tb.width, tb.depth, thickness, tb.doubleDeck, isMoving, tb.tableTheme || 'wood');
       mesh.position.set(tb.x, tb.y, tb.z);
       this.scene.add(mesh);
 
@@ -737,6 +775,58 @@ export class GameEngine {
       };
       colorHex = cmap[p.color] || 0xffcc22;
       if (this.levelConfig.mode === 'hunt') isMissionTarget = false;
+    } else if (p.kind === 'crownCube') {
+      mesh = this.assets.createCrownCubeMesh(p.w, p.h, p.d, p.color || 'orange');
+      body = new CANNON.Body({
+        mass: 1.55,
+        material: this.matPiece,
+        shape: new CANNON.Box(new CANNON.Vec3(p.w / 2, p.h / 2, p.d / 2)),
+        linearDamping: 0.09,
+        angularDamping: 0.2,
+        sleepSpeedLimit: 0.28,
+        sleepTimeLimit: 0.35,
+      });
+      const cmap = { orange: 0xff6e0a, blue: 0x1c6cff, sky: 0x42a2ff, gold: 0xffbe18, purple: 0x8a22f5, red: 0xea1d38 };
+      colorHex = cmap[p.color] || 0xff6e0a;
+      hp = p.hp || 1;
+    } else if (p.kind === 'dominoBeam') {
+      mesh = this.assets.createCrownCubeMesh(p.w, p.h, p.d, p.color || 'blue');
+      body = new CANNON.Body({
+        mass: 2.05,
+        material: this.matPiece,
+        shape: new CANNON.Box(new CANNON.Vec3(p.w / 2, p.h / 2, p.d / 2)),
+        linearDamping: 0.08,
+        angularDamping: 0.16,
+        sleepSpeedLimit: 0.28,
+        sleepTimeLimit: 0.35,
+      });
+      const cmap = { orange: 0xff6e0a, blue: 0x1c6cff, gold: 0xffbe18, purple: 0x8a22f5 };
+      colorHex = cmap[p.color] || 0x1c6cff;
+    } else if (p.kind === 'iceBlock') {
+      mesh = this.assets.createIceBlockMesh(p.w, p.h, p.d);
+      body = new CANNON.Body({
+        mass: 1.0,
+        material: this.matPiece,
+        shape: new CANNON.Box(new CANNON.Vec3(p.w / 2, p.h / 2, p.d / 2)),
+        linearDamping: 0.08,
+        angularDamping: 0.18,
+        sleepSpeedLimit: 0.28,
+        sleepTimeLimit: 0.35,
+      });
+      colorHex = 0x24ccff;
+      hp = 1;
+    } else if (p.kind === 'royalDrum') {
+      mesh = this.assets.createRoyalDrumMesh(p.radius, p.height, p.variant || 'blueCrown');
+      body = new CANNON.Body({
+        mass: 1.38,
+        material: this.matPiece,
+        shape: new CANNON.Cylinder(p.radius, p.radius, p.height, 14),
+        linearDamping: 0.09,
+        angularDamping: 0.19,
+        sleepSpeedLimit: 0.28,
+        sleepTimeLimit: 0.35,
+      });
+      colorHex = p.variant === 'purpleFleur' ? 0x8b1cf2 : 0x2260e8;
     } else if (p.kind === 'pharaohStone' || p.kind === 'crownBlock') {
       mesh = this.assets.createPharaohStoneMesh(p.w, p.h, p.d);
       body = new CANNON.Body({
@@ -943,7 +1033,6 @@ export class GameEngine {
           sound.playRubberBounce(Math.min(1.25, relVel / 9));
           this.particles.burstPortalFlash(hitPos, target.colorHex);
           if (isProjectile) {
-            // Super pinball ricochet boost into surrounding pieces!
             ev.body.velocity.scale(1.16, ev.body.velocity);
             ev.body.velocity.y = Math.max(ev.body.velocity.y, 4.2);
             this.wakeNearby(body.position, 3.8);
@@ -970,15 +1059,22 @@ export class GameEngine {
         this.detonateTNT(target);
       } else if (target.kind === 'scarabTarget' && (isProjectile || relVel > 4.8)) {
         this.collectScarabTarget(target);
-      } else if ((target.kind === 'glassBottle' || target.kind === 'glassBlock') && (isProjectile || isObstacle || relVel > 4.4)) {
+      } else if ((target.kind === 'glassBottle' || target.kind === 'glassBlock' || target.kind === 'iceBlock') && (isProjectile || isObstacle || relVel > 4.6)) {
         this.shatterGlassBottle(target);
       } else if (target.kind === 'crystalPrism' && (isProjectile || relVel > 6.5)) {
         this.detonateCrystalPrism(target);
-      } else if ((target.kind === 'pharaohStone' || target.kind === 'crownBlock') && (isProjectile || isObstacle || relVel > 10.5)) {
+      } else if (
+        (target.kind === 'pharaohStone' || target.kind === 'crownBlock' || (target.kind === 'crownCube' && target.hp > 1)) &&
+        (isProjectile || isObstacle || relVel > 10.5)
+      ) {
         const now = this.elapsed;
         if (now - target.lastDamageTime > 0.14) {
           target.lastDamageTime = now;
-          const dmg = isProjectile && (otherData.mode === 'heavy' || otherData.mode === 'mega' || otherData.mode === 'star' || otherData.mode === 'rocket') ? 2 : 1;
+          const heavyBonus = this.cannonLevel >= 20 ? 2 : 1;
+          const dmg =
+            isProjectile && (otherData.mode === 'heavy' || otherData.mode === 'mega' || otherData.mode === 'star' || otherData.mode === 'rocket')
+              ? 2
+              : heavyBonus;
           this.damagePharaohStone(target, dmg);
         }
       }
@@ -1006,6 +1102,24 @@ export class GameEngine {
       body.userData = { type: 'obstacle', kind: 'hammer' };
       this.world.addBody(body);
       this.obstacles.push({ kind: 'hammer', cfg: obs, mesh: pivot, body });
+    } else if (obs.kind === 'propeller') {
+      const { root, rotor } = this.assets.createPropellerObstacleGroup(obs.poleLength || 5.6, obs.bladeSpan || 2.1);
+      root.position.set(obs.pivotX || 0, obs.pivotY || 2.25, obs.z || 1.5);
+      this.scene.add(root);
+
+      const bladeHalfLen = (obs.bladeSpan || 2.1) + 0.18;
+      const body = new CANNON.Body({
+        mass: 0,
+        type: CANNON.Body.KINEMATIC,
+        material: this.matObstacle,
+        collisionFilterGroup: GROUP_SOLID,
+        collisionFilterMask: GROUP_SOLID | GROUP_PROJECTILE,
+        shape: new CANNON.Box(new CANNON.Vec3(bladeHalfLen, 0.36, 0.3)),
+        position: new CANNON.Vec3(obs.pivotX || 0, obs.pivotY || 2.25, obs.z || 1.5),
+      });
+      body.userData = { type: 'obstacle', kind: 'propeller' };
+      this.world.addBody(body);
+      this.obstacles.push({ kind: 'propeller', cfg: obs, mesh: root, rotor, body });
     } else if (obs.kind === 'shield') {
       const mesh = this.assets.createMovingShieldMesh(obs.w, obs.h, 0.36);
       mesh.position.set(0, obs.y, obs.z);
@@ -1139,8 +1253,12 @@ export class GameEngine {
     const dist = muzzle.distanceTo(this.aimTarget);
     const totalT = this.getFlightTime(dist, mode);
 
+    const activeDots = Math.min(this.arcDots.length, Math.max(8, this.sightDots || 10));
     for (let i = 0; i < this.arcDots.length; i++) {
-      const f = (i + 1) / (this.arcDots.length + 1);
+      const visible = i < activeDots;
+      this.arcDots[i].visible = visible;
+      if (!visible) continue;
+      const f = (i + 1) / (activeDots + 1);
       const t = totalT * f;
       const px = muzzle.x + vel.x * t;
       const py = muzzle.y + vel.y * t + (mode === 'rocket' ? 0 : 0.5 * GRAVITY * t * t);
@@ -1152,8 +1270,9 @@ export class GameEngine {
   tryShoot() {
     if (this.fireCooldown > 0 || this.outcome) return;
 
+    const isRapidActive = this.rapidFireTimer > 0;
     const isBooster = Boolean(this.activeBooster);
-    const mode = isBooster ? this.activeBooster : this.selectedOrb;
+    const mode = isBooster ? this.activeBooster : isRapidActive ? 'infinity' : this.selectedOrb;
 
     if (isBooster) {
       const ok = this.callbacks.onConsumeBooster ? this.callbacks.onConsumeBooster(mode) : true;
@@ -1163,7 +1282,11 @@ export class GameEngine {
         return;
       }
       this.activeBooster = null;
-    } else {
+      if (mode === 'infinity') {
+        // Video-authentic ∞ Rapid-Fire Mode: 4.5 seconds of FREE rapid-fire rainbow orbs!
+        this.rapidFireTimer = 4.5;
+      }
+    } else if (!isRapidActive) {
       if (this.ballsLeft <= 0) return;
       if (mode !== 'sniper') {
         if ((this.tacticalCounts[mode] || 0) <= 0) {
@@ -1179,18 +1302,19 @@ export class GameEngine {
       this.ballsLeft -= 1;
     }
 
-    this.fireCooldown = 0.22;
+    this.fireCooldown = isRapidActive || mode === 'infinity' ? 0.13 : 0.21;
     this.outOfBallsTimer = 0;
 
-    if (mode === 'infinity') {
+    if (mode === 'infinity' && !isRapidActive) {
+      // Immediate celebratory 3-shot burst when activating ∞, followed by free rapid-fire taps!
       const baseTarget = this.aimTarget.clone();
-      [0, -0.32, 0.32].forEach((offsetX, i) => {
+      [0, -0.34, 0.34].forEach((offsetX, i) => {
         setTimeout(() => {
           if (this.outcome) return;
           const t = baseTarget.clone();
           t.x += offsetX;
           this.fireProjectile(t, 'infinity');
-        }, i * 90);
+        }, i * 85);
       });
     } else {
       this.fireProjectile(this.aimTarget.clone(), mode);
@@ -1210,7 +1334,7 @@ export class GameEngine {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     geo.setIndex(indices);
-    const mat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false });
+    const mat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.54, side: THREE.DoubleSide, depthWrite: false });
     const mesh = new THREE.Mesh(geo, mat);
     mesh.frustumCulled = false;
     this.scene.add(mesh);
@@ -1251,21 +1375,22 @@ export class GameEngine {
     }
 
     const dir = vel.clone().normalize();
-    // Sleeker, smaller precision balls!
     const radius = customRadius || (
-      mode === 'mega' ? 0.48
-      : mode === 'heavy' ? 0.34
-      : mode === 'star' ? 0.34
+      mode === 'mega' ? 0.5
+      : mode === 'heavy' ? 0.35
+      : mode === 'star' ? 0.35
       : mode === 'rocket' ? 0.28
-      : 0.27
+      : 0.29
     );
-    const mass =
-      mode === 'mega' ? 16.0
-      : mode === 'heavy' ? 11.0
-      : mode === 'star' ? 4.4
-      : mode === 'rocket' ? 3.5
-      : customRadius ? 2.4
-      : 3.3;
+    const pMult = this.powerMult || 1.0;
+    const baseMass =
+      mode === 'mega' ? 16.5
+      : mode === 'heavy' ? 11.2
+      : mode === 'star' ? 4.6
+      : mode === 'rocket' ? 3.8
+      : customRadius ? 2.5
+      : 3.5;
+    const mass = baseMass * pMult;
 
     const mesh = this.assets.createProjectileMesh(mode, radius);
     mesh.position.copy(muzzle);
@@ -1279,7 +1404,7 @@ export class GameEngine {
       collisionFilterMask: GROUP_SOLID | GROUP_PROJECTILE,
       shape: new CANNON.Sphere(radius),
       position: new CANNON.Vec3(muzzle.x, muzzle.y, muzzle.z),
-      linearDamping: 0.0, // ZERO air drag for pinpoint click accuracy!
+      linearDamping: 0.0,
     });
     if (mode === 'rocket') body.allowSleep = false;
     body.velocity.set(vel.x, vel.y, vel.z);
@@ -1292,9 +1417,10 @@ export class GameEngine {
       : mode === 'star' ? 0xff62e5
       : mode === 'split' ? 0x26f588
       : mode === 'ricochet' ? 0xff425c
+      : mode === 'infinity' ? 0xff52c8
       : mode === 'heavy' ? 0xffd233
-      : 0x38f2ff;
-    const ribbonData = this.createTrailRibbon(ribbonColor, mode === 'mega' ? 0.26 : 0.13);
+      : 0xffd447;
+    const ribbonData = this.createTrailRibbon(ribbonColor, mode === 'mega' ? 0.28 : 0.16);
 
     const proj = {
       mesh,
@@ -1317,7 +1443,7 @@ export class GameEngine {
 
     body.addEventListener('collide', (ev) => {
       proj.hasCollided = true;
-      this.wakeNearby(body.position, mode === 'mega' ? 3.8 : mode === 'heavy' ? 3.2 : 2.3);
+      this.wakeNearby(body.position, mode === 'mega' ? 4.0 : mode === 'heavy' ? 3.4 : 2.5);
       this.seesaws.forEach((s) => s.plankBody.wakeUp());
 
       const otherType = ev.body.userData ? ev.body.userData.type : '';
@@ -1334,7 +1460,7 @@ export class GameEngine {
       if ((mode === 'star' || mode === 'rocket') && !proj.exploded) {
         proj.exploded = true;
         const pos = new THREE.Vector3(body.position.x, body.position.y, body.position.z);
-        this.applyRadialBlast(pos, mode === 'rocket' ? 2.85 : 2.45, mode === 'rocket' ? 21 : 17, true);
+        this.applyRadialBlast(pos, mode === 'rocket' ? 2.95 : 2.55, (mode === 'rocket' ? 21 : 17) * pMult, true);
         proj.age = 99;
       }
     });
@@ -1343,8 +1469,13 @@ export class GameEngine {
     this.projectiles.push(proj);
 
     if (!customOrigin) {
-      this.cannonRecoil = mode === 'mega' || mode === 'rocket' || mode === 'heavy' ? 0.36 : 0.24;
-      this.shakeAmount = Math.max(this.shakeAmount, mode === 'mega' ? 0.12 : 0.05);
+      this.cannonRecoil = mode === 'mega' || mode === 'rocket' || mode === 'heavy' ? 0.38 : 0.26;
+      this.muzzleFlashTimer = 0.13;
+      if (this.muzzleFlash) {
+        this.muzzleFlash.visible = true;
+        this.muzzleFlash.rotation.z = Math.random() * Math.PI * 2;
+      }
+      this.shakeAmount = Math.max(this.shakeAmount, mode === 'mega' ? 0.12 : 0.055);
       this.particles.burstMuzzle(muzzle, dir);
       sound.playCannonFire(mode);
       if (mode === 'split' && this.callbacks.onSplitPrompt) {
@@ -1588,7 +1719,7 @@ export class GameEngine {
           this.smashGiftBox(t);
           continue;
         }
-        if ((t.kind === 'glassBottle' || t.kind === 'glassBlock') && dist < radius * 0.9) {
+        if ((t.kind === 'glassBottle' || t.kind === 'glassBlock' || t.kind === 'iceBlock') && dist < radius * 0.9) {
           this.shatterGlassBottle(t);
           continue;
         }
@@ -1622,6 +1753,7 @@ export class GameEngine {
     sound.playPieceCleared();
 
     if (this.recentClears === 4 || this.recentClears === 7 || this.recentClears === 10) {
+      this.heroCheerTimer = 0.7;
       const key = this.recentClears >= 10 ? 'comboLegend' : this.recentClears >= 7 ? 'comboSmash' : 'comboGreat';
       if (this.callbacks.onComboKey) this.callbacks.onComboKey(key);
     }
@@ -1633,6 +1765,7 @@ export class GameEngine {
     if (this.clearedTargets >= this.totalTargets) {
       this.outcome = 'won';
       this.slowMoTimer = 0.6;
+      this.heroCheerTimer = 1.6;
       if (this.bossGroup) {
         this.particles.burstExplosion(new THREE.Vector3(0, 2.4, 0.4), 1.4, 0xffd233);
         this.bossGroup.visible = false;
@@ -1690,6 +1823,7 @@ export class GameEngine {
         selectedOrb: this.selectedOrb,
         tacticalCounts: { ...this.tacticalCounts },
         activeBooster: this.activeBooster,
+        rapidFireLeft: Math.max(0, this.rapidFireTimer),
       });
     }
   }
@@ -1780,6 +1914,13 @@ export class GameEngine {
         obs.body.position.set(hx, hy, z);
         obs.body.quaternion.setFromAxisAngle(new CANNON.Vec3(0, 0, 1), angle);
         obs.body.velocity.set(Math.cos(angle) * armLength * angVel, Math.sin(angle) * armLength * angVel, 0);
+      } else if (obs.kind === 'propeller') {
+        const speed = obs.cfg.speed || 1.35;
+        const angle = simTime * speed + 0.65;
+        if (obs.rotor) obs.rotor.rotation.z = angle;
+        obs.body.position.set(obs.cfg.pivotX || 0, obs.cfg.pivotY || 2.25, obs.cfg.z || 1.5);
+        obs.body.quaternion.setFromAxisAngle(new CANNON.Vec3(0, 0, 1), angle);
+        obs.body.angularVelocity.set(0, 0, speed);
       } else if (obs.kind === 'shield') {
         const { y, z, rangeX, speed } = obs.cfg;
         const sx = Math.sin(simTime * speed) * rangeX;
@@ -2118,6 +2259,45 @@ export class GameEngine {
     this.cannonPivot.position.z = this.cannonRecoil;
     this.cannonPivot.scale.set(1 + this.cannonRecoil * 0.32, 1 + this.cannonRecoil * 0.32, 1 - this.cannonRecoil * 0.38);
 
+    // 3D Muzzle Fire Flash decay (bright golden burst for 0.13s on every shot!)
+    if (this.muzzleFlashTimer > 0) {
+      this.muzzleFlashTimer = Math.max(0, this.muzzleFlashTimer - rawDt);
+      if (this.muzzleFlash) {
+        const u = this.muzzleFlashTimer / 0.13;
+        this.muzzleFlash.visible = u > 0;
+        const sc = 0.65 + u * 0.72;
+        this.muzzleFlash.scale.set(sc, sc, sc * 1.15);
+      }
+    }
+
+    // ∞ Rapid-Fire Countdown
+    if (this.rapidFireTimer > 0) {
+      const prevSec = Math.ceil(this.rapidFireTimer);
+      this.rapidFireTimer = Math.max(0, this.rapidFireTimer - rawDt);
+      if (Math.ceil(this.rapidFireTimer) !== prevSec) {
+        this.notifyHud();
+      }
+    }
+
+    // Animate 3D Pixar Egyptian Hero gripping & steering the Cannon!
+    if (this.heroRig) {
+      const breath = Math.sin(this.elapsed * 3.1) * 0.032;
+      let cheerJump = 0;
+      let armCheer = 0;
+      if (this.heroCheerTimer > 0) {
+        this.heroCheerTimer = Math.max(0, this.heroCheerTimer - rawDt);
+        cheerJump = Math.abs(Math.sin(this.elapsed * 11.5)) * 0.24;
+        armCheer = 0.85;
+      }
+      this.heroRig.bodyRig.position.y = breath + cheerJump;
+      this.heroRig.bodyRig.position.z = this.cannonRecoil * 0.42;
+      this.heroRig.bodyRig.rotation.z = THREE.MathUtils.lerp(this.heroRig.bodyRig.rotation.z, -this.cannonYaw * 0.28, 0.2);
+      this.heroRig.bodyRig.rotation.x = -this.cannonRecoil * 0.42;
+      this.heroRig.headGroup.rotation.y = THREE.MathUtils.lerp(this.heroRig.headGroup.rotation.y, this.cannonYaw * 0.55 - 0.18, 0.2);
+      this.heroRig.headGroup.rotation.x = THREE.MathUtils.lerp(this.heroRig.headGroup.rotation.x, this.cannonPitch * 0.45, 0.2);
+      this.heroRig.rightArm.rotation.x = THREE.MathUtils.lerp(this.heroRig.rightArm.rotation.x, -0.16 + armCheer, 0.22);
+    }
+
     if (this.aimGroup.visible) {
       this.reticleMesh.scale.setScalar(1 + Math.sin(this.elapsed * 12) * 0.08);
     }
@@ -2136,7 +2316,7 @@ export class GameEngine {
 
     this.particles.update(dt);
 
-    if (!this.outcome && this.ballsLeft <= 0) {
+    if (!this.outcome && this.ballsLeft <= 0 && this.rapidFireTimer <= 0) {
       const stillActive = this.projectiles.some((p) => p.age < 1.6) || anyTargetMoving;
       this.outOfBallsTimer += rawDt;
       if ((!stillActive && this.outOfBallsTimer > 0.9) || this.outOfBallsTimer > 3.6) {
