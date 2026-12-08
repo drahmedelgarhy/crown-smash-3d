@@ -31,7 +31,6 @@ const screens = {
 const appFrame = document.getElementById('app-frame');
 const flyingCoinsLayer = document.getElementById('flying-coins-layer');
 const rewardToast = document.getElementById('reward-toast');
-const worldFxLayer = document.getElementById('world-fx-layer');
 
 const loadingBarFill = document.getElementById('loading-bar-fill');
 const lobbyCoins = document.getElementById('lobby-coins');
@@ -65,7 +64,6 @@ const gameWorldSub = document.getElementById('game-world-sub');
 const gameProgressFill = document.getElementById('game-progress-fill');
 const movingStagePill = document.getElementById('moving-stage-pill');
 const splitAirPrompt = document.getElementById('split-air-prompt');
-const comboBanner = document.getElementById('combo-banner');
 const boosterActiveBanner = document.getElementById('booster-active-banner');
 
 // Panels & Modals
@@ -98,7 +96,6 @@ let mapPageStart = 1;
 let lastHud = null;
 let settingsInGame = false;
 let fireworksRaf = null;
-let comboTimer = null;
 let toastTimer = null;
 
 function getDiffLabelKey(cfg) {
@@ -157,25 +154,6 @@ function spawnFlyingCoins(originX, originY, count = 8, iconSrc = './assets/icons
       targetBtn.classList.add('coin-bump');
     }, 450);
   }
-}
-
-function spawnWorldPopup({ x, y, kind, text }) {
-  if (!worldFxLayer) return;
-  const el = document.createElement('div');
-  el.className = `world-fx-pop fx-${kind}`;
-
-  if (kind === 'glass') el.textContent = t('fxGlass');
-  else if (kind === 'bounce') el.textContent = t('fxBounce');
-  else if (kind === 'boom') el.textContent = t('fxBoom');
-  else if (kind === 'gift') el.textContent = `${t('fxGift')} ${text || '+150'}`;
-  else el.textContent = text || '';
-
-  const clampedX = Math.max(58, Math.min(appFrame.clientWidth - 58, x));
-  const clampedY = Math.max(115, Math.min(appFrame.clientHeight - 130, y));
-  el.style.left = `${clampedX}px`;
-  el.style.top = `${clampedY}px`;
-  worldFxLayer.appendChild(el);
-  setTimeout(() => el.remove(), 980);
 }
 
 // ==================== MULTI-LANGUAGE & RTL ENGINE ====================
@@ -242,7 +220,6 @@ function showScreen(name) {
   if (name === 'lobby') {
     stopFireworks();
     splitAirPrompt.classList.add('hidden');
-    if (worldFxLayer) worldFxLayer.innerHTML = '';
     if (engine) engine.stop();
     refreshLobbyUI();
   }
@@ -276,14 +253,10 @@ function ensureEngine() {
     onSplitPrompt: (show) => {
       splitAirPrompt.classList.toggle('hidden', !show);
     },
-    onWorldPopup: (info) => spawnWorldPopup(info),
     onGiftBoxSmashed: (screenPos, bonus) => {
       store.addCoins(bonus);
       spawnFlyingCoins(screenPos.x, screenPos.y, 9);
     },
-    onSkillShot: (i18nKey) => showComboBanner(t(i18nKey)),
-    onComboKey: (i18nKey) => showComboBanner(t(i18nKey)),
-    onFloatingText: (text) => showComboBanner(text),
     onLevelWin: (res) => {
       const reward = store.recordLevelWin(
         res.levelId,
@@ -375,7 +348,6 @@ function startLevel(rawLevelNum, startBooster = null) {
     m && m.classList.add('hidden')
   );
   splitAirPrompt.classList.add('hidden');
-  if (worldFxLayer) worldFxLayer.innerHTML = '';
   stopFireworks();
 
   activeLevelId = levelNum;
@@ -464,16 +436,6 @@ function refreshBoosterBadges() {
     const btn = document.querySelector(`.booster-btn[data-booster="${k}"]`);
     if (btn) btn.classList.toggle('empty', (b[k] || 0) <= 0);
   });
-}
-
-function showComboBanner(text) {
-  clearTimeout(comboTimer);
-  comboBanner.textContent = text;
-  comboBanner.classList.remove('hidden');
-  comboBanner.style.animation = 'none';
-  void comboBanner.offsetWidth;
-  comboBanner.style.animation = '';
-  comboTimer = setTimeout(() => comboBanner.classList.add('hidden'), 1050);
 }
 
 // ==================== LOBBY REFRESH ====================
@@ -815,15 +777,25 @@ const SHOP_ITEMS = [
   { id: 'bundle', icon: './assets/icons/ico_chest.png', titleKey: 'shopBundleTitle', descKey: 'shopBundleDesc', cost: 1100, qty: 2 },
 ];
 
+function getCannonEvolutionLabel(totalLv) {
+  const isAr = (store.state.lang || 'ar') === 'ar';
+  if (totalLv >= 35) return isAr ? '★★★★ التطوير IV • الهالة الأسطورية' : '★★★★ Tier IV • Solar Halo';
+  if (totalLv >= 20) return isAr ? '★★★ التطوير III • قضبان الطاقة (Lv 35 ← هالة)' : '★★★ Tier III • Power Rails (Lv 35 → Halo)';
+  if (totalLv >= 10) return isAr ? '★★ التطوير II • أجنحة ذهبية (Lv 20 ← قضبان)' : '★★ Tier II • Gold Wings (Lv 20 → Rails)';
+  return isAr ? '★ التطوير I • كلاسيك (Lv 10 ← أجنحة ذهبية)' : '★ Tier I • Classic (Lv 10 → Gold Wings)';
+}
+
 function renderShop() {
   const container = document.getElementById('shop-list');
   container.innerHTML = '';
+
+  if (shopSubTab !== 'boosters') shopSubTab = 'cannons';
 
   document.querySelectorAll('.shop-subtab').forEach((tab) => {
     tab.classList.toggle('active', tab.dataset.shoptab === shopSubTab);
   });
 
-  // TAB 1: 5 UPGRADEABLE CANNONS (LV 1-50 across Power / Aim / Charge!)
+  // TAB 1: 5 EVOLVING 3D CANNONS (LV 1-50 across Power / Aim / Charge with 4 Visual 3D Tiers!)
   if (shopSubTab === 'cannons') {
     CANNON_SKINS.forEach((skin) => {
       const owned = store.state.ownedCannons.includes(skin.id);
@@ -851,6 +823,7 @@ function renderShop() {
           { key: 'charge', label: t('trackCharge'), lv: up.charge, max: 16 },
         ];
         tracksHtml = `
+          <div class="evo-tier-pill">${getCannonEvolutionLabel(up.totalLevel)}</div>
           <div class="upgrade-tracks-grid">
             ${tracks
               .map((tr) => {
@@ -926,59 +899,7 @@ function renderShop() {
     return;
   }
 
-  // TAB 2: 4 UNLOCKABLE EGYPTIAN HEROES (Visibly Holding & Steering the 3D Cannon!)
-  if (shopSubTab === 'heroes') {
-    HERO_CATALOG.forEach((hero) => {
-      const owned = store.state.ownedHeroes.includes(hero.id);
-      const equipped = store.state.equippedHero === hero.id;
-      const curIcon = hero.currency === 'diamonds' ? './assets/icons/icon_diamond.png' : './assets/icons/ico_coin.png';
-
-      const card = document.createElement('div');
-      card.className = `arsenal-card ${equipped ? 'is-equipped' : ''}`;
-
-      let actionHtml = '';
-      if (equipped) {
-        actionHtml = `<span class="btn-equipped">${t('equipped')}</span>`;
-      } else if (owned) {
-        actionHtml = `<button class="btn-glossy-blue shop-buy-btn">${t('equipBtn')}</button>`;
-      } else {
-        actionHtml = `<button class="btn-glossy-green shop-buy-btn">${hero.cost.toLocaleString()} <img src="${curIcon}" alt="" class="btn-coin-tiny" /></button>`;
-      }
-
-      card.innerHTML = `
-        <div class="arsenal-top">
-          <div class="arsenal-left">
-            <img src="${hero.icon}" alt="" class="medallion-thumb hero-thumb" />
-            <div>
-              <div class="shop-title">${t(hero.nameKey)}</div>
-              <div class="shop-desc">${t(hero.descKey)}</div>
-              <span class="perk-chip">★ ${t(hero.perkKey)}</span>
-            </div>
-          </div>
-          ${actionHtml}
-        </div>
-      `;
-
-      const btn = card.querySelector('button');
-      if (btn) {
-        btn.addEventListener('click', () => {
-          if (store.buyOrEquipHero(hero.id)) {
-            sound.playGiftOpen();
-            syncEngineLoadout();
-            refreshLobbyUI();
-            renderShop();
-          } else {
-            sound.playLoseJingle();
-          }
-        });
-      }
-
-      container.appendChild(card);
-    });
-    return;
-  }
-
-  // TAB 3: BOOSTERS + FREE GOLD & NILE DIAMOND DROPS
+  // TAB 2: BOOSTERS + FREE GOLD & NILE DIAMOND DROPS
   const bonusRow = document.createElement('div');
   bonusRow.className = 'shop-item';
   bonusRow.innerHTML = `
@@ -1928,7 +1849,7 @@ function bindUIEvents() {
     showScreen('lobby');
   });
 
-  // Expose debug helper on window for visual verification screenshots only (zero side effects)
+  // Expose debug helper on window for visual & performance verification only (zero side effects)
   window.__egyDebug = {
     startLevel,
     openTab,
@@ -1940,6 +1861,23 @@ function bindUIEvents() {
     openWinModal,
     renderScenicMap,
     store,
+    getEngine: () => engine,
+    setCannonLevelForDebug: (lv, skinId = null) => {
+      if (!engine) return;
+      engine.buildCannonMesh(skinId || engine.cannonSkin, lv);
+    },
+    aimAtNorm: (nx, ny) => {
+      if (!engine) return;
+      const rect = engine.renderer.domElement.getBoundingClientRect();
+      engine.updateAimFromClient(rect.left + rect.width * nx, rect.top + rect.height * ny);
+      engine.aimGroup.visible = true;
+    },
+    fireAtNorm: (nx, ny) => {
+      if (!engine) return;
+      const rect = engine.renderer.domElement.getBoundingClientRect();
+      engine.updateAimFromClient(rect.left + rect.width * nx, rect.top + rect.height * ny);
+      engine.tryShoot();
+    },
   };
 }
 
