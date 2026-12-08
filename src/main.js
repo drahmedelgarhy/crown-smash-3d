@@ -7,18 +7,18 @@ import { LANGUAGES, createTranslator } from './i18n/Translations.js';
 
 const t = createTranslator(() => store.state.lang);
 
-// 10 Cleanly Spaced Stepping-Stone Coordinates tracing the painted winding road in egy_map_road.jpg!
+// 10 Cleanly Spaced Medallion Coordinates calibrated dead-center on the new clean winding golden road in egy_map_road.jpg!
 const ROAD_SPOTS = [
-  { x: 50.0, y: 80.2, cpX: 65, cpY: 79 },
-  { x: 70.5, y: 74.6, cpX: 78, cpY: 71 },
-  { x: 75.5, y: 66.8, cpX: 65, cpY: 63 },
-  { x: 50.5, y: 63.6, cpX: 37, cpY: 63 },
-  { x: 26.8, y: 60.6, cpX: 43, cpY: 51 },
-  { x: 30.2, y: 44.2, cpX: 37, cpY: 40 },
-  { x: 49.0, y: 38.0, cpX: 60, cpY: 36 },
-  { x: 66.8, y: 32.4, cpX: 52, cpY: 27 },
-  { x: 34.5, y: 29.4, cpX: 39, cpY: 23 },
-  { x: 51.5, y: 22.4 },
+  { x: 58.0, y: 86.8, cpX: 52, cpY: 84 },
+  { x: 47.0, y: 80.2, cpX: 56, cpY: 77 },
+  { x: 60.5, y: 73.6, cpX: 43, cpY: 70 },
+  { x: 26.8, y: 64.8, cpX: 28, cpY: 59 },
+  { x: 35.0, y: 54.4, cpX: 41, cpY: 49.5 },
+  { x: 44.5, y: 45.2, cpX: 58, cpY: 42 },
+  { x: 67.5, y: 37.2, cpX: 55, cpY: 33 },
+  { x: 38.5, y: 30.8, cpX: 49, cpY: 27.5 },
+  { x: 58.0, y: 25.4, cpX: 52, cpY: 22.2 },
+  { x: 47.0, y: 19.6 },
 ];
 
 // ==================== DOM ELEMENTS ====================
@@ -320,6 +320,19 @@ function openPreLevelModal(rawLevelNum, silent = false) {
 
   document.getElementById('prelevel-title').textContent = `${t('levelLabel')} ${levelNum.toLocaleString()}`;
 
+  const preCard = document.getElementById('prelevel-card');
+  const multBadge = document.getElementById('prelevel-reward-mult');
+  if (preCard) {
+    preCard.classList.toggle('theme-superhard', Boolean(cfg.superHard));
+    preCard.classList.toggle('theme-hard', !cfg.superHard && cfg.difficulty === 'hard');
+  }
+  if (multBadge) {
+    const isBoss = Boolean(cfg.superHard);
+    const isHard = cfg.difficulty === 'hard';
+    multBadge.classList.toggle('hidden', !isBoss && !isHard);
+    multBadge.textContent = isBoss ? 'x5' : 'x3';
+  }
+
   const diffBadge = document.getElementById('prelevel-diff-badge');
   diffBadge.textContent = t(getDiffLabelKey(cfg));
   diffBadge.className = `prelevel-diff-badge ${cfg.superHard ? 'superHard' : cfg.difficulty || 'normal'}`;
@@ -500,6 +513,167 @@ function refreshLobbyUI() {
   refreshSettingsButtons();
 }
 
+// ==================== 3D PIXAR CARTOON SVG MEDALLION, MECHANIC BADGE & 3D STAR BUILDERS ====================
+const MEDALLION_PALETTES = {
+  done: {
+    depth: '#084a10',
+    innerRim: '#0a5e14',
+    domeTop: '#a6ff66',
+    domeMid: '#24c429',
+    domeBot: '#0d7315',
+    bounce: '#b8ff7a',
+    stroke: '#063d0b',
+    txtTop: '#ffffff',
+    txtBot: '#e3ffd4',
+  },
+  normal: {
+    depth: '#08256e',
+    innerRim: '#0b3496',
+    domeTop: '#8ae8ff',
+    domeMid: '#1f7aff',
+    domeBot: '#0d3ca8',
+    bounce: '#78e6ff',
+    stroke: '#072266',
+    txtTop: '#ffffff',
+    txtBot: '#dff3ff',
+  },
+  current: {
+    depth: '#0d3b8a',
+    innerRim: '#114ec4',
+    domeTop: '#9ef2ff',
+    domeMid: '#2994ff',
+    domeBot: '#1049bd',
+    bounce: '#96f7ff',
+    stroke: '#082669',
+    txtTop: '#ffffff',
+    txtBot: '#fff5b3',
+  },
+  hard: {
+    depth: '#6e2100',
+    innerRim: '#993300',
+    domeTop: '#ffe86e',
+    domeMid: '#ff7d00',
+    domeBot: '#b83c00',
+    bounce: '#ffd866',
+    stroke: '#591a00',
+    txtTop: '#ffffff',
+    txtBot: '#fff1b3',
+  },
+  citadel: {
+    depth: '#4d0214',
+    innerRim: '#750620',
+    domeTop: '#ff8aa3',
+    domeMid: '#e0123f',
+    domeBot: '#7d0520',
+    bounce: '#ff96ab',
+    stroke: '#470212',
+    txtTop: '#ffffff',
+    txtBot: '#ffe678',
+  },
+};
+
+function build3DLevelNodeSVG(lv, paletteKey, isBoss, numText) {
+  const pal = MEDALLION_PALETTES[paletteKey] || MEDALLION_PALETTES.normal;
+  const uid = `m${lv}`;
+  const len = numText.length;
+  const fontSize = len <= 1 ? 45 : len === 2 ? 39 : len === 3 ? 31 : len <= 5 ? 23 : 17.5;
+  const textY = len <= 2 ? 70 : len === 3 ? 67 : 64;
+  const strokeW = len <= 2 ? 9.5 : len === 3 ? 8 : 6.2;
+
+  const crownSvg = isBoss
+    ? `<g transform="translate(55, 13)">
+         <path d="M-22 10 L-26 -7 L-11 1 L0 -12 L11 1 L26 -7 L22 10 Z" fill="url(#goldRim_${uid})" stroke="#6b2e00" stroke-width="3" stroke-linejoin="round" />
+         <circle cx="0" cy="-2" r="3.4" fill="#ff2449" stroke="#fff3a8" stroke-width="1.2" />
+         <circle cx="-13" cy="3" r="2.5" fill="#2ee8ff" />
+         <circle cx="13" cy="3" r="2.5" fill="#47ff78" />
+       </g>`
+    : '';
+
+  return `
+    <svg class="medallion-svg" viewBox="0 0 110 114" aria-hidden="true">
+      <defs>
+        <linearGradient id="goldRim_${uid}" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#fff9bd" />
+          <stop offset="32%" stop-color="#ffd538" />
+          <stop offset="72%" stop-color="#e88a00" />
+          <stop offset="100%" stop-color="#ffe05c" />
+        </linearGradient>
+        <radialGradient id="dome_${uid}" cx="36%" cy="26%" r="72%">
+          <stop offset="0%" stop-color="${pal.domeTop}" />
+          <stop offset="52%" stop-color="${pal.domeMid}" />
+          <stop offset="100%" stop-color="${pal.domeBot}" />
+        </radialGradient>
+        <linearGradient id="txtFill_${uid}" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="${pal.txtTop}" />
+          <stop offset="100%" stop-color="${pal.txtBot}" />
+        </linearGradient>
+      </defs>
+      <!-- Soft Warm Sand Contact Shadow -->
+      <ellipse cx="55" cy="98" rx="39" ry="11" fill="rgba(44, 20, 4, 0.36)" />
+      <!-- Thick 3D Extruded Cylinder Base -->
+      <circle cx="55" cy="65" r="44" fill="${pal.depth}" />
+      <circle cx="55" cy="61" r="44" fill="#9c4c00" />
+      <!-- Sculpted 24K Metallic Golden Outer Bezel -->
+      <circle cx="55" cy="56" r="44" fill="url(#goldRim_${uid})" />
+      <circle cx="55" cy="56" r="42.5" fill="none" stroke="#fffce0" stroke-width="1.6" opacity="0.82" />
+      <!-- Inner Recessed Groove & Glossy 3D Candy Jewel Dome -->
+      <circle cx="55" cy="56" r="37.5" fill="${pal.innerRim}" />
+      <circle cx="55" cy="56" r="35.2" fill="url(#dome_${uid})" />
+      <!-- Warm Translucent Bounce Rim Glow at Bottom -->
+      <path d="M 27 68 A 30 30 0 0 0 83 68 A 34 25 0 0 1 27 68 Z" fill="${pal.bounce}" opacity="0.52" />
+      <!-- Curved Pixar Glass Dome Specular Crescent + Pearl Glint -->
+      <path d="M 28 46 C 32 28 60 22 77 33 C 62 32 42 36 33 50 Z" fill="#ffffff" opacity="0.56" />
+      <circle cx="34" cy="36" r="4.6" fill="#ffffff" opacity="0.9" />
+      <circle cx="80" cy="40" r="2.2" fill="#ffffff" opacity="0.72" />
+      ${crownSvg}
+      <!-- Chunky 3D Extruded Cartoon Numeral (Back 3D Extrusion + Crisp Dark Cartoon Outline + Glossy Fill!) -->
+      <text x="55" y="${textY + 4.2}" text-anchor="middle" font-family="Fredoka, 'Baloo Bhaijaan 2', Rubik, sans-serif" font-weight="700" font-size="${fontSize}" fill="${pal.stroke}" stroke="${pal.stroke}" stroke-width="${strokeW + 1.5}" stroke-linejoin="round">${numText}</text>
+      <text x="55" y="${textY}" text-anchor="middle" font-family="Fredoka, 'Baloo Bhaijaan 2', Rubik, sans-serif" font-weight="700" font-size="${fontSize}" fill="url(#txtFill_${uid})" stroke="${pal.stroke}" stroke-width="${strokeW}" stroke-linejoin="round" paint-order="stroke fill">${numText}</text>
+    </svg>
+  `;
+}
+
+function buildStageFeatureBadge(lv, cfg) {
+  if (cfg.superHard) return ''; // Boss Citadel already sports the 3D Golden Pharaoh Crown!
+  if (lv === 1) {
+    return `<span class="node-feature-badge feat-ice" title="Ice Blocks"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><line x1="12" y1="3" x2="12" y2="21"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="5.6" y1="5.6" x2="18.4" y2="18.4"/><line x1="18.4" y1="5.6" x2="5.6" y2="18.4"/></svg></span>`;
+  }
+  if (lv === 2) {
+    return `<span class="node-feature-badge feat-domino" title="Domino Cascade"><svg viewBox="0 0 24 24" fill="#fff"><rect x="4" y="6" width="5" height="13" rx="1.5" transform="rotate(-14 6.5 12.5)"/><rect x="12" y="5" width="5" height="13" rx="1.5" transform="rotate(10 14.5 11.5)"/></svg></span>`;
+  }
+  if (lv === 3) {
+    return `<span class="node-feature-badge feat-viaduct" title="Purple Viaduct"><svg viewBox="0 0 24 24" fill="#fff"><path d="M3 8h18v4h-2v6h-3v-4a2 2 0 0 0-4 0v4H9v-4a2 2 0 0 0-4 0v4H3V8z"/></svg></span>`;
+  }
+  if (lv === 4 || cfg.hasPropeller) {
+    return `<span class="node-feature-badge feat-propeller" title="Spinning Propeller"><svg viewBox="0 0 24 24" fill="#fff"><ellipse cx="12" cy="5.5" rx="3" ry="5" fill="#fff7a8"/><ellipse cx="12" cy="18.5" rx="3" ry="5" fill="#fff7a8"/><ellipse cx="5.5" cy="12" rx="5" ry="3" fill="#ff94eb"/><ellipse cx="18.5" cy="12" rx="5" ry="3" fill="#ff94eb"/><circle cx="12" cy="12" r="3" fill="#ffe047" stroke="#59093c" stroke-width="1.5"/></svg></span>`;
+  }
+  if (cfg.difficulty === 'hard') {
+    return `<span class="node-feature-badge feat-hard" title="Hard x3"><svg viewBox="0 0 24 24" fill="#fff4a8"><path d="M12.5 2c.7 4-2.8 5.5-2.8 8.7 0 1.4 1.1 2.3 2.3 2.3 1.7 0 2.7-1.5 2.5-3.4 2.7 1.7 4.2 4.3 4.2 7A6.7 6.7 0 0 1 12 23a6.7 6.7 0 0 1-6.7-6.7c0-4.2 3-7.8 7.2-14.3z"/></svg></span>`;
+  }
+  if (lv >= 11 && lv <= 20) {
+    return `<span class="node-feature-badge feat-glass" title="Crystal Glass"><svg viewBox="0 0 24 24" fill="#fff"><polygon points="12,3 20,10 12,21 4,10"/></svg></span>`;
+  }
+  if (lv >= 21 && lv <= 30) {
+    return `<span class="node-feature-badge feat-rubber" title="Rubber Bounce"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3"><circle cx="12" cy="12" r="6.5"/></svg></span>`;
+  }
+  if (lv >= 41 && lv <= 50) {
+    return `<span class="node-feature-badge feat-vault" title="Golden Vault"><svg viewBox="0 0 24 24" fill="#fff"><rect x="4" y="9" width="16" height="11" rx="2"/><rect x="3" y="6" width="18" height="4" rx="1.5" fill="#fff5b8"/></svg></span>`;
+  }
+  if (cfg.hasMovingStage || lv >= 51) {
+    return `<span class="node-feature-badge feat-moving" title="Moving Stage"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 12h10M14 8l4 4-4 4M10 8l-4 4 4 4"/></svg></span>`;
+  }
+  return '';
+}
+
+function build3DStarsHtml(earnedStars) {
+  return `<span class="road-node-stars">${[1, 2, 3]
+    .map(
+      (s) =>
+        `<svg class="star-3d-svg ${s <= earnedStars ? '' : 'off'}" viewBox="0 0 24 24"><polygon points="12,2 15.2,8.4 22.2,9.4 17,14.3 18.3,21.3 12,18 5.7,21.3 7,14.3 1.8,9.4 8.8,8.4" fill="#ffe247" stroke="#8f4500" stroke-width="2" stroke-linejoin="round"/></svg>`
+    )
+    .join('')}</span>`;
+}
+
 // ==================== INTERACTIVE LIVING 1,000,000-LEVEL JOURNEY MAP ====================
 function renderScenicMap() {
   const container = document.getElementById('map-road-nodes');
@@ -556,6 +730,12 @@ function renderScenicMap() {
     const earnedStars = store.state.levelStars[lv] || 0;
     const isCurrent = lv === store.state.currentLevel;
 
+    let paletteKey = 'normal';
+    if (cfg.superHard) paletteKey = 'citadel';
+    else if (done) paletteKey = 'done';
+    else if (cfg.difficulty === 'hard') paletteKey = 'hard';
+    else if (isCurrent) paletteKey = 'current';
+
     const btn = document.createElement('button');
     let cls = 'road-node';
     if (cfg.superHard) cls += ' citadel';
@@ -568,21 +748,19 @@ function renderScenicMap() {
     btn.style.top = `${spot.y}%`;
     btn.setAttribute('aria-label', `${t('levelLabel')} ${lv}`);
 
+    const sunburstHtml = isCurrent ? '<span class="node-sunburst" aria-hidden="true"></span>' : '';
     const topPinHtml = isCurrent
       ? `<span class="map-hero-pin"><img src="${heroSpec.icon}" alt="" /></span>`
-      : cfg.superHard
-      ? `<img src="./assets/icons/ico_trophy.png" alt="" class="road-node-crown" />`
       : '';
-
-    const starsHtml = done
-      ? `<span class="road-node-stars">${[1, 2, 3].map((s) => `<span class="road-star-dot ${s <= earnedStars ? '' : 'off'}"></span>`).join('')}</span>`
-      : '';
-
-    const numCls = lv >= 100000 ? 'tiny-num' : lv >= 1000 ? 'compact-num' : '';
+    const featureBadgeHtml = buildStageFeatureBadge(lv, cfg);
+    const starsHtml = done ? build3DStarsHtml(earnedStars) : '';
+    const numText = lv >= 1000000 ? '1M' : lv.toLocaleString();
 
     btn.innerHTML = `
+      ${sunburstHtml}
       ${topPinHtml}
-      <span class="road-node-num ${numCls}">${lv.toLocaleString()}</span>
+      ${build3DLevelNodeSVG(lv, paletteKey, Boolean(cfg.superHard), numText)}
+      ${featureBadgeHtml}
       ${starsHtml}
     `;
 
@@ -594,8 +772,8 @@ function renderScenicMap() {
       const ready = store.canClaimMapChest(lv);
       const chestBtn = document.createElement('button');
       chestBtn.className = `map-chest-btn ${ready ? 'ready' : claimed ? 'claimed' : 'locked'}`;
-      chestBtn.style.left = `${idx === 4 ? spot.x - 14.5 : spot.x + 19.5}%`;
-      chestBtn.style.top = `${spot.y - 1.2}%`;
+      chestBtn.style.left = `${idx === 4 ? spot.x - 18.5 : spot.x + 21.5}%`;
+      chestBtn.style.top = `${spot.y + (idx === 4 ? 1.5 : 0)}%`;
       chestBtn.setAttribute('aria-label', `Gift Chest ${lv}`);
       chestBtn.innerHTML = `
         <img src="./assets/icons/ico_chest.png" alt="Gift Chest" />
@@ -936,7 +1114,51 @@ function renderLeaderboard() {
   });
 }
 
-// ==================== LIVE COMPETITIONS: BOAT RACE, 7-STAGE TOWER TRAP, STREAK WHEEL ====================
+// ==================== LIVE COMPETITIONS: ILLUSTRATED BOAT RACE, 7-STAGE TOWER TRAP, STREAK WHEEL ====================
+const BOAT_PALETTES = [
+  { top: '#5cff75', mid: '#18c73e', bot: '#0a7a22', stripe: '#fff599' },
+  { top: '#ff70c8', mid: '#e0198c', bot: '#850850', stripe: '#ffe666' },
+  { top: '#ff6b6b', mid: '#db1832', bot: '#800818', stripe: '#fff08a' },
+  { top: '#b878ff', mid: '#7421e8', bot: '#400a8c', stripe: '#7cf7ff' },
+  { top: '#ffbe47', mid: '#f06a00', bot: '#993800', stripe: '#ffffff' },
+];
+
+function build3DSpeedboatSVG(idx) {
+  const p = BOAT_PALETTES[idx % BOAT_PALETTES.length];
+  const uid = `b${idx}`;
+  return `
+    <svg class="boat-svg" viewBox="0 0 88 38" aria-hidden="true">
+      <defs>
+        <linearGradient id="hull_${uid}" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="${p.top}" />
+          <stop offset="55%" stop-color="${p.mid}" />
+          <stop offset="100%" stop-color="${p.bot}" />
+        </linearGradient>
+        <linearGradient id="glass_${uid}" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#ffffff" />
+          <stop offset="50%" stop-color="#8cf4ff" />
+          <stop offset="100%" stop-color="#1982c4" />
+        </linearGradient>
+      </defs>
+      <!-- Water reflection oval -->
+      <ellipse cx="44" cy="33" rx="36" ry="4" fill="rgba(0, 32, 68, 0.35)" />
+      <!-- Outer white trim hull rim -->
+      <path d="M 8 15 L 54 11 C 68 10 80 15 84 20 C 78 28 62 32 42 32 L 12 31 C 7 30 5 24 8 15 Z" fill="#ffffff" stroke="#0d2c5e" stroke-width="2.4" stroke-linejoin="round" />
+      <!-- Glossy 3D colorful racing hull -->
+      <path d="M 11 17 L 53 14 C 65 13 76 17 80 20.5 C 74 26.5 60 29.5 42 29.5 L 14 28.5 C 10 27.5 9 22 11 17 Z" fill="url(#hull_${uid})" />
+      <!-- Golden speed stripe -->
+      <path d="M 14 23 L 68 20.5 L 62 24.5 L 15 26 Z" fill="${p.stripe}" opacity="0.92" />
+      <!-- Glossy curved cockpit & windshield -->
+      <path d="M 24 15 C 28 7 46 6 56 14 Z" fill="#182e5c" stroke="#ffffff" stroke-width="2" stroke-linejoin="round" />
+      <path d="M 38 9 C 46 9 52 11.5 55 14 L 40 14.5 Z" fill="url(#glass_${uid})" />
+      <!-- Top hull specular glint -->
+      <path d="M 16 17.5 L 54 15.2 L 50 17.5 L 16 19.2 Z" fill="#ffffff" opacity="0.55" />
+      <!-- Golden outboard motor -->
+      <rect x="4" y="16" width="6" height="10" rx="2.5" fill="#ffd43b" stroke="#6b2e00" stroke-width="1.6" />
+    </svg>
+  `;
+}
+
 function openBoatRaceModal() {
   sound.playButton();
   renderBoatRace();
@@ -952,18 +1174,22 @@ function renderBoatRace() {
   track.innerHTML = '';
 
   const lanes = [
-    { name: t('heroName'), color: '#1ad442', wins: br.playerWins, avatar: heroSpec.icon, isMe: true },
+    { name: t('heroName'), wins: br.playerWins, avatar: heroSpec.icon, isMe: true },
     ...br.rivals.map((r) => ({ ...r, isMe: false })),
   ];
 
-  lanes.forEach((lane) => {
-    const pct = Math.min(76, Math.round((lane.wins / br.targetWins) * 76));
+  lanes.forEach((lane, idx) => {
+    const pct = Math.min(64, Math.round((lane.wins / br.targetWins) * 64));
     const el = document.createElement('div');
     el.className = `boat-lane ${lane.isMe ? 'is-me' : ''}`;
     el.innerHTML = `
-      <img src="${lane.avatar}" alt="" class="boat-avatar" />
+      <span class="boat-avatar-frame"><img src="${lane.avatar}" alt="" class="boat-avatar" /></span>
       <span class="boat-name-lbl">${lane.name}</span>
-      <div class="boat-vessel" style="background:${lane.color}; margin-left:${pct}%;">⛵ ${lane.wins}/${br.targetWins}</div>
+      <div class="boat-vessel-svg-wrap" style="margin-left:${pct}%; animation-delay:${idx * 0.28}s;">
+        <span class="boat-wake"></span>
+        ${build3DSpeedboatSVG(idx)}
+        <span class="boat-score-chip">${lane.wins}/${br.targetWins}</span>
+      </div>
     `;
     track.appendChild(el);
   });
@@ -981,19 +1207,36 @@ function openTowerTrapModal() {
 
 function renderTowerTrap() {
   const tt = store.state.towerTrap;
-  document.getElementById('tower-status-lbl').textContent = `${tt.step} / ${tt.maxSteps} • ${tt.playersLeft} ${t('towerPlayersLeft')}`;
+  const heroSpec = HERO_CATALOG.find((h) => h.id === store.state.equippedHero) || HERO_CATALOG[0];
+  const lvVal = document.getElementById('tower-levels-val');
+  const plVal = document.getElementById('tower-players-val');
+  if (lvVal) lvVal.textContent = `${tt.step}/${tt.maxSteps}`;
+  if (plVal) plVal.textContent = `${tt.playersLeft}/100`;
+  const legacyLbl = document.getElementById('tower-status-lbl');
+  if (legacyLbl) legacyLbl.textContent = `${tt.step} / ${tt.maxSteps} • ${tt.playersLeft} ${t('towerPlayersLeft')}`;
 
   const wrap = document.getElementById('tower-stairs-wrap');
   wrap.innerHTML = '';
   for (let f = 1; f <= tt.maxSteps; f++) {
     const row = document.createElement('div');
     const isCleared = f <= tt.step;
-    const isNext = f === tt.step + 1;
+    const isNext = f === Math.min(tt.maxSteps, tt.step + 1);
     const isTop = f === tt.maxSteps;
-    row.className = `tower-floor ${isCleared ? 'cleared' : ''} ${isNext ? 'current-step' : ''} ${isTop ? 'top-prize' : ''}`;
+    const sideCls = isTop ? 'side-center' : f % 2 === 1 ? 'side-right' : 'side-left';
+    row.className = `tower-balcony-row ${sideCls}`;
+
+    const rightContent = isTop
+      ? `<span class="balcony-prize-icons"><img src="./assets/icons/icon_diamond.png" alt="" />+25 <img src="./assets/icons/ico_coin.png" alt="" />+1K</span>`
+      : isNext
+      ? `<img src="${heroSpec.icon}" alt="" class="balcony-hero-avatar" />`
+      : `<span class="balcony-status-pill">${isCleared ? '✓' : '🔒'}</span>`;
+
     row.innerHTML = `
-      <span>${t('towerStepLbl')} ${f}</span>
-      <span>${isTop ? '💎 +25 • 🪙 +1,000' : isCleared ? '✓' : isNext ? '▶' : '🔒'}</span>
+      <div class="wooden-balcony ${isCleared ? 'cleared' : ''} ${isNext ? 'current-step' : ''} ${isTop ? 'top-prize' : ''}">
+        <span class="balcony-step-num">${f}</span>
+        <span class="balcony-label">${t('towerStepLbl')} ${f}</span>
+        ${rightContent}
+      </div>
     `;
     wrap.appendChild(row);
   }
@@ -1001,6 +1244,83 @@ function renderTowerTrap() {
   const canClaim = tt.step >= tt.maxSteps;
   document.getElementById('btn-claim-towertrap').classList.toggle('hidden', !canClaim);
   document.getElementById('btn-play-from-towertrap').classList.toggle('hidden', canClaim);
+}
+
+function buildStreakWheelSVG(activeMult) {
+  const slices = [
+    { mult: 1, label: 'x1', start: 180, end: 225, fill: '#fff5d1', activeFill: '#62f542', txt: '#5c2400' },
+    { mult: 5, label: 'x5', start: 225, end: 270, fill: '#d6f4ff', activeFill: '#62f542', txt: '#0a3a7a' },
+    { mult: 10, label: 'x10', start: 270, end: 315, fill: '#ffe169', activeFill: '#62f542', txt: '#692b00' },
+    { mult: 20, label: 'x20', start: 315, end: 360, fill: '#ffb22e', activeFill: '#56ff52', txt: '#591600' },
+  ];
+  const cx = 160;
+  const cy = 152;
+  const rOut = 126;
+  const rIn = 46;
+
+  const pt = (deg, r) => {
+    const rad = (deg * Math.PI) / 180;
+    return [cx + Math.cos(rad) * r, cy + Math.sin(rad) * r];
+  };
+
+  let needleDeg = 202.5;
+  const wedgesHtml = slices
+    .map((s) => {
+      const isAct = s.mult === activeMult;
+      const midDeg = (s.start + s.end) / 2;
+      if (isAct) needleDeg = midDeg;
+      const rSliceOut = isAct ? rOut + 7 : rOut;
+      const [x1, y1] = pt(s.start, rSliceOut);
+      const [x2, y2] = pt(s.end, rSliceOut);
+      const [x3, y3] = pt(s.end, rIn);
+      const [x4, y4] = pt(s.start, rIn);
+      const [tx, ty] = pt(midDeg, (rSliceOut + rIn) * 0.56);
+      const rot = midDeg + 90;
+      const d = `M ${x1.toFixed(1)} ${y1.toFixed(1)} A ${rSliceOut} ${rSliceOut} 0 0 1 ${x2.toFixed(1)} ${y2.toFixed(1)} L ${x3.toFixed(1)} ${y3.toFixed(1)} A ${rIn} ${rIn} 0 0 0 ${x4.toFixed(1)} ${y4.toFixed(1)} Z`;
+      return `
+        <path d="${d}" fill="${isAct ? s.activeFill : s.fill}" stroke="${isAct ? '#ffffff' : '#b86200'}" stroke-width="${isAct ? 4.2 : 3.2}" />
+        <text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="middle" dominant-baseline="central"
+          transform="rotate(${rot.toFixed(1)} ${tx.toFixed(1)} ${ty.toFixed(1)})"
+          font-family="Fredoka, Rubik, sans-serif" font-weight="700" font-size="${isAct ? 26 : 21}"
+          fill="${isAct ? '#ffffff' : s.txt}" stroke="${isAct ? '#095912' : '#ffffff'}" stroke-width="${isAct ? 5 : 2}" paint-order="stroke fill">${s.label}</text>
+      `;
+    })
+    .join('');
+
+  // Short sculpted pointer triangle emerging from the center hub straight toward the active wedge (zero text overlap!)
+  const [tipX, tipY] = pt(needleDeg, rIn + 15);
+  const [baseL_X, baseL_Y] = pt(needleDeg - 14, 20);
+  const [baseR_X, baseR_Y] = pt(needleDeg + 14, 20);
+
+  const rivets = [188, 212, 236, 260, 284, 308, 332, 352]
+    .map((deg) => {
+      const [rx, ry] = pt(deg, rOut + 8);
+      return `<circle cx="${rx.toFixed(1)}" cy="${ry.toFixed(1)}" r="3.2" fill="#fff9bd" stroke="#8a3e00" stroke-width="1.2" />`;
+    })
+    .join('');
+
+  return `
+    <svg class="streak-wheel-svg" viewBox="0 0 320 166" aria-hidden="true">
+      <defs>
+        <linearGradient id="wheelGoldRim" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#fff8b3" />
+          <stop offset="50%" stop-color="#ffc821" />
+          <stop offset="100%" stop-color="#c46200" />
+        </linearGradient>
+      </defs>
+      <!-- Outer 24K Gold Semi-Circle Rim -->
+      <path d="M 18 154 A 142 142 0 0 1 302 154 L 284 154 A 124 124 0 0 0 36 154 Z" fill="url(#wheelGoldRim)" stroke="#6b2c00" stroke-width="3.5" />
+      ${rivets}
+      <!-- 4 Glossy Multiplier Wedges (Active Wedge Pops Outward!) -->
+      ${wedgesHtml}
+      <!-- Crisp Hub Pointer Arrow (Points cleanly into active wedge without covering label!) -->
+      <polygon points="${tipX.toFixed(1)},${tipY.toFixed(1)} ${baseL_X.toFixed(1)},${baseL_Y.toFixed(1)} ${baseR_X.toFixed(1)},${baseR_Y.toFixed(1)}" fill="#ff2e55" stroke="#ffffff" stroke-width="2.6" stroke-linejoin="round" />
+      <!-- Center Golden Hub Cap -->
+      <circle cx="${cx}" cy="${cy}" r="24" fill="url(#wheelGoldRim)" stroke="#6b2c00" stroke-width="3.5" />
+      <circle cx="${cx}" cy="${cy}" r="14" fill="#d91848" stroke="#fff6b8" stroke-width="2.5" />
+      <circle cx="${cx - 4}" cy="${cy - 4}" r="3.5" fill="#ffffff" opacity="0.8" />
+    </svg>
+  `;
 }
 
 function openStreakWheelModal() {
@@ -1012,9 +1332,10 @@ function openStreakWheelModal() {
 function renderStreakWheel() {
   const mult = store.getStreakMultiplier();
   document.getElementById('sw-current-badge').textContent = `x${mult} • 🔥 ${store.state.streak}`;
-  document.querySelectorAll('.sw-seg').forEach((seg) => {
-    seg.classList.toggle('active', Number(seg.dataset.mult) === mult);
-  });
+  const wheelWrap = document.getElementById('streak-wheel-svg-wrap');
+  if (wheelWrap) {
+    wheelWrap.innerHTML = buildStreakWheelSVG(mult);
+  }
 
   const list = document.getElementById('streak-rivals-list');
   list.innerHTML = '';
@@ -1479,10 +1800,25 @@ function bindUIEvents() {
     }
   });
 
+  const jumpPopover = document.getElementById('map-jump-popover');
+  const jumpToggleBtn = document.getElementById('btn-toggle-jump');
   const jumpInput = document.getElementById('jump-level-input');
+
+  if (jumpToggleBtn && jumpPopover) {
+    jumpToggleBtn.addEventListener('click', () => {
+      sound.playButton();
+      const willOpen = jumpPopover.classList.contains('hidden');
+      jumpPopover.classList.toggle('hidden', !willOpen);
+      jumpToggleBtn.classList.toggle('open', willOpen);
+      if (willOpen && jumpInput) setTimeout(() => jumpInput.focus(), 60);
+    });
+  }
+
   document.getElementById('btn-jump-go').addEventListener('click', () => {
     const val = parseInt(jumpInput.value, 10);
     if (!isNaN(val) && val >= 1 && val <= MAX_LEVEL) {
+      if (jumpPopover) jumpPopover.classList.add('hidden');
+      if (jumpToggleBtn) jumpToggleBtn.classList.remove('open');
       openPreLevelModal(val);
     } else {
       jumpInput.focus();
@@ -1593,7 +1929,18 @@ function bindUIEvents() {
   });
 
   // Expose debug helper on window for visual verification screenshots only (zero side effects)
-  window.__egyDebug = { startLevel, openTab, openBoatRaceModal, openTowerTrapModal, openStreakWheelModal, openMissionsModal, store };
+  window.__egyDebug = {
+    startLevel,
+    openTab,
+    openBoatRaceModal,
+    openTowerTrapModal,
+    openStreakWheelModal,
+    openMissionsModal,
+    openPreLevelModal,
+    openWinModal,
+    renderScenicMap,
+    store,
+  };
 }
 
 function boot() {

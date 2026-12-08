@@ -22,7 +22,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Alexandria:wght@600;700;800;900&family=Baloo+Bhaijaan+2:wght@600;700;800&family=Rubik:wght@600;700;800;900&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Alexandria:wght@600;700;800;900&family=Baloo+Bhaijaan+2:wght@600;700;800&family=Fredoka:wght@600;700&family=Rubik:wght@600;700;800;900&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="./src/styles.css" />
@@ -228,17 +228,27 @@
             <div class="scenic-map-top-grad"></div>
             <div class="scenic-map-bot-grad"></div>
 
-            <!-- Glowing Animated SVG Path Connecting Stepping Stones -->
+            <!-- Subtle GPU-Composited Living Ambiance (Drifting Clouds & Nile Water Sparkles) -->
+            <div class="map-sky-fx" aria-hidden="true">
+              <span class="map-cloud cloud-a"></span>
+              <span class="map-cloud cloud-b"></span>
+              <span class="nile-spark sp-1"></span>
+              <span class="nile-spark sp-2"></span>
+              <span class="nile-spark sp-3"></span>
+            </div>
+
+            <!-- Glowing Animated Golden Road Path Connecting Medallions -->
             <svg class="map-path-svg" id="map-path-svg" viewBox="0 0 100 100" preserveAspectRatio="none"></svg>
 
-            <!-- Floating Scenic Map Header + Scrollable Era Cycle Strip (1 → 1,000,000!) -->
+            <!-- Compact Floating Royal Map Header + Era Strip -->
             <div class="map-floating-header">
               <div class="map-title-row">
                 <div class="map-plaque-badge">
                   <img src="./assets/icons/ico_map.png" alt="" class="map-plaque-ico" />
                   <h2 data-i18n="navMap"></h2>
                 </div>
-                <button class="close-x-btn" data-close-panel>✕</button>
+                <div class="chapter-unlock-pill scenic-unlock" id="chapter-unlock-pill"></div>
+                <button class="close-x-btn map-close-btn" data-close-panel>✕</button>
               </div>
 
               <div class="era-strip" id="era-strip">
@@ -275,23 +285,31 @@
                   <div><b data-i18n="era1mTitle"></b><small>1,000,000</small></div>
                 </button>
               </div>
-
-              <div class="chapter-unlock-pill scenic-unlock" id="chapter-unlock-pill"></div>
             </div>
 
-            <!-- 10 Sculpted Interactive Road Medallions + Hero Avatar Pin + Clickable Gift Chests! -->
+            <!-- 10 Sculpted 3D Cartoon Jewel Medallions + Hero Pin + Gift Chests -->
             <div class="map-road-nodes" id="map-road-nodes"></div>
 
-            <!-- Floating Scenic Bottom Pager + 1,000,000 Jump Bar -->
+            <!-- Sleek Collapsible 1M Jump Popover (Hidden until Compass Button Tapped!) -->
+            <div class="map-jump-popover hidden" id="map-jump-popover">
+              <div class="jump-level-bar scenic-jump">
+                <input type="number" id="jump-level-input" min="1" max="1000000" />
+                <button class="btn-glossy-green btn-jump-go" id="btn-jump-go" data-i18n="playBtn"></button>
+              </div>
+            </div>
+
+            <!-- Ultra-Clean Sculpted Golden Bottom Stage Pager Dock -->
             <div class="map-floating-footer">
               <div class="map-stage-pager">
                 <button class="pager-btn" id="btn-map-prev" aria-label="Previous 10">◀</button>
                 <span class="pager-range-pill" id="map-range-label">1 – 10</span>
                 <button class="pager-btn" id="btn-map-next" aria-label="Next 10">▶</button>
-              </div>
-              <div class="jump-level-bar scenic-jump">
-                <input type="number" id="jump-level-input" min="1" max="1000000" />
-                <button class="btn-glossy-orange btn-jump-go" id="btn-jump-go" data-i18n="playBtn"></button>
+                <button class="pager-jump-toggle" id="btn-toggle-jump" aria-label="Jump to any level (1 - 1,000,000)">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="11" cy="11" r="7" />
+                    <line x1="20" y1="20" x2="16.2" y2="16.2" />
+                  </svg>
+                </button>
               </div>
             </div>
           </div>
@@ -311,11 +329,11 @@
         <!-- 3D-Projected Floating Interactive Impact Callouts Layer! -->
         <div id="world-fx-layer" aria-hidden="true"></div>
 
-        <!-- Ultra-Clean Video-Grade Top HUD -->
+        <!-- Ultra-Clean Video-Grade Top HUD (Royal Smash 3D Cartoon Balls Plaque!) -->
         <div class="game-topbar">
           <div class="balls-counter-card" id="balls-counter-card">
-            <span class="balls-lbl" data-i18n="orbsLbl"></span>
-            <span class="balls-num" id="game-balls-num">12</span>
+            <div class="balls-hdr"><span class="balls-lbl" data-i18n="orbsLbl"></span></div>
+            <div class="balls-well"><span class="balls-num" id="game-balls-num">12</span></div>
           </div>
 
           <div class="level-progress-pill compact-lp">
@@ -390,79 +408,102 @@
 
       <!-- ==================== MODAL OVERLAYS ==================== -->
 
-      <!-- NILE BOAT RACE MODAL (5 Animated Boats Racing Across Turquoise Water!) -->
+      <!-- NILE BOAT RACE MODAL (Full-Bleed Illustrated Wooden Pavilion + Turquoise Nile Water + 3D SVG Speedboats!) -->
       <div class="modal-backdrop hidden" id="modal-boatrace">
-        <div class="royal-modal-box comp-modal">
-          <div class="sheet-header">
-            <h2 data-i18n="boatRaceTitle"></h2>
-            <button class="close-x-btn" id="btn-close-boatrace">✕</button>
-          </div>
-          <div class="comp-hero-strip boat-header-strip">
-            <img src="./assets/icons/ico_chest.png" alt="" class="comp-chest-ico" />
-            <div>
-              <div class="comp-stage-tag" id="boatrace-stage-lbl">الجولة 1 • 5/5</div>
-              <p class="comp-sub-txt" data-i18n="boatRaceSub"></p>
+        <div class="comp-illustrated-modal boat-race-stage">
+          <img src="./assets/egy_boat_race_bg.jpg" alt="Nile Pavilion and Water" class="comp-stage-bg" />
+          <div class="comp-stage-scrim boat-scrim"></div>
+          <button class="close-x-btn stage-close-x" id="btn-close-boatrace">✕</button>
+
+          <!-- Wooden Royal Signboard Over Dock Beam (Matches Video Boat Race!) -->
+          <div class="boat-signboard-wrap">
+            <div class="boat-wood-plaque">
+              <h2 class="gold-headline small boat-title-3d" data-i18n="boatRaceTitle"></h2>
+            </div>
+            <div class="boat-stage-strip">
+              <span class="boat-stage-pill" id="boatrace-stage-lbl">الجولة 1 • 0/5</span>
+              <span class="boat-sub-inline" data-i18n="boatRaceSub"></span>
             </div>
           </div>
+
+          <!-- 5 Animated Water Lanes with Buoy Ropes, Glossy 3D SVG Speedboats & Checkered Finish Ribbon! -->
           <div class="boat-lanes-track" id="boat-lanes-track"></div>
-          <div class="comp-footer-actions">
+
+          <div class="stage-footer-dock">
             <button class="btn-glossy-green full-w hidden" id="btn-claim-boatrace" data-i18n="boatRaceClaim"></button>
             <button class="btn-glossy-orange full-w" id="btn-play-from-boatrace" data-i18n="playBtn"></button>
           </div>
         </div>
       </div>
 
-      <!-- PHARAOH 7-STAGE TOWER TRAP MODAL -->
+      <!-- PHARAOH 7-STAGE TOWER TRAP MODAL (Full-Bleed Illustrated 3D Purple Stone Tower + 7 Chained Wooden Balconies!) -->
       <div class="modal-backdrop hidden" id="modal-towertrap">
-        <div class="royal-modal-box comp-modal">
-          <div class="sheet-header">
-            <h2 data-i18n="towerTrapTitle"></h2>
-            <button class="close-x-btn" id="btn-close-towertrap">✕</button>
-          </div>
-          <div class="comp-hero-strip tower-header-strip">
-            <img src="./assets/icons/icon_diamond.png" alt="" class="comp-chest-ico" />
-            <div>
-              <div class="comp-stage-tag" id="tower-status-lbl">1 / 7 • 84 لاعب متبقٍ</div>
-              <p class="comp-sub-txt" data-i18n="towerTrapSub"></p>
+        <div class="comp-illustrated-modal tower-trap-stage">
+          <img src="./assets/egy_tower_trap_bg.jpg" alt="Pharaoh Purple Castle Tower" class="comp-stage-bg" />
+          <div class="comp-stage-scrim tower-scrim"></div>
+          <button class="close-x-btn stage-close-x" id="btn-close-towertrap">✕</button>
+
+          <!-- Top Sculpted Tower Trap Crest + Twin Royal Stat Plaques (Matches Video Sheet #23!) -->
+          <div class="tower-top-header">
+            <h2 class="gold-headline small tower-title-3d" data-i18n="towerTrapTitle"></h2>
+            <div class="tower-cream-banner">
+              <p class="tower-banner-sub" data-i18n="towerTrapSub"></p>
+              <div class="tower-twin-stats">
+                <div class="tower-stat-plaque">
+                  <small data-i18n="towerStepLbl"></small>
+                  <b id="tower-levels-val">0/7</b>
+                </div>
+                <div class="tower-stat-plaque players-plaque">
+                  <small data-i18n="towerPlayersLeft"></small>
+                  <b id="tower-players-val">100/100</b>
+                </div>
+              </div>
+              <span class="hidden" id="tower-status-lbl"></span>
             </div>
           </div>
-          <div class="tower-stairs-wrap" id="tower-stairs-wrap"></div>
-          <div class="comp-footer-actions">
+
+          <!-- 7 Alternating Chained Wooden Balconies Climbing the Purple Castle Tower! -->
+          <div class="tower-balconies-stage" id="tower-stairs-wrap"></div>
+
+          <div class="stage-footer-dock">
             <button class="btn-glossy-green full-w hidden" id="btn-claim-towertrap" data-i18n="towerClaimBtn"></button>
             <button class="btn-glossy-orange full-w" id="btn-play-from-towertrap" data-i18n="playBtn"></button>
           </div>
         </div>
       </div>
 
-      <!-- GOLDEN STREAK MULTIPLIER WHEEL MODAL (x1 -> x5 -> x10 -> x20!) -->
+      <!-- GOLDEN STREAK MULTIPLIER WHEEL MODAL (Festive Pavilion + Real Semi-Circle SVG Golden Wheel!) -->
       <div class="modal-backdrop hidden" id="modal-streakwheel">
-        <div class="royal-modal-box comp-modal">
-          <div class="sheet-header">
-            <h2 data-i18n="streakWheelTitle"></h2>
-            <button class="close-x-btn" id="btn-close-streakwheel">✕</button>
+        <div class="comp-illustrated-modal streak-wheel-stage">
+          <div class="streak-pavilion-hero">
+            <img src="./assets/egy_streak_wheel_bg.jpg" alt="Royal Festival Pavilion" class="streak-hero-img" />
+            <div class="streak-hero-scrim"></div>
+            <button class="close-x-btn stage-close-x" id="btn-close-streakwheel">✕</button>
+            <h2 class="gold-headline small streak-hero-title" data-i18n="streakWheelTitle"></h2>
+
+            <!-- Real Curved Semi-Circular Golden Multiplier Wheel (x1 | x5 | x10 | x20) -->
+            <div class="streak-wheel-svg-wrap" id="streak-wheel-svg-wrap"></div>
           </div>
-          <div class="streak-wheel-gauge">
-            <div class="sw-arc">
-              <span class="sw-seg" data-mult="1">x1</span>
-              <span class="sw-seg" data-mult="5">x5</span>
-              <span class="sw-seg" data-mult="10">x10</span>
-              <span class="sw-seg" data-mult="20">x20</span>
+
+          <div class="streak-lower-body">
+            <div class="streak-meta-strip">
+              <span class="sw-current-badge" id="sw-current-badge">x1</span>
+              <p class="comp-sub-txt" data-i18n="streakWheelSub"></p>
             </div>
-            <div class="sw-current-badge" id="sw-current-badge">x1</div>
-            <p class="comp-sub-txt center-sub" data-i18n="streakWheelSub"></p>
+            <div class="streak-rivals-list" id="streak-rivals-list"></div>
+            <button class="btn-glossy-green full-w" id="btn-play-from-streak" data-i18n="playBtn"></button>
           </div>
-          <div class="streak-rivals-list" id="streak-rivals-list"></div>
-          <button class="btn-glossy-green full-w" id="btn-play-from-streak" data-i18n="playBtn"></button>
         </div>
       </div>
 
-      <!-- Sculpted Royal Pre-Level Popup Card with New Unlock Showcase! -->
+      <!-- Sculpted Royal Pre-Level Popup Card with Hard/Boss Theme & x3 Ribbon! -->
       <div class="modal-backdrop hidden" id="modal-prelevel">
-        <div class="prelevel-card">
+        <div class="prelevel-card" id="prelevel-card">
           <div class="prelevel-arch-header">
             <h2 class="prelevel-title" id="prelevel-title">الدور 1</h2>
             <button class="close-x-btn prelevel-close" id="btn-close-prelevel">✕</button>
           </div>
+          <span class="prelevel-reward-mult hidden" id="prelevel-reward-mult">x3</span>
           <div class="prelevel-body">
             <div class="prelevel-diff-badge" id="prelevel-diff-badge">سهل</div>
             <div class="prelevel-world-line" id="prelevel-world-line">واحة الجيزة</div>

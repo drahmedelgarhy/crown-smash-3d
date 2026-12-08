@@ -31,12 +31,23 @@
   --cream: #fff7e6;
   --font-display: 'Rubik', system-ui, -apple-system, sans-serif;
   --font-ui: 'Rubik', system-ui, -apple-system, sans-serif;
+  --font-num: 'Fredoka', 'Baloo Bhaijaan 2', 'Rubik', sans-serif;
+}
+
+button:focus {
+  outline: none;
+}
+
+button:focus-visible {
+  outline: none;
+  filter: brightness(1.08);
 }
 
 /* Dedicated AAA Arabic Mobile Game Typography: Playful Rounded Baloo Bhaijaan 2 + Crisp Modern Egyptian Alexandria! */
 [dir='rtl'] {
   --font-display: 'Baloo Bhaijaan 2', 'Alexandria', system-ui, sans-serif;
   --font-ui: 'Alexandria', 'Baloo Bhaijaan 2', system-ui, sans-serif;
+  --font-num: 'Fredoka', 'Baloo Bhaijaan 2', system-ui, sans-serif;
 }
 
 html,
@@ -573,45 +584,145 @@ body {
 .play-level-label { font-size: clamp(1.45rem, 6.8cqi, 1.95rem); font-weight: 900; }
 .play-level-sub { font-family: var(--font-ui); font-size: clamp(0.68rem, 3cqi, 0.82rem); font-weight: 800; color: #e6ffcf; }
 
-/* Bottom Navigation Bar */
+/* ==================== AAA SCULPTED ROYAL BOTTOM NAVIGATION BAR (Zero Ugly Outlines!) ==================== */
 .bottom-nav {
   position: absolute;
   bottom: 0;
   left: 0;
   right: 0;
-  z-index: 14;
+  height: calc(74px + env(safe-area-inset-bottom, 0px));
+  z-index: 16;
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  background: linear-gradient(180deg, #9c1743 0%, #630a2b 100%);
-  border-top: 3px solid var(--gold-2);
-  padding: 5px 8px calc(env(safe-area-inset-bottom, 6px) + 7px);
-  box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.45);
+  align-items: stretch;
+  gap: 2px;
+  background: linear-gradient(180deg, #b5194d 0%, #870c38 48%, #540522 100%);
+  border-top: 4px solid #ffd43b;
+  padding: 0 6px calc(env(safe-area-inset-bottom, 4px) + 5px);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 248, 184, 0.72),
+    inset 0 -6px 12px rgba(38, 2, 16, 0.75),
+    0 -3px 0 #9c4d00,
+    0 -10px 26px rgba(0, 0, 0, 0.56);
+}
+
+.bottom-nav::before {
+  content: '';
+  position: absolute;
+  top: -4px;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, #e08600 0%, #fff4a6 28%, #ffc821 50%, #fff4a6 74%, #e08600 100%);
+  pointer-events: none;
+  z-index: 2;
 }
 
 .nav-tab {
+  position: relative;
   background: none;
   border: none;
-  color: #f7c7d9;
+  outline: none;
+  color: #ffdce9;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
-  padding: 4px;
-  border-radius: 16px;
+  justify-content: center;
+  gap: 1px;
+  padding: 5px 2px 2px;
+  border-radius: 18px 18px 8px 8px;
   cursor: pointer;
-  transition: transform 0.15s ease, background 0.15s ease;
+  transition: transform 0.2s cubic-bezier(0.22, 1.35, 0.36, 1), filter 0.16s ease;
+}
+
+.nav-tab:not(:last-child):not(.active)::after {
+  content: '';
+  position: absolute;
+  right: -1px;
+  top: 14px;
+  bottom: 10px;
+  width: 2px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, rgba(255, 212, 74, 0.36), rgba(60, 4, 24, 0.55));
+  pointer-events: none;
+}
+
+[dir='rtl'] .nav-tab:not(:last-child):not(.active)::after {
+  right: auto;
+  left: -1px;
+}
+
+.nav-tab:active {
+  transform: scale(0.93);
 }
 
 .nav-tab.active {
-  background: linear-gradient(180deg, #d92962, #991340);
-  border: 2.5px solid var(--gold-2);
+  z-index: 4;
+  margin-top: -14px;
+  padding: 5px 4px 4px;
+  border-radius: 22px 22px 10px 10px;
+  background: linear-gradient(180deg, #ff4580 0%, #cf1856 44%, #8c0c39 100%);
+  border: 3px solid #ffe05c;
+  border-bottom-color: #c96800;
   color: #ffffff;
-  transform: translateY(-7px);
-  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.38);
+  transform: translateY(-2px);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.58),
+    inset 0 -4px 8px rgba(72, 3, 28, 0.65),
+    0 -3px 14px rgba(255, 206, 54, 0.42),
+    0 5px 14px rgba(0, 0, 0, 0.5);
 }
 
-.nav-art-ico { width: clamp(28px, 8cqi, 35px); height: clamp(28px, 8cqi, 35px); object-fit: contain; filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.35)); }
-.nav-lbl { font-size: clamp(0.62rem, 2.7cqi, 0.74rem); font-weight: 800; white-space: nowrap; }
+.nav-tab.active::before {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 10%;
+  right: 10%;
+  height: 36%;
+  border-radius: 18px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.44) 0%, rgba(255, 255, 255, 0.02) 100%);
+  pointer-events: none;
+}
+
+.nav-art-ico {
+  width: clamp(34px, 9.6cqi, 42px);
+  height: clamp(34px, 9.6cqi, 42px);
+  object-fit: contain;
+  filter: drop-shadow(0 3px 4px rgba(32, 2, 14, 0.55));
+  transition: transform 0.22s cubic-bezier(0.22, 1.4, 0.36, 1);
+  position: relative;
+  z-index: 2;
+}
+
+.nav-tab.active .nav-art-ico {
+  width: clamp(40px, 11.2cqi, 48px);
+  height: clamp(40px, 11.2cqi, 48px);
+  transform: translateY(-2px) scale(1.06);
+  filter: drop-shadow(0 5px 6px rgba(42, 3, 18, 0.65)) drop-shadow(0 0 10px rgba(255, 230, 110, 0.55));
+}
+
+.nav-lbl {
+  position: relative;
+  z-index: 2;
+  font-family: var(--font-display);
+  font-size: clamp(0.62rem, 2.7cqi, 0.74rem);
+  font-weight: 800;
+  white-space: nowrap;
+  letter-spacing: 0;
+  line-height: 1.08;
+  text-shadow:
+    -1px -1px 0 rgba(58, 3, 24, 0.9),
+     1px -1px 0 rgba(58, 3, 24, 0.9),
+    -1px  1px 0 rgba(58, 3, 24, 0.9),
+     1px  1px 0 rgba(58, 3, 24, 0.9),
+     0px  2px 2px rgba(0, 0, 0, 0.55);
+}
+
+.nav-tab.active .nav-lbl {
+  color: #fff8cf;
+  font-size: clamp(0.66rem, 2.9cqi, 0.78rem);
+}
 
 /* ==================== ILLUSTRATED STUDIO SUB-PANELS (Shop, Ranks, Missions) ==================== */
 .tab-panel {
@@ -758,10 +869,10 @@ body {
   box-shadow: 0 3px 0 #750616, 0 5px 10px rgba(0, 0, 0, 0.4);
 }
 
-/* ==================== SCENIC ILLUSTRATED WINDING EGYPTIAN JOURNEY MAP ==================== */
+/* ==================== AAA LIVING 1,000,000-LEVEL EGYPTIAN ADVENTURE MAP ==================== */
 .map-tab-panel {
   padding: 0;
-  background: #0d2b6e;
+  background: #1496e6;
   backdrop-filter: none;
 }
 
@@ -787,8 +898,8 @@ body {
   top: 0;
   left: 0;
   right: 0;
-  height: 148px;
-  background: linear-gradient(180deg, rgba(10, 26, 74, 0.88) 0%, rgba(10, 26, 74, 0.46) 65%, rgba(10, 26, 74, 0) 100%);
+  height: 108px;
+  background: linear-gradient(180deg, rgba(10, 32, 86, 0.72) 0%, rgba(10, 32, 86, 0.25) 68%, rgba(10, 32, 86, 0) 100%);
   pointer-events: none;
   z-index: 2;
 }
@@ -798,91 +909,125 @@ body {
   bottom: 0;
   left: 0;
   right: 0;
-  height: 112px;
-  background: linear-gradient(0deg, rgba(14, 34, 18, 0.92) 0%, rgba(14, 34, 18, 0.56) 62%, rgba(14, 34, 18, 0) 100%);
+  height: 82px;
+  background: linear-gradient(0deg, rgba(16, 42, 18, 0.85) 0%, rgba(16, 42, 18, 0.34) 64%, rgba(16, 42, 18, 0) 100%);
   pointer-events: none;
   z-index: 2;
 }
+
+/* Living GPU-Composited Sky Clouds & Nile Sparkles (0 CPU Overhead!) */
+.map-sky-fx {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.map-cloud {
+  position: absolute;
+  border-radius: 999px;
+  background: radial-gradient(circle at 50% 40%, rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0));
+  filter: blur(1px);
+  animation: mapCloudDrift 26s linear infinite;
+}
+
+.map-cloud.cloud-a {
+  top: 8%;
+  left: -18%;
+  width: 90px;
+  height: 22px;
+}
+
+.map-cloud.cloud-b {
+  top: 13%;
+  left: -30%;
+  width: 68px;
+  height: 18px;
+  animation-duration: 34s;
+  animation-delay: -14s;
+}
+
+.nile-spark {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #ffffff 0%, rgba(180, 252, 255, 0.85) 45%, rgba(255, 255, 255, 0) 75%);
+  animation: sparkTwinkle 2.4s ease-in-out infinite;
+}
+
+.nile-spark.sp-1 { top: 58.5%; left: 59%; animation-delay: 0s; }
+.nile-spark.sp-2 { top: 62.5%; left: 77%; animation-delay: 0.85s; }
+.nile-spark.sp-3 { top: 55.2%; left: 16%; animation-delay: 1.55s; }
 
 .map-floating-header {
   position: absolute;
   top: 0;
   left: 0;
   right: 0;
-  z-index: 6;
-  padding: calc(env(safe-area-inset-top, 8px) + 8px) 10px 4px;
+  z-index: 7;
+  padding: calc(env(safe-area-inset-top, 6px) + 6px) 9px 4px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
 }
 
 .map-title-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 6px;
 }
 
 .map-plaque-badge {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 4px 14px 4px 10px;
+  gap: 5px;
+  padding: 3px 11px 3px 7px;
   border-radius: 999px;
-  background: linear-gradient(180deg, #a81746, #660829);
+  background: linear-gradient(180deg, #c21b52, #73082e);
   border: 2.5px solid #ffd84a;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 3px 0 #4d041d, 0 5px 12px rgba(0, 0, 0, 0.45);
+  flex-shrink: 0;
 }
 
-.map-plaque-ico { width: 24px; height: 24px; object-fit: contain; }
+.map-plaque-ico { width: 21px; height: 21px; object-fit: contain; }
 
 .map-plaque-badge h2 {
   font-family: var(--font-display);
-  font-size: clamp(0.95rem, 4.2cqi, 1.2rem);
+  font-size: clamp(0.84rem, 3.7cqi, 1.04rem);
   font-weight: 900;
-  color: #ffe46b;
+  color: #ffe86b;
   text-shadow: 0 2px 0 #3d0314;
+  white-space: nowrap;
 }
 
-.chapter-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-
-.chap-tab {
-  padding: 5px 4px;
-  border-radius: 14px;
-  border: 2px solid rgba(255, 215, 74, 0.72);
-  background: rgba(14, 34, 86, 0.82);
-  backdrop-filter: blur(4px);
-  color: #fff2cc;
-  font-family: var(--font-display);
-  font-size: clamp(0.7rem, 3cqi, 0.82rem);
-  font-weight: 800;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  line-height: 1.15;
-  cursor: pointer;
-}
-
-.chap-tab small { font-family: var(--font-ui); font-size: clamp(0.58rem, 2.4cqi, 0.68rem); opacity: 0.9; }
-
-.chap-tab.active {
-  background: linear-gradient(180deg, #ffd43b, #e68600);
-  color: #4f1c00;
-  border-color: #ffffff;
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.38);
+.map-close-btn {
+  width: 32px;
+  height: 32px;
+  font-size: 0.92rem;
+  flex-shrink: 0;
 }
 
 .chapter-unlock-pill {
+  flex: 1;
+  min-width: 0;
   text-align: center;
-  font-size: clamp(0.64rem, 2.7cqi, 0.74rem);
+  font-size: clamp(0.6rem, 2.45cqi, 0.7rem);
   font-weight: 800;
-  color: #fff6c8;
-  background: rgba(12, 28, 72, 0.78);
-  border: 1.5px solid rgba(255, 214, 74, 0.45);
+  color: #fff8d1;
+  background: rgba(12, 32, 82, 0.76);
+  backdrop-filter: blur(4px);
+  border: 1.5px solid rgba(255, 218, 84, 0.58);
   border-radius: 999px;
-  padding: 3px 10px;
+  padding: 4px 9px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-/* 10 Sculpted 3D Golden Stepping-Stone Medallions Directly Along the Winding Egyptian Road! */
+/* ==================== 3D PIXAR CARTOON SVG JEWEL MEDALLION NODES ==================== */
 .map-road-nodes {
   position: absolute;
   inset: 0;
@@ -894,166 +1039,257 @@ body {
   position: absolute;
   transform: translate(-50%, -50%);
   pointer-events: auto;
-  width: clamp(46px, 12.8cqi, 56px);
-  height: clamp(46px, 12.8cqi, 56px);
-  border-radius: 50%;
-  border: 3.5px solid #fff3b0;
-  background: radial-gradient(circle at 32% 24%, #6ec2ff 0%, #1c69f0 64%, #0c3b9c 100%);
-  box-shadow: 0 5px 0 #082366, 0 9px 18px rgba(0, 0, 0, 0.55);
-  color: #ffffff;
-  font-family: var(--font-display);
+  width: clamp(60px, 16.5cqi, 74px);
+  height: clamp(64px, 17.5cqi, 78px);
+  border: none;
+  background: none;
+  padding: 0;
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: transform 0.14s ease;
+  overflow: visible;
+  transition: transform 0.16s cubic-bezier(0.22, 1.4, 0.36, 1);
+  z-index: 2;
 }
 
-.road-node:active { transform: translate(-50%, -50%) scale(0.9); }
-
-.road-node.done {
-  background: radial-gradient(circle at 32% 24%, #7df542 0%, #1fb822 64%, #0e7013 100%);
-  border-color: #ffe866;
-  box-shadow: 0 5px 0 #094a0c, 0 9px 18px rgba(0, 0, 0, 0.52);
+.road-node:hover {
+  transform: translate(-50%, -50%) scale(1.07);
+  z-index: 6;
 }
 
-.road-node.hard {
-  background: radial-gradient(circle at 32% 24%, #ffbe3b 0%, #ed6a00 64%, #9e3800 100%);
-  border-color: #fff6a8;
-  box-shadow: 0 5px 0 #662200, 0 9px 18px rgba(0, 0, 0, 0.55);
+.road-node:active {
+  transform: translate(-50%, -50%) scale(0.91);
 }
 
 .road-node.citadel {
-  width: clamp(54px, 15cqi, 64px);
-  height: clamp(54px, 15cqi, 64px);
-  background: radial-gradient(circle at 32% 24%, #ff5c72 0%, #cf0e2d 62%, #780417 100%);
-  border: 4px solid #ffe047;
-  box-shadow: 0 6px 0 #4d020f, 0 0 22px rgba(255, 212, 59, 0.78), 0 10px 20px rgba(0, 0, 0, 0.6);
+  width: clamp(72px, 19.6cqi, 86px);
+  height: clamp(78px, 21cqi, 92px);
+  z-index: 4;
 }
 
 .road-node.current {
-  border-color: #ffffff;
-  box-shadow: 0 5px 0 #0a3d0c, 0 0 0 5px rgba(255, 224, 72, 0.82), 0 0 26px rgba(255, 224, 72, 0.95);
-  animation: nodePulse 1.35s ease-in-out infinite;
-  z-index: 3;
+  width: clamp(68px, 18.4cqi, 82px);
+  height: clamp(72px, 19.5cqi, 86px);
+  z-index: 5;
+  animation: currentMedallionFloat 1.8s ease-in-out infinite;
 }
 
-.road-node-num {
-  font-size: clamp(0.95rem, 4.3cqi, 1.24rem);
-  font-weight: 900;
-  line-height: 1;
-  text-shadow:
-    -1.2px -1.2px 0 rgba(0, 0, 0, 0.55),
-     1.2px -1.2px 0 rgba(0, 0, 0, 0.55),
-    -1.2px  1.2px 0 rgba(0, 0, 0, 0.55),
-     1.2px  1.2px 0 rgba(0, 0, 0, 0.55),
-     0px    2px   0 rgba(0, 0, 0, 0.65);
+.medallion-svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  display: block;
+  filter: drop-shadow(0 5px 7px rgba(20, 12, 4, 0.42));
 }
 
-.road-node-num.compact-num {
-  font-size: clamp(0.72rem, 3.1cqi, 0.88rem);
+.road-node.current .medallion-svg {
+  filter: drop-shadow(0 6px 10px rgba(20, 12, 4, 0.5)) drop-shadow(0 0 14px rgba(255, 224, 72, 0.85));
 }
 
-.road-node-crown {
+/* Rotating Golden Sunburst Halo behind Current Active Stage! */
+.node-sunburst {
   position: absolute;
-  top: -15px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 24px;
-  height: 24px;
-  object-fit: contain;
-  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.55));
+  inset: -16px;
+  border-radius: 50%;
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(255, 240, 130, 0.65) 0deg 14deg,
+    rgba(255, 240, 130, 0) 14deg 30deg
+  );
+  -webkit-mask-image: radial-gradient(circle, rgba(0, 0, 0, 0.95) 26%, rgba(0, 0, 0, 0) 70%);
+  mask-image: radial-gradient(circle, rgba(0, 0, 0, 0.95) 26%, rgba(0, 0, 0, 0) 70%);
+  pointer-events: none;
+  animation: spinSunburst 9s linear infinite;
+  z-index: -1;
 }
 
+/* Distinct Per-Stage Feature Mini Badge (Ice, Domino, Bridge, Spinning Propeller, Flame, Crown, Crystal!) */
+.node-feature-badge {
+  position: absolute;
+  top: -2px;
+  right: -3px;
+  width: clamp(23px, 6.2cqi, 27px);
+  height: clamp(23px, 6.2cqi, 27px);
+  border-radius: 50%;
+  border: 2px solid #fff6b8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.45), 0 4px 8px rgba(0, 0, 0, 0.4);
+  pointer-events: none;
+  z-index: 4;
+}
+
+.node-feature-badge svg {
+  width: 72%;
+  height: 72%;
+  display: block;
+}
+
+.node-feature-badge.feat-ice { background: linear-gradient(180deg, #7cf7ff, #0a92d6); }
+.node-feature-badge.feat-domino { background: linear-gradient(180deg, #ffda54, #d96b00); }
+.node-feature-badge.feat-viaduct { background: linear-gradient(180deg, #d17aff, #6914c4); }
+.node-feature-badge.feat-propeller { background: linear-gradient(180deg, #ffe247, #b8127a); }
+.node-feature-badge.feat-propeller svg { animation: spinSunburst 3.2s linear infinite; }
+.node-feature-badge.feat-hard { background: linear-gradient(180deg, #ff7038, #c40e24); animation: pulsePop 1.4s ease-in-out infinite; }
+.node-feature-badge.feat-glass { background: linear-gradient(180deg, #8efcff, #10a8c9); }
+.node-feature-badge.feat-rubber { background: linear-gradient(180deg, #75ff96, #0ea33c); }
+.node-feature-badge.feat-moving { background: linear-gradient(180deg, #5ce1ff, #1752cf); }
+.node-feature-badge.feat-vault { background: linear-gradient(180deg, #ffeb75, #d47a00); }
+
+/* 3D Sculpted Golden SVG Star Bar under Completed Medallions */
 .road-node-stars {
   position: absolute;
-  bottom: -10px;
+  bottom: -6px;
   left: 50%;
   transform: translateX(-50%);
   display: flex;
-  gap: 2px;
-  background: rgba(18, 28, 66, 0.88);
-  border: 1.5px solid #ffd84a;
+  align-items: center;
+  gap: 1px;
+  background: linear-gradient(180deg, #283b80, #121d47);
+  border: 2px solid #ffd84a;
   border-radius: 999px;
-  padding: 2px 5px;
+  padding: 1px 5px;
+  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.55);
+  z-index: 4;
 }
 
-.road-star-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #ffe047;
-  box-shadow: 0 0 4px #ffe047;
+.star-3d-svg {
+  width: 12px;
+  height: 12px;
+  display: block;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.55));
 }
 
-.road-star-dot.off { background: rgba(255, 255, 255, 0.25); box-shadow: none; }
+.star-3d-svg.off {
+  opacity: 0.28;
+  filter: grayscale(1);
+}
 
+/* ==================== CLEAN SCULPTED GOLDEN MAP BOTTOM DOCK + COLLAPSIBLE JUMP POPOVER ==================== */
 .map-floating-footer {
   position: absolute;
   bottom: 0;
   left: 0;
   right: 0;
-  z-index: 6;
-  padding: 6px 10px 10px;
+  z-index: 7;
+  padding: 4px 10px 12px;
   display: flex;
-  flex-direction: column;
-  gap: 6px;
+  justify-content: center;
+  pointer-events: none;
 }
 
 .map-stage-pager {
-  display: flex;
+  pointer-events: auto;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
+  gap: 8px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(146, 18, 62, 0.94), rgba(84, 7, 36, 0.96));
+  border: 2.5px solid #ffd84a;
+  box-shadow: 0 4px 0 #4d041d, 0 8px 18px rgba(0, 0, 0, 0.52);
   direction: ltr;
 }
 
-.pager-btn {
+.pager-btn,
+.pager-jump-toggle {
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  border: 2.5px solid #ffe46b;
-  background: linear-gradient(180deg, #ffbe3b, #e07000);
-  color: #4f1c00;
+  border: 2.5px solid #fff3a6;
+  background: linear-gradient(180deg, #ffcf47 0%, #f08600 68%, #c95f00 100%);
+  color: #4f1a00;
   font-weight: 900;
   font-size: 0.9rem;
   cursor: pointer;
-  box-shadow: 0 3px 0 #8a3d00, 0 5px 10px rgba(0, 0, 0, 0.45);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 3px 0 #7a3400, 0 4px 8px rgba(0, 0, 0, 0.4);
+  transition: transform 0.12s ease;
 }
 
-.pager-btn:active { transform: scale(0.92); }
-.pager-btn:disabled { opacity: 0.45; cursor: default; }
+.pager-jump-toggle {
+  background: linear-gradient(180deg, #47c5ff 0%, #156be0 70%, #0b4199 100%);
+  color: #ffffff;
+  border-color: #ffe878;
+  box-shadow: 0 3px 0 #072666, 0 4px 8px rgba(0, 0, 0, 0.42);
+}
+
+.pager-jump-toggle.open {
+  background: linear-gradient(180deg, #62eb34, #1aa31c);
+  box-shadow: 0 3px 0 #0c5e0e, 0 0 12px rgba(98, 235, 52, 0.75);
+}
+
+.pager-btn:active,
+.pager-jump-toggle:active {
+  transform: scale(0.9);
+}
+
+.pager-btn:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
 
 .pager-range-pill {
-  padding: 4px 16px;
+  padding: 2px 12px;
   border-radius: 999px;
-  background: rgba(14, 34, 86, 0.88);
-  border: 2px solid #ffd84a;
+  background: rgba(14, 30, 82, 0.82);
+  border: 1.5px solid rgba(255, 224, 110, 0.65);
   color: #fff6c2;
-  font-family: var(--font-display);
-  font-size: clamp(0.82rem, 3.6cqi, 0.96rem);
-  font-weight: 800;
+  font-family: var(--font-num);
+  font-size: clamp(0.86rem, 3.8cqi, 1.02rem);
+  font-weight: 700;
+  letter-spacing: 0.02em;
   direction: ltr;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.65);
 }
 
-.jump-level-bar { display: flex; gap: 6px; }
+.map-jump-popover {
+  position: absolute;
+  bottom: 66px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(92%, 340px);
+  z-index: 9;
+  padding: 9px 10px;
+  border-radius: 22px;
+  background: linear-gradient(180deg, #a81748, #630828);
+  border: 3px solid #ffd84a;
+  box-shadow: 0 6px 0 #420319, 0 14px 28px rgba(0, 0, 0, 0.65);
+  animation: popIn 0.2s cubic-bezier(0.22, 1.35, 0.36, 1);
+}
+
+.jump-level-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
 
 .jump-level-bar input {
   flex: 1;
   min-width: 0;
   border-radius: 14px;
-  border: 2.5px solid #ffd43b;
-  background: rgba(255, 247, 230, 0.96);
-  color: #4a1c08;
-  font-family: var(--font-display);
-  font-size: clamp(0.78rem, 3.4cqi, 0.92rem);
+  border: 2.5px solid #ffd84a;
+  background: #fff9eb;
+  color: #4a1a06;
+  font-family: var(--font-num);
+  font-size: clamp(0.86rem, 3.6cqi, 1rem);
   font-weight: 700;
-  padding: 5px 11px;
+  padding: 7px 12px;
   outline: none;
+  box-shadow: inset 0 2px 5px rgba(105, 58, 12, 0.2);
 }
 
-.btn-jump-go { padding: 5px 14px; font-size: clamp(0.78rem, 3.4cqi, 0.92rem); border-radius: 14px; }
+.btn-jump-go {
+  padding: 7px 16px;
+  font-size: clamp(0.82rem, 3.5cqi, 0.96rem);
+  border-radius: 14px;
+  flex-shrink: 0;
+}
 
 /* ==================== SHOP, FORGE & RANKS CARDS ==================== */
 .shop-item {
@@ -1181,51 +1417,105 @@ body {
 
 .game-topbar > * { pointer-events: auto; }
 
+/* Video-Grade 3D Cartoon Beveled Balls Plaque (Matches Royal Smash Sheet #15 & #21!) */
 .balls-counter-card {
-  width: clamp(66px, 18cqi, 78px);
-  padding: 4px 6px 6px;
-  border-radius: 18px;
-  background: var(--cream);
-  border: 3.5px solid #b51e49;
-  box-shadow: 0 4px 0 #6b0d2b, 0 8px 16px rgba(0, 0, 0, 0.35);
+  width: clamp(66px, 17.5cqi, 76px);
+  padding: 3px;
+  border-radius: 17px;
+  background: linear-gradient(180deg, #ff5678 0%, #bf1042 58%, #7a0729 100%);
+  border: 2.5px solid #ffe46b;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.55),
+    0 4px 0 #59041d,
+    0 8px 16px rgba(0, 0, 0, 0.42);
   display: flex;
   flex-direction: column;
-  align-items: center;
-  transition: transform 0.14s ease;
+  align-items: stretch;
+  gap: 2px;
+  transition: transform 0.14s cubic-bezier(0.22, 1.4, 0.36, 1);
 }
 
-.balls-counter-card.pop { transform: scale(1.14); }
-.balls-counter-card.low { border-color: #ff1e38; animation: pulsePop 0.7s infinite; }
+.balls-counter-card.pop { transform: scale(1.15); }
+.balls-counter-card.low {
+  background: linear-gradient(180deg, #ff4538, #c40a1d);
+  border-color: #ffffff;
+  animation: pulsePop 0.65s infinite;
+}
 
-.balls-lbl { font-size: clamp(0.6rem, 2.5cqi, 0.7rem); font-weight: 800; color: #a62b4d; line-height: 1.1; }
-.balls-num { font-family: var(--font-display); font-size: clamp(1.5rem, 6.8cqi, 1.95rem); font-weight: 900; line-height: 1.05; color: #6b0f2c; }
+.balls-hdr {
+  text-align: center;
+  padding: 1px 2px 0;
+}
+
+.balls-lbl {
+  font-family: var(--font-display);
+  font-size: clamp(0.58rem, 2.4cqi, 0.68rem);
+  font-weight: 900;
+  color: #ffffff;
+  line-height: 1.05;
+  text-shadow:
+    -1px -1px 0 #6b0622,
+     1px -1px 0 #6b0622,
+    -1px  1px 0 #6b0622,
+     1px  1px 0 #6b0622,
+     0px  1.5px 0 #420314;
+}
+
+.balls-well {
+  background: linear-gradient(180deg, #ffffff 0%, #f4f7fc 68%, #dde4f0 100%);
+  border-radius: 12px;
+  padding: 1px 2px 3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: inset 0 2px 4px rgba(48, 22, 46, 0.24), 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+
+.balls-num {
+  font-family: var(--font-num);
+  font-size: clamp(1.55rem, 7cqi, 2rem);
+  font-weight: 700;
+  line-height: 1.02;
+  color: #ffffff;
+  -webkit-text-stroke: 2px #5c0a26;
+  paint-order: stroke fill;
+  text-shadow:
+    -1.6px -1.6px 0 #5c0a26,
+     1.6px -1.6px 0 #5c0a26,
+    -1.6px  1.6px 0 #5c0a26,
+     1.6px  1.6px 0 #5c0a26,
+     0px    3.5px 0 #3d0518,
+     0px    5px   6px rgba(0, 0, 0, 0.28);
+}
 
 .level-progress-pill {
   flex: 1;
-  max-width: 215px;
-  background: rgba(12, 34, 94, 0.86);
+  max-width: 196px;
+  background: rgba(14, 34, 92, 0.68);
   backdrop-filter: blur(5px);
-  border: 2.5px solid var(--gold-2);
-  border-radius: 16px;
-  padding: 5px 11px 6px;
-  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.32);
+  border: 2px solid rgba(255, 218, 84, 0.85);
+  border-radius: 15px;
+  padding: 4px 10px 5px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
 }
 
 .lp-top {
   display: flex;
   justify-content: space-between;
   gap: 6px;
-  font-size: clamp(0.68rem, 2.9cqi, 0.78rem);
+  font-family: var(--font-display);
+  font-size: clamp(0.66rem, 2.8cqi, 0.76rem);
   font-weight: 800;
   color: #fff6c2;
-  margin-bottom: 4px;
+  margin-bottom: 3px;
+  text-shadow: 0 1.5px 2px rgba(0, 0, 0, 0.65);
 }
 
-.lp-track { width: 100%; height: 8px; border-radius: 999px; background: rgba(0, 0, 0, 0.45); overflow: hidden; }
+.lp-track { width: 100%; height: 7px; border-radius: 999px; background: rgba(0, 0, 0, 0.42); overflow: hidden; }
 .lp-fill { width: 0%; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #ffcf26, #59eb34); transition: width 0.25s ease-out; }
-.lp-world { margin-top: 2px; font-size: clamp(0.58rem, 2.4cqi, 0.68rem); font-weight: 800; color: #9de8ff; text-align: center; }
+.lp-world { margin-top: 2px; font-size: clamp(0.56rem, 2.3cqi, 0.64rem); font-weight: 800; color: #b5f0ff; text-align: center; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6); }
 
-/* Ultra-Slim Top Tactical Ammo Chip Strip — ZERO Cannon Obstruction! */
+/* Ultra-Slim Floating Tactical Ammo Chip Strip — Zero Sky Clutter! */
 .tactical-mini-bar {
   position: absolute;
   top: calc(env(safe-area-inset-top, 10px) + 74px);
@@ -1234,26 +1524,26 @@ body {
   z-index: 9;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 3px 6px;
+  gap: 4px;
+  padding: 2px 5px;
   border-radius: 999px;
-  background: rgba(11, 27, 74, 0.72);
-  backdrop-filter: blur(5px);
-  border: 1.5px solid rgba(255, 214, 74, 0.68);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  background: rgba(12, 28, 76, 0.56);
+  backdrop-filter: blur(4px);
+  border: 1.5px solid rgba(255, 224, 102, 0.65);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.25);
 }
 
 .tactical-chip {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 3px 8px;
+  padding: 2px 7px;
   border-radius: 999px;
   border: 1.5px solid transparent;
-  background: rgba(255, 255, 255, 0.08);
-  color: #e6f2ff;
+  background: rgba(255, 255, 255, 0.1);
+  color: #eef6ff;
   font-family: var(--font-ui);
-  font-size: clamp(0.62rem, 2.5cqi, 0.72rem);
+  font-size: clamp(0.6rem, 2.4cqi, 0.7rem);
   font-weight: 800;
   cursor: pointer;
   white-space: nowrap;
@@ -1263,9 +1553,10 @@ body {
 .tactical-chip:active { transform: scale(0.94); }
 
 .tactical-chip.active {
-  background: linear-gradient(180deg, #ffcf33, #e68200);
+  background: linear-gradient(180deg, #ffd84a, #e68200);
   border-color: #ffffff;
   color: #4a1800;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
 }
 
 .tactical-chip.empty { opacity: 0.42; pointer-events: none; }
@@ -1276,10 +1567,11 @@ body {
 .gem-heavy { background: radial-gradient(circle at 30% 25%, #ffdf73, #3c4159 75%); }
 
 .chip-qty {
-  font-size: clamp(0.58rem, 2.3cqi, 0.68rem);
+  font-family: var(--font-num);
+  font-size: clamp(0.6rem, 2.4cqi, 0.7rem);
   padding: 0 4px;
   border-radius: 999px;
-  background: rgba(0, 0, 0, 0.32);
+  background: rgba(0, 0, 0, 0.34);
   color: #fff6c2;
 }
 
@@ -1812,24 +2104,25 @@ body {
 }
 
 .map-seg.seg-todo {
-  stroke: rgba(255, 240, 170, 0.55);
-  stroke-width: 4;
-  stroke-dasharray: 6 7;
+  stroke: rgba(255, 246, 204, 0.72);
+  stroke-width: 3.6;
+  stroke-dasharray: 5 8;
+  filter: drop-shadow(0 2px 2px rgba(74, 34, 4, 0.45));
 }
 
 .map-seg.seg-done {
-  stroke: #ffe047;
-  stroke-width: 6;
-  filter: drop-shadow(0 0 5px rgba(255, 212, 46, 0.9));
+  stroke: #ffe44d;
+  stroke-width: 5.5;
+  filter: drop-shadow(0 0 6px rgba(255, 224, 64, 0.95)) drop-shadow(0 2px 2px rgba(82, 34, 0, 0.55));
 }
 
 /* Scrollable Horizontal Era Cycle Strip (1..1,000,000!) */
 .era-strip {
   display: flex;
-  gap: 6px;
+  gap: 5px;
   overflow-x: auto;
   scrollbar-width: none;
-  padding: 2px 2px 4px;
+  padding: 1px 2px 3px;
   -webkit-overflow-scrolling: touch;
 }
 
@@ -1840,21 +2133,22 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 4px 9px 4px 6px;
-  border-radius: 14px;
-  border: 2px solid rgba(255, 215, 74, 0.65);
-  background: rgba(14, 34, 86, 0.86);
+  padding: 3px 9px 3px 6px;
+  border-radius: 13px;
+  border: 2px solid rgba(255, 220, 92, 0.72);
+  background: rgba(14, 34, 86, 0.84);
   backdrop-filter: blur(4px);
   color: #fff2cc;
   cursor: pointer;
+  box-shadow: 0 3px 0 rgba(6, 16, 48, 0.65);
   transition: transform 0.12s ease, background 0.15s ease;
 }
 
 .era-pill:active { transform: scale(0.94); }
 
 .era-pill img {
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
   object-fit: contain;
   flex-shrink: 0;
 }
@@ -1863,39 +2157,50 @@ body {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  line-height: 1.08;
+  line-height: 1.06;
 }
 
-.era-pill b { font-family: var(--font-display); font-size: clamp(0.68rem, 2.8cqi, 0.78rem); font-weight: 800; white-space: nowrap; }
-.era-pill small { font-family: var(--font-ui); font-size: clamp(0.54rem, 2.1cqi, 0.62rem); opacity: 0.9; direction: ltr; }
+.era-pill b { font-family: var(--font-display); font-size: clamp(0.66rem, 2.7cqi, 0.76rem); font-weight: 800; white-space: nowrap; }
+.era-pill small { font-family: var(--font-num); font-size: clamp(0.54rem, 2.1cqi, 0.62rem); opacity: 0.92; direction: ltr; }
 
 .era-pill.active {
-  background: linear-gradient(180deg, #ffd43b, #e68600);
+  background: linear-gradient(180deg, #ffdf52, #e68200);
   color: #4f1c00;
   border-color: #ffffff;
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 3px 0 #8f4200, 0 4px 10px rgba(0, 0, 0, 0.42);
 }
 
-.road-node-num.tiny-num { font-size: clamp(0.56rem, 2.35cqi, 0.68rem); }
-
-/* Live Bouncing Pharaoh Cub Avatar Pin right on Current Level! */
+/* Live Bouncing Pharaoh Hero Pin right above Current Level! */
 .map-hero-pin {
   position: absolute;
-  top: -38px;
+  top: -42px;
   left: 50%;
   transform: translateX(-50%);
-  width: 38px;
-  height: 38px;
+  width: 42px;
+  height: 42px;
   border-radius: 50%;
-  border: 3px solid #ffe45c;
-  background: #1452c8;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55), 0 0 14px rgba(255, 224, 72, 0.85);
-  overflow: hidden;
+  border: 3px solid #ffe866;
+  background: radial-gradient(circle at 30% 25%, #3c8cff, #123fa6);
+  box-shadow: 0 4px 0 #8a4b00, 0 6px 14px rgba(0, 0, 0, 0.55), 0 0 16px rgba(255, 224, 72, 0.9);
   animation: heroPinBob 1.3s ease-in-out infinite;
   pointer-events: none;
+  z-index: 6;
 }
 
-.map-hero-pin img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.map-hero-pin::after {
+  content: '';
+  position: absolute;
+  bottom: -9px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 0;
+  height: 0;
+  border-left: 7px solid transparent;
+  border-right: 7px solid transparent;
+  border-top: 9px solid #ffe866;
+}
+
+.map-hero-pin img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; }
 
 /* Interactive Clickable Milestone Gift Chests on the Winding Map Road! */
 .map-chest-btn {
@@ -2275,212 +2580,692 @@ body {
   color: #69523e;
 }
 
-/* Competitions Modals (Boat Race, 7-Stage Tower Trap, Golden Streak Wheel) */
-.comp-modal {
-  max-height: 86%;
+/* ==================== V7 FULL-BLEED ILLUSTRATED PIXAR COMPETITIONS ==================== */
+.comp-illustrated-modal {
+  position: relative;
+  width: 100%;
+  max-width: 392px;
+  height: min(88dvh, 720px);
+  border-radius: 30px;
+  border: 4px solid #ffd84a;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  justify-content: space-between;
+  background: #140826;
+  box-shadow: 0 24px 56px rgba(0, 0, 0, 0.78), 0 0 0 2px #8f4800;
+  animation: popIn 0.28s cubic-bezier(0.22, 1.35, 0.36, 1);
 }
-.comp-hero-strip {
+
+.comp-stage-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.comp-stage-scrim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.boat-scrim {
+  background: linear-gradient(
+    180deg,
+    rgba(8, 36, 68, 0.22) 0%,
+    rgba(8, 36, 68, 0.05) 32%,
+    rgba(5, 58, 108, 0.22) 48%,
+    rgba(4, 34, 78, 0.78) 100%
+  );
+}
+
+.tower-scrim {
+  background: linear-gradient(
+    180deg,
+    rgba(14, 6, 38, 0.56) 0%,
+    rgba(14, 6, 38, 0.08) 28%,
+    rgba(14, 6, 38, 0.14) 76%,
+    rgba(12, 4, 32, 0.85) 100%
+  );
+}
+
+.stage-close-x {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 8;
+}
+
+[dir='rtl'] .stage-close-x {
+  right: auto;
+  left: 10px;
+}
+
+.stage-footer-dock {
+  position: relative;
+  z-index: 6;
+  padding: 6px 14px 14px;
+}
+
+.stage-footer-dock .full-w {
+  margin-top: 0;
+}
+
+/* ---------- 1. NILE BOAT RACE (Illustrated Wooden Pavilion + Sparkling Turquoise Nile Water!) ---------- */
+.boat-signboard-wrap {
+  position: relative;
+  z-index: 5;
+  margin-top: clamp(164px, 43cqi, 198px);
+  padding: 0 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+
+.boat-wood-plaque {
+  width: 92%;
+  padding: 5px 16px 7px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #b85c1a 0%, #823508 65%, #5c2204 100%);
+  border: 3px solid #ffe05c;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 224, 130, 0.55),
+    0 5px 0 #3d1602,
+    0 8px 18px rgba(0, 0, 0, 0.52);
+  text-align: center;
+}
+
+.boat-title-3d {
+  font-size: clamp(1.15rem, 5.2cqi, 1.48rem) !important;
+  color: #ffe45c !important;
+  text-shadow:
+    -2px -2px 0 #4d1a00,
+     2px -2px 0 #4d1a00,
+    -2px  2px 0 #4d1a00,
+     2px  2px 0 #4d1a00,
+     0px  3.5px 0 #2e0e00 !important;
+}
+
+.boat-stage-strip {
+  width: 96%;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 9px 11px;
-  border-radius: 16px;
-  border: 2.5px solid #ffd44a;
-  background: linear-gradient(135deg, rgba(16, 118, 186, 0.9), rgba(10, 56, 128, 0.95));
-  color: #ffffff;
+  justify-content: center;
+  gap: 7px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(8, 44, 86, 0.86);
+  border: 2px solid #ffd84a;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4);
+  flex-wrap: wrap;
 }
-.tower-header-strip {
-  background: linear-gradient(135deg, rgba(146, 22, 74, 0.92), rgba(74, 10, 54, 0.96));
-}
-.comp-chest-ico {
-  width: 48px;
-  height: 48px;
-  object-fit: contain;
-  flex-shrink: 0;
-  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.45));
-}
-.comp-stage-tag {
-  font-family: var(--font-display);
-  font-size: 0.94rem;
-  font-weight: 900;
-  color: #ffe86b;
-}
-.comp-sub-txt {
-  margin: 2px 0 0;
+
+.boat-stage-pill {
+  padding: 1px 9px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ffcf33, #e67d00);
+  color: #4a1500;
+  font-family: var(--font-num);
   font-size: 0.74rem;
   font-weight: 700;
-  color: #e6f4ff;
-  line-height: 1.3;
 }
-.comp-sub-txt.center-sub { text-align: center; }
 
-/* Animated Turquoise Nile Boat Race Track */
+.boat-sub-inline {
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: #e6fbff;
+}
+
+/* 5 Turquoise Nile Water Lanes with Buoy Ropes & Glossy 3D SVG Speedboats! */
 .boat-lanes-track {
   position: relative;
-  border-radius: 18px;
-  border: 3px solid #ffd24a;
-  background: linear-gradient(180deg, #16b9f5, #0a78d8);
-  padding: 8px 18px 8px 8px;
+  z-index: 5;
+  flex: 1;
+  margin: 6px 8px 4px;
+  padding: 6px 20px 6px 6px;
+  border-radius: 20px;
+  background: linear-gradient(180deg, rgba(10, 152, 214, 0.38), rgba(6, 98, 178, 0.56));
+  border: 2.5px solid rgba(255, 224, 102, 0.78);
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  justify-content: space-between;
+  gap: 4px;
   overflow: hidden;
   direction: ltr;
+  box-shadow: inset 0 4px 16px rgba(0, 48, 92, 0.35);
 }
+
 .boat-lanes-track::after {
   content: '';
   position: absolute;
   top: 0;
   right: 0;
   bottom: 0;
-  width: 14px;
-  background: repeating-conic-gradient(#1a1a1a 0% 25%, #ffffff 0% 50%) 50% / 12px 12px;
-  border-left: 2px solid #ffd44a;
+  width: 15px;
+  background: repeating-conic-gradient(#1a1d26 0% 25%, #ffffff 0% 50%) 50% / 12px 12px;
+  border-left: 2.5px solid #ffe05c;
+  box-shadow: -3px 0 8px rgba(0, 0, 0, 0.35);
 }
+
 .boat-lane {
   position: relative;
-  height: 44px;
+  flex: 1;
+  min-height: 46px;
   border-radius: 12px;
-  background: rgba(255, 255, 255, 0.16);
-  border-bottom: 2px dashed rgba(255, 240, 140, 0.55);
   display: flex;
   align-items: center;
   padding-left: 48px;
   padding-right: 12px;
+  border-bottom: 2px dashed rgba(255, 232, 118, 0.65);
 }
+
+.boat-lane:last-child {
+  border-bottom: none;
+}
+
 .boat-lane.is-me {
-  background: rgba(255, 232, 92, 0.28);
-  border: 2px solid #ffe45c;
+  background: linear-gradient(90deg, rgba(255, 234, 102, 0.28), rgba(72, 240, 110, 0.16));
+  border: 2px solid #ffe86b;
+  box-shadow: inset 0 0 14px rgba(255, 232, 102, 0.35);
 }
-.boat-avatar {
+
+.boat-avatar-frame {
   position: absolute;
-  left: 4px;
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
-  border: 2px solid #ffffff;
-  object-fit: cover;
-  background: #10328a;
+  left: 3px;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  border: 2.5px solid #ffd84a;
+  background: linear-gradient(180deg, #1b69ed, #0c348c);
+  overflow: hidden;
+  box-shadow: 0 3px 0 #7a4200, 0 4px 8px rgba(0, 0, 0, 0.45);
 }
+
+.boat-lane.is-me .boat-avatar-frame {
+  border-color: #ffffff;
+  box-shadow: 0 0 0 2px #52f06b, 0 4px 10px rgba(0, 0, 0, 0.45);
+}
+
+.boat-avatar {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
 .boat-name-lbl {
   position: absolute;
-  left: 46px;
+  left: 48px;
   top: 2px;
-  font-size: 0.64rem;
+  font-size: 0.62rem;
   font-weight: 900;
   color: #ffffff;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
+  text-shadow: 0 1.5px 3px rgba(0, 24, 56, 0.92);
+  pointer-events: none;
 }
-.boat-vessel {
+
+.boat-vessel-svg-wrap {
   position: relative;
-  height: 24px;
-  min-width: 44px;
-  border-radius: 10px 18px 14px 10px;
-  border: 2px solid #ffffff;
+  display: inline-flex;
+  align-items: center;
+  margin-top: 10px;
+  transition: margin-left 0.5s cubic-bezier(0.22, 1.25, 0.36, 1);
+  animation: boatBob 2.2s ease-in-out infinite;
+}
+
+.boat-wake {
+  width: 24px;
+  height: 11px;
+  margin-right: -8px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0), rgba(215, 252, 255, 0.85));
+  filter: blur(1px);
+  animation: wakePulse 1.1s ease-in-out infinite;
+}
+
+.boat-svg {
+  width: 68px;
+  height: 30px;
+  display: block;
+  filter: drop-shadow(0 4px 4px rgba(0, 32, 68, 0.55));
+}
+
+.boat-score-chip {
+  position: absolute;
+  top: -9px;
+  right: -4px;
+  padding: 0 6px;
+  height: 18px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 2px solid #0e4096;
+  color: #0c2e78;
+  font-family: var(--font-num);
+  font-size: 0.68rem;
+  font-weight: 700;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-family: var(--font-display);
-  font-size: 0.72rem;
-  font-weight: 900;
-  color: #ffffff;
-  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.35);
-  transition: margin-left 0.45s cubic-bezier(0.22, 1.2, 0.36, 1);
-  margin-top: 10px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.35);
 }
 
-/* 7-Stage Pharaoh Tower Trap Stairs */
-.tower-stairs-wrap {
+/* ---------- 2. PHARAOH 7-STAGE TOWER TRAP (Illustrated 3D Purple Stone Tower + Chained Balconies!) ---------- */
+.tower-top-header {
+  position: relative;
+  z-index: 5;
+  padding: 12px 12px 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.tower-title-3d {
+  font-size: clamp(1.38rem, 6.2cqi, 1.78rem) !important;
+  color: #ffe85c !important;
+  text-shadow:
+    -2.2px -2.2px 0 #4d0a6b,
+     2.2px -2.2px 0 #4d0a6b,
+    -2.2px  2.2px 0 #4d0a6b,
+     2.2px  2.2px 0 #4d0a6b,
+     0px    4.5px 0 #29033b,
+     0px    8px   14px rgba(0, 0, 0, 0.6) !important;
+}
+
+.tower-cream-banner {
+  width: 100%;
+  background: linear-gradient(180deg, #fffaf0 0%, #f5e2ba 100%);
+  border: 3px solid #ffd84a;
+  border-radius: 20px;
+  padding: 7px 10px 8px;
+  box-shadow: 0 4px 0 #8a4b00, 0 8px 18px rgba(0, 0, 0, 0.5);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.tower-banner-sub {
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: #6b2410;
+  text-align: center;
+  line-height: 1.25;
+}
+
+.tower-twin-stats {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.tower-stat-plaque {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 4px 8px 5px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #7f2be0, #4b0ea3);
+  border: 2.5px solid #ffd84a;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.35), 0 3px 0 #2d0566;
+}
+
+.tower-stat-plaque.players-plaque {
+  background: linear-gradient(180deg, #5e38f0, #2b14a6);
+}
+
+.tower-stat-plaque small {
+  font-size: 0.64rem;
+  font-weight: 800;
+  color: #ffe899;
+  line-height: 1.3;
+}
+
+.tower-stat-plaque b {
+  margin-top: 2px;
+  font-family: var(--font-num);
+  font-size: 1.02rem;
+  font-weight: 700;
+  color: #ffffff;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.55);
+  direction: ltr;
+}
+
+/* 7 Alternating Chained Wooden Balconies Climbing the Purple Tower! */
+.tower-balconies-stage {
+  position: relative;
+  z-index: 5;
+  flex: 1;
   display: flex;
   flex-direction: column-reverse;
-  gap: 5px;
-  padding: 8px;
-  border-radius: 18px;
-  background: linear-gradient(180deg, #2b124d, #160a2e);
-  border: 2.5px solid #ffd24a;
+  justify-content: space-evenly;
+  padding: 6px 14px;
+  gap: 3px;
 }
-.tower-floor {
+
+.tower-balcony-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.tower-balcony-row.side-right { justify-content: flex-end; }
+.tower-balcony-row.side-left { justify-content: flex-start; }
+.tower-balcony-row.side-center { justify-content: center; }
+
+.wooden-balcony {
+  position: relative;
+  width: 62%;
+  min-height: 44px;
+  padding: 5px 12px 6px;
+  border-radius: 13px;
+  background: linear-gradient(180deg, #b86624 0%, #874110 62%, #592506 100%);
+  border: 2.5px solid #f5b952;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 224, 152, 0.5),
+    0 5px 0 #381603,
+    0 8px 14px rgba(0, 0, 0, 0.56);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 6px 12px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.08);
-  border: 2px solid rgba(255, 214, 90, 0.25);
-  color: #d8c8f0;
-  font-family: var(--font-display);
-  font-size: 0.8rem;
-  font-weight: 800;
-}
-.tower-floor.cleared {
-  background: linear-gradient(90deg, rgba(36, 198, 72, 0.45), rgba(16, 128, 46, 0.55));
-  border-color: #62ff82;
-  color: #ffffff;
-}
-.tower-floor.current-step {
-  background: linear-gradient(90deg, #ffbe18, #e67800);
-  border-color: #ffffff;
-  color: #4a1400;
-  box-shadow: 0 0 14px rgba(255, 212, 54, 0.7);
-}
-.tower-floor.top-prize {
-  border-color: #4bf2ff;
+  gap: 8px;
 }
 
-/* Golden Streak Multiplier Wheel */
-.streak-wheel-gauge {
-  background: linear-gradient(180deg, #5c1032, #38071f);
-  border: 2.5px solid #ffd24a;
-  border-radius: 18px;
-  padding: 10px;
+.wooden-balcony::before,
+.wooden-balcony::after {
+  content: '';
+  position: absolute;
+  top: -12px;
+  width: 5px;
+  height: 14px;
+  background: repeating-linear-gradient(180deg, #d8e2f0 0px, #d8e2f0 4px, #4c566b 4px, #4c566b 6px);
+  border-radius: 3px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
+}
+
+.wooden-balcony::before { left: 16px; }
+.wooden-balcony::after { right: 16px; }
+
+.wooden-balcony.cleared {
+  background: linear-gradient(180deg, #2ec94d, #15822a 70%, #0a5218 100%);
+  border-color: #9effa8;
+  box-shadow: 0 5px 0 #073810, 0 8px 14px rgba(0, 0, 0, 0.5);
+}
+
+.wooden-balcony.current-step {
+  background: linear-gradient(180deg, #ffcf33, #e67800 72%, #a84800 100%);
+  border-color: #ffffff;
+  box-shadow: 0 5px 0 #662900, 0 0 18px rgba(255, 224, 72, 0.92), 0 8px 16px rgba(0, 0, 0, 0.55);
+  animation: pulsePop 1.5s ease-in-out infinite;
+}
+
+.wooden-balcony.top-prize {
+  width: 78%;
+  background: linear-gradient(180deg, #2ed8ff, #0c78d4 65%, #07418a 100%);
+  border-color: #ffe86b;
+  box-shadow: 0 5px 0 #042454, 0 0 22px rgba(72, 232, 255, 0.72);
+}
+
+.balcony-step-num {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #ffe259, #d67a00);
+  border: 2px solid #ffffff;
+  color: #4d1a00;
+  font-family: var(--font-num);
+  font-size: 0.84rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 2px 0 #7a3e00;
+}
+
+.balcony-label {
+  flex: 1;
+  font-family: var(--font-display);
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: #fff6dc;
+  text-shadow: 0 1.5px 2px rgba(0, 0, 0, 0.65);
+}
+
+.wooden-balcony.current-step .balcony-label {
+  color: #4a1500;
+  text-shadow: none;
+}
+
+.balcony-hero-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 2.5px solid #ffffff;
+  object-fit: cover;
+  background: #1452c8;
+  box-shadow: 0 0 12px #ffe047, 0 3px 6px rgba(0, 0, 0, 0.5);
+  flex-shrink: 0;
+}
+
+.balcony-prize-icons {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  direction: ltr;
+  font-family: var(--font-num);
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #fff8c4;
+}
+
+.balcony-prize-icons img {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+}
+
+.balcony-status-pill {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1.5px solid rgba(255, 255, 255, 0.55);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.78rem;
+  font-weight: 900;
+  color: #ffffff;
+}
+
+/* ---------- 3. GOLDEN STREAK MULTIPLIER WHEEL (Festive Pavilion + Semi-Circle SVG Wheel!) ---------- */
+.streak-wheel-stage {
+  background: linear-gradient(180deg, #420822 0%, #240414 100%);
+}
+
+.streak-pavilion-hero {
+  position: relative;
+  width: 100%;
+  height: 256px;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-bottom: 4px solid #ffd84a;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 7px;
+  justify-content: space-between;
+  padding-top: 12px;
 }
-.sw-arc {
+
+.streak-hero-img {
+  position: absolute;
+  inset: 0;
   width: 100%;
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 6px;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
 }
-.sw-seg {
-  padding: 8px 4px;
+
+.streak-hero-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(46, 5, 24, 0.55) 0%, rgba(46, 5, 24, 0.15) 45%, rgba(46, 5, 24, 0.88) 100%);
+  pointer-events: none;
+}
+
+.streak-hero-title {
+  position: relative;
+  z-index: 4;
+  font-size: clamp(1.22rem, 5.4cqi, 1.56rem) !important;
+}
+
+.streak-wheel-svg-wrap {
+  position: relative;
+  z-index: 4;
+  width: 92%;
+  max-width: 330px;
+  margin-bottom: -6px;
+}
+
+.streak-wheel-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.65));
+}
+
+.streak-lower-body {
+  flex: 1;
+  min-height: 0;
+  padding: 10px 12px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.streak-meta-strip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 5px 10px;
   border-radius: 14px;
-  border: 2px solid rgba(255, 224, 110, 0.45);
-  background: rgba(0, 0, 0, 0.3);
-  color: #ffe299;
-  text-align: center;
-  font-family: var(--font-display);
-  font-size: 1rem;
-  font-weight: 900;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1.5px solid rgba(255, 218, 84, 0.45);
 }
-.sw-seg.active {
-  background: linear-gradient(180deg, #56f048, #149e1c);
-  color: #ffffff;
-  border-color: #ffffff;
-  box-shadow: 0 0 16px rgba(72, 240, 82, 0.8);
-  transform: scale(1.06);
-}
+
 .sw-current-badge {
-  padding: 3px 16px;
+  padding: 2px 13px;
   border-radius: 999px;
   background: linear-gradient(180deg, #ffe047, #e68200);
   color: #4a1600;
-  font-family: var(--font-display);
-  font-size: 0.95rem;
-  font-weight: 900;
+  font-family: var(--font-num);
+  font-size: 0.96rem;
+  font-weight: 700;
   border: 2px solid #ffffff;
+  flex-shrink: 0;
 }
+
+.comp-sub-txt {
+  margin: 0;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #ffeef4;
+  line-height: 1.28;
+}
+
 .streak-rivals-list {
+  flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   gap: 6px;
-  max-height: 205px;
   overflow-y: auto;
+}
+
+/* ---------- PRE-LEVEL HARD / SUPER-HARD NAVY SHIELD + GOLDEN x3 RIBBON (Sheet #14!) ---------- */
+.prelevel-card {
+  position: relative;
+}
+
+.prelevel-card.theme-hard {
+  border-color: #ffe05c;
+  background: linear-gradient(180deg, #fff8eb 0%, #f5dfb2 100%);
+}
+
+.prelevel-card.theme-hard .prelevel-arch-header {
+  background: linear-gradient(180deg, #2558cc 0%, #0f2975 100%);
+  border-bottom-color: #ffd84a;
+}
+
+.prelevel-card.theme-superhard .prelevel-arch-header {
+  background: linear-gradient(180deg, #d6183d 0%, #6b051b 100%);
+  border-bottom-color: #ffe247;
+}
+
+.prelevel-reward-mult {
+  position: absolute;
+  top: 56px;
+  left: 14px;
+  z-index: 5;
+  padding: 4px 11px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #ffce2b, #e06a00);
+  border: 2.5px solid #ffffff;
+  color: #ffffff;
+  font-family: var(--font-num);
+  font-size: 1.05rem;
+  font-weight: 700;
+  box-shadow: 0 4px 0 #8a3800, 0 6px 14px rgba(0, 0, 0, 0.45);
+  text-shadow:
+    -1.2px -1.2px 0 #662600,
+     1.2px -1.2px 0 #662600,
+    -1.2px  1.2px 0 #662600,
+     1.2px  1.2px 0 #662600;
+  animation: pulsePop 1.4s ease-in-out infinite;
+}
+
+[dir='rtl'] .prelevel-reward-mult {
+  left: auto;
+  right: 14px;
+}
+
+/* ---------- 3D CARTOON NUMERALS ACROSS LOBBY, WIN & STATS ---------- */
+.pill-value,
+.win-coins-num,
+.pre-stat-pill span,
+.rt-val,
+.b-count {
+  font-family: var(--font-num);
+}
+
+.win-coins-num {
+  text-shadow:
+    -1.8px -1.8px 0 #5c1900,
+     1.8px -1.8px 0 #5c1900,
+    -1.8px  1.8px 0 #5c1900,
+     1.8px  1.8px 0 #5c1900,
+     0px    3.5px 0 #3d0f00;
+}
+
+.win-coins-num.cyan-num {
+  color: #b8fbff;
+  text-shadow:
+    -1.8px -1.8px 0 #043963,
+     1.8px -1.8px 0 #043963,
+    -1.8px  1.8px 0 #043963,
+     1.8px  1.8px 0 #043963,
+     0px    3.5px 0 #02223d;
 }
 
 /* Daily Gains 4 Milestone Chests Bar */
@@ -2514,9 +3299,9 @@ body {
   border: 2px solid rgba(255, 212, 74, 0.45);
   background: rgba(0, 0, 0, 0.28);
   color: #ffe8a8;
-  font-family: var(--font-display);
-  font-size: 0.68rem;
-  font-weight: 900;
+  font-family: var(--font-num);
+  font-size: 0.72rem;
+  font-weight: 700;
   cursor: pointer;
 }
 .dg-ms-btn img { width: 28px; height: 28px; object-fit: contain; }
@@ -2590,7 +3375,6 @@ body {
   background: radial-gradient(circle, rgba(56, 232, 255, 0.35), rgba(10, 48, 108, 0.85));
   border-color: #5cf2ff;
 }
-.win-coins-num.cyan-num { color: #b8fbff; }
 .win-comp-pill {
   padding: 4px 14px;
   border-radius: 999px;
@@ -2601,4 +3385,33 @@ body {
   font-size: 0.76rem;
   font-weight: 800;
 }
+
+/* ==================== V7 GPU-COMPOSITED MICRO-ANIMATIONS (60 FPS Mobile Safe!) ==================== */
+@keyframes spinSunburst {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@keyframes currentMedallionFloat {
+  0%, 100% { transform: translate(-50%, -50%) scale(1.02); }
+  50% { transform: translate(-50%, -55%) scale(1.07); }
+}
+@keyframes mapCloudDrift {
+  0% { transform: translateX(0); opacity: 0; }
+  12% { opacity: 0.75; }
+  88% { opacity: 0.75; }
+  100% { transform: translateX(520px); opacity: 0; }
+}
+@keyframes sparkTwinkle {
+  0%, 100% { transform: scale(0.4); opacity: 0.15; }
+  50% { transform: scale(1.35); opacity: 1; }
+}
+@keyframes boatBob {
+  0%, 100% { transform: translateY(0px) rotate(-1deg); }
+  50% { transform: translateY(-2.5px) rotate(1.2deg); }
+}
+@keyframes wakePulse {
+  0%, 100% { opacity: 0.55; transform: scaleX(0.85); }
+  50% { opacity: 1; transform: scaleX(1.12); }
+}
+
 
