@@ -4,7 +4,7 @@ import { GameEngine } from './game/GameEngine.js';
 import { CANNON_SKINS, HERO_CATALOG } from './game/AssetFactory.js';
 import { getLevelConfig, getChapterInfo, getCycleUnlock, MAX_LEVEL } from './game/Levels.js';
 import { LANGUAGES, createTranslator } from './i18n/Translations.js';
-import { BALL_CATALOG, SEASON_TRACK_SCHEMA, getBallSpec } from './state/SeasonSystem.js';
+import { BALL_CATALOG, LION_OUTFIT_CATALOG, SEASON_TRACK_SCHEMA, getBallSpec } from './state/SeasonSystem.js';
 import { CityEngine } from './city/CityEngine.js';
 import {
   BUILD_CATALOG_ORDER,
@@ -293,11 +293,13 @@ function closeAllPanels() {
 }
 
 function syncEngineLoadout() {
+  const loadout = store.getActiveLoadout();
   if (engine) {
-    engine.setLoadout(store.getActiveLoadout());
+    engine.setLoadout(loadout);
   }
   if (cityEngine) {
     cityEngine.setCosmetic(store.state.equippedLionCosmetic || 'pharaoh_default');
+    cityEngine.setSpeedBonus(loadout.citySpeedBonus || 0);
   }
   refreshCityHud();
 }
@@ -2172,24 +2174,7 @@ function stopFireworks() {
   }
 }
 
-// ==================== VISUAL EVOLUTION PROTOTYPE MODALS (Character, Cannon, Balls, Season 1) ====================
-const LION_COSMETICS_PREVIEW = [
-  {
-    id: 'pharaoh_default',
-    nameKey: 'cosmeticPharaohDefault',
-    descKey: 'cosmeticPharaohDesc',
-    icon: './assets/icons/hero_young_pharaoh.png',
-    source: 'default',
-  },
-  {
-    id: 'scarab_emerald',
-    nameKey: 'cosmeticScarabEmerald',
-    descKey: 'cosmeticScarabDesc',
-    icon: './assets/icons/hero_nile_mage.png',
-    source: 'season_s1',
-  },
-];
-
+// ==================== CHARACTER, CANNON, PROJECTILE & SEASON COLLECTION MODALS ====================
 function openProtoModal(modalEl, renderFn) {
   sound.playButton();
   if (activeScreen === 'game' && engine) engine.setPaused(true);
@@ -2208,18 +2193,76 @@ function renderCharUpgradeModal() {
   if (!list) return;
   list.innerHTML = '';
 
+  const loadout = store.getActiveLoadout();
+  const lionLv = loadout.lionLevel || 1;
+  const maxed = lionLv >= 20;
+  const upCost = store.getLionUpgradeCost(lionLv);
+
+  // 1. Pharaoh Lion Level Progression & Animation Showcase Card
+  const lvCard = document.createElement('div');
+  lvCard.className = 'egy-proto-card is-active';
+  lvCard.style.flexDirection = 'column';
+  lvCard.style.alignItems = 'stretch';
+  lvCard.innerHTML = `
+    <div class="egy-pc-top-row">
+      <div class="egy-pc-ico-wrap"><img src="./assets/icons/hero_young_pharaoh.png" alt="" /></div>
+      <div class="egy-pc-info">
+        <div class="egy-pc-title">${t('lionLevelTitle')} <span class="egy-mini-tag active">Lv ${lionLv}/20</span></div>
+        <div class="egy-pc-desc">+${Math.round((lionLv - 1) * 4)}% 🪙 • +${lionLv >= 12 ? 2 : lionLv >= 5 ? 1 : 0} 🔴 • +${loadout.citySpeedBonus} m/s</div>
+      </div>
+      <div class="egy-pc-action">
+        <button class="egy-proto-btn buy" id="btn-upgrade-lion-lv" ${maxed ? 'disabled' : ''}>
+          ${maxed ? t('maxTag') : `🪙 ${upCost.toLocaleString()}`}
+        </button>
+      </div>
+    </div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
+      <button class="egy-proto-btn equip" data-lion-anim="IDLE" style="flex:1;min-width:68px;">${t('animIdle')}</button>
+      <button class="egy-proto-btn equip" data-lion-anim="EXCITED" style="flex:1;min-width:68px;">${t('animExcited')}</button>
+      <button class="egy-proto-btn equip" data-lion-anim="VICTORY" style="flex:1;min-width:68px;">${t('animVictory')}</button>
+      <button class="egy-proto-btn equip" data-lion-anim="DEFEAT" style="flex:1;min-width:68px;">${t('animDefeat')}</button>
+    </div>
+  `;
+  const upBtn = lvCard.querySelector('#btn-upgrade-lion-lv');
+  if (upBtn) {
+    upBtn.addEventListener('click', () => {
+      if (store.upgradeLionCharacter()) {
+        sound.playUnlockFanfare();
+        syncEngineLoadout();
+        refreshLobbyUI();
+        renderCharUpgradeModal();
+      } else {
+        sound.playLoseJingle();
+        showRewardToast(`🪙 ${store.state.coins}/${upCost}`);
+      }
+    });
+  }
+  lvCard.querySelectorAll('[data-lion-anim]').forEach((ab) => {
+    ab.addEventListener('click', () => {
+      const anim = ab.dataset.lionAnim;
+      sound.playButton();
+      if (engine && engine.lionRig) engine.lionRig.setState(anim);
+      if (cityEngine && cityEngine.lionRig) cityEngine.lionRig.setState(anim);
+    });
+  });
+  list.appendChild(lvCard);
+
+  // 2. All 5 Original Pharaoh Lion Outfits
   const owned = store.state.ownedLionCosmetics || ['pharaoh_default'];
   const equipped = store.state.equippedLionCosmetic || 'pharaoh_default';
 
-  LION_COSMETICS_PREVIEW.forEach((c) => {
+  LION_OUTFIT_CATALOG.forEach((c) => {
     const isOwned = owned.includes(c.id);
     const isEq = equipped === c.id;
+    const isSeasonLocked = c.source === 'season_s1' && !isOwned;
+    const curSym = c.currency === 'diamonds' ? '💎' : '🪙';
+
     const card = document.createElement('div');
-    card.className = `egy-proto-card ${isEq ? 'is-active' : ''} ${!isOwned ? 'is-locked' : ''}`;
+    card.className = `egy-proto-card ${isEq ? 'is-active' : ''} ${isSeasonLocked ? 'is-locked' : ''}`;
     card.innerHTML = `
       <div class="egy-pc-ico-wrap">
         <img src="${c.icon}" alt="" />
-        ${!isOwned ? '<span class="egy-pc-lock">🔒</span>' : ''}
+        ${isSeasonLocked ? '<span class="egy-pc-lock">🔒</span>' : ''}
       </div>
       <div class="egy-pc-info">
         <div class="egy-pc-title">${t(c.nameKey)}</div>
@@ -2233,18 +2276,26 @@ function renderCharUpgradeModal() {
           isEq
             ? `<button class="egy-proto-btn eq" disabled>✓ ${t('equippedLbl')}</button>`
             : isOwned
-            ? `<button class="egy-proto-btn equip" data-equip-cos="${c.id}">${t('equipBtn')}</button>`
-            : `<button class="egy-proto-btn locked" disabled>${t('seasonLockedPreview')}</button>`
+            ? `<button class="egy-proto-btn equip" data-cos-act="equip">${t('equipBtn')}</button>`
+            : isSeasonLocked
+            ? `<button class="egy-proto-btn locked" disabled>${t('seasonLockedPreview')}</button>`
+            : `<button class="egy-proto-btn buy" data-cos-act="buy">${curSym} ${c.cost.toLocaleString()}</button>`
         }
       </div>
     `;
-    const eqBtn = card.querySelector('[data-equip-cos]');
-    if (eqBtn) {
-      eqBtn.addEventListener('click', () => {
-        if (store.equipLionCosmetic(c.id)) {
+    const actBtn = card.querySelector('[data-cos-act]');
+    if (actBtn) {
+      actBtn.addEventListener('click', () => {
+        const ok = actBtn.dataset.cosAct === 'equip' ? store.equipLionCosmetic(c.id) : store.buyLionCosmetic(c.id);
+        if (ok) {
           sound.playGiftOpen();
           syncEngineLoadout();
+          refreshLobbyUI();
           renderCharUpgradeModal();
+        } else {
+          sound.playLoseJingle();
+          const bal = c.currency === 'diamonds' ? store.state.diamonds : store.state.coins;
+          showRewardToast(`${curSym} ${bal}/${c.cost}`);
         }
       });
     }
@@ -2334,7 +2385,7 @@ function renderCannonUpgradeModal() {
       upBtn.addEventListener('click', () => {
         const [cid, track] = upBtn.dataset.cup.split(':');
         if (store.upgradeCannonTrack(cid, track)) {
-          sound.playUpgradeFanfare ? sound.playUpgradeFanfare() : sound.playGiftOpen();
+          sound.playUnlockFanfare();
           syncEngineLoadout();
           refreshLobbyUI();
           renderCannonUpgradeModal();
@@ -2361,6 +2412,7 @@ function renderBallsModal() {
     const isEq = equipped === b.id;
     const isSeasonLocked = b.source === 'season_s1' && !isOwned;
     const trailHex = `#${b.trailHex.toString(16).padStart(6, '0')}`;
+    const curSym = b.currency === 'diamonds' ? '💎' : '🪙';
 
     const card = document.createElement('div');
     card.className = `egy-proto-card ${isEq ? 'is-active' : ''} ${isSeasonLocked ? 'is-locked' : ''}`;
@@ -2377,6 +2429,9 @@ function renderBallsModal() {
           <span class="egy-mini-tag">⚖ ${b.mass}</span>
           <span class="egy-mini-tag">r ${b.radius}</span>
           ${b.impactRadius > 0 ? `<span class="egy-mini-tag season">💥 ${b.impactRadius}m</span>` : ''}
+          ${b.specialEffect === 'ricochet' ? `<span class="egy-mini-tag active">⚡ Bounce</span>` : ''}
+          ${b.specialEffect === 'cryo' ? `<span class="egy-mini-tag active">❄️ Cryo</span>` : ''}
+          ${b.specialEffect === 'prism_split' ? `<span class="egy-mini-tag season">🌈 Split</span>` : ''}
         </div>
       </div>
       <div class="egy-pc-action">
@@ -2387,7 +2442,7 @@ function renderBallsModal() {
             ? `<button class="egy-proto-btn equip" data-ball-act="equip">${t('equipBtn')}</button>`
             : isSeasonLocked
             ? `<button class="egy-proto-btn locked" disabled>${t('exclusiveBall')}</button>`
-            : `<button class="egy-proto-btn buy" data-ball-act="buy">🪙 ${b.cost.toLocaleString()}</button>`
+            : `<button class="egy-proto-btn buy" data-ball-act="buy">${curSym} ${b.cost.toLocaleString()}</button>`
         }
       </div>
     `;
@@ -2395,7 +2450,10 @@ function renderBallsModal() {
     const btn = card.querySelector('[data-ball-act]');
     if (btn) {
       btn.addEventListener('click', () => {
-        const ok = btn.dataset.ballAct === 'equip' ? store.equipBall(b.id) : store.buyBall(b.id, b.cost);
+        const ok =
+          btn.dataset.ballAct === 'equip'
+            ? store.equipBall(b.id)
+            : store.buyBall(b.id, b.cost, b.currency);
         if (ok) {
           sound.playGiftOpen();
           syncEngineLoadout();
@@ -2407,7 +2465,8 @@ function renderBallsModal() {
           renderBallsModal();
         } else {
           sound.playLoseJingle();
-          showRewardToast(`🪙 ${store.state.coins}/${b.cost}`);
+          const bal = b.currency === 'diamonds' ? store.state.diamonds : store.state.coins;
+          showRewardToast(`${curSym} ${bal}/${b.cost}`);
         }
       });
     }

@@ -52,6 +52,7 @@ export class CityEngine {
     this.playerPos = new THREE.Vector3(0, 0, 5.5);
     this.playerYaw = Math.PI; // Faces north (-Z) toward Royal Fountain & Palace!
     this.playerSpeed = 0;
+    this.speedBonus = 0;
     this.playerTurnRate = 0;
     this.joyX = 0;
     this.joyY = 0;
@@ -235,6 +236,10 @@ export class CityEngine {
   setCosmetic(cosmeticId) {
     if (!cosmeticId || cosmeticId === this.cosmeticId) return;
     this._buildPlayerRig(cosmeticId);
+  }
+
+  setSpeedBonus(bonus = 0) {
+    this.speedBonus = Math.max(0, Math.min(3.5, Number(bonus) || 0));
   }
 
   _initNpcs() {
@@ -814,7 +819,8 @@ export class CityEngine {
       const dirZ = moveZ / moveLen;
 
       const isRun = mag > 0.56;
-      targetSpeed = isRun ? 4.8 + (mag - 0.56) * 6.8 : 2.3 + mag * 4.4;
+      const baseSpeed = isRun ? 4.8 + (mag - 0.56) * 6.8 : 2.3 + mag * 4.4;
+      targetSpeed = baseSpeed + this.speedBonus * (isRun ? 1.0 : 0.65);
       this.playerSpeed += (targetSpeed - this.playerSpeed) * (1 - Math.exp(-14 * dt));
 
       const desiredYaw = Math.atan2(dirX, dirZ);

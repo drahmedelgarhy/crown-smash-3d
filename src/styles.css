@@ -6300,6 +6300,7 @@ body {
 .egy-pc-tags {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 5px;
   margin-top: 4px;
 }
@@ -6311,6 +6312,7 @@ body {
   color: #ffffff;
   font-size: 0.58rem;
   font-weight: 800;
+  white-space: nowrap;
 }
 
 .egy-mini-tag.season {

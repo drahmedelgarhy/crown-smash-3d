@@ -1078,6 +1078,8 @@ export class GameEngine {
     this.fireCooldown = 0;
     this.elapsed = 0;
     this.simElapsed = 0;
+    this.obstacleSimTime = 0;
+    this.cryoSlowTimer = 0;
     this.physicsAccumulator = 0;
     this.recentClears = 0;
     this.paused = false;
@@ -2230,7 +2232,9 @@ export class GameEngine {
 
     const activeBallTrail = ballSpec ? ballSpec.trailHex : (this.equippedBallSpec ? this.equippedBallSpec.trailHex : 0x3da8ff);
     const ribbonColor =
-      effectiveMode === 'rocket'
+      ballSpec
+        ? ballSpec.trailHex
+        : effectiveMode === 'rocket'
         ? 0xff9422
         : effectiveMode === 'star'
         ? 0xff62e5
@@ -2288,22 +2292,42 @@ export class GameEngine {
           proj.lastBounceTime = this.elapsed;
           proj.bounces += 1;
           const hitPos = new THREE.Vector3(body.position.x, body.position.y, body.position.z);
-          this.particles.burstContactHit(hitPos, 0xffd859, 0.85);
+          this.particles.burstContactHit(hitPos, ballSpec ? ballSpec.trailHex : 0xffd859, 0.85);
           sound.playBlockHit(11, 'goldBlock');
         }
       }
 
-      // Unique collectible ball impact effects (solar_gold shockwave & horus_amethyst crystal pulse!)
-      if (ballSpec && ballSpec.impactRadius > 0 && !proj.ballPulseDone && otherType !== 'projectile') {
-        proj.ballPulseDone = true;
+      // Unique collectible ball impact effects (Milestone 5: all 7 balanced projectiles!)
+      if (ballSpec && !proj.ballPulseDone && otherType !== 'projectile') {
+        const eff = ballSpec.specialEffect;
         const pos = new THREE.Vector3(body.position.x, body.position.y, body.position.z);
-        this.applyRadialBlast(
-          pos,
-          ballSpec.impactRadius,
-          ballSpec.impactImpulse * pMult,
-          effectiveMode === 'amethyst',
-          ballSpec.trailHex
-        );
+
+        if (eff === 'cryo') {
+          proj.ballPulseDone = true;
+          this.cryoSlowTimer = 2.8;
+          this.particles.burstGlassShatter(pos, 0x52efff, 10);
+          this.applyRadialBlast(pos, ballSpec.impactRadius, ballSpec.impactImpulse * pMult, false, ballSpec.trailHex);
+        } else if (eff === 'prism_split') {
+          proj.ballPulseDone = true;
+          this.applyRadialBlast(pos, ballSpec.impactRadius, ballSpec.impactImpulse * pMult, false, ballSpec.trailHex);
+          // Spawn 2 mini prismatic ricochet shards fanning out cleanly!
+          const v = body.velocity;
+          [-1, 1].forEach((side) => {
+            const shardOrigin = pos.clone().add(new THREE.Vector3(side * 0.28, 0.16, 0));
+            const shardVel = new THREE.Vector3(side * 6.2 + v.x * 0.25, Math.max(2.6, Math.abs(v.y) * 0.35 + 2.2), v.z * 0.55 - 2.4);
+            this.fireProjectile(shardOrigin.clone().add(shardVel), 'split', shardOrigin, shardVel, 0.14);
+          });
+        } else if (ballSpec.impactRadius > 0) {
+          proj.ballPulseDone = true;
+          const breaksBlocks = eff === 'thermal' || effectiveMode === 'amethyst';
+          this.applyRadialBlast(
+            pos,
+            ballSpec.impactRadius,
+            ballSpec.impactImpulse * pMult,
+            breaksBlocks,
+            ballSpec.trailHex
+          );
+        }
       }
 
       if ((effectiveMode === 'star' || effectiveMode === 'rocket') && !proj.exploded) {
@@ -3346,7 +3370,13 @@ export class GameEngine {
         }
 
         this.simElapsed += FIXED_DT;
-        this.stepObstacles(this.simElapsed);
+        if (this.cryoSlowTimer > 0) {
+          this.cryoSlowTimer = Math.max(0, this.cryoSlowTimer - FIXED_DT);
+          this.obstacleSimTime = (this.obstacleSimTime || 0) + FIXED_DT * 0.42;
+        } else {
+          this.obstacleSimTime = (this.obstacleSimTime || 0) + FIXED_DT;
+        }
+        this.stepObstacles(this.obstacleSimTime);
         for (let k = 0; k < this.projectiles.length; k++) {
           const pr = this.projectiles[k];
           if (pr.age >= 90) continue;

@@ -19,9 +19,9 @@
 | **1** | **Kingdom World — Third-Person Playable City** | **COMPLETED & VERIFIED** | `128babf` | `25 / 25` pass + Live WebGL E2E | Live (`50532239708`) |
 | **2** | **Complete Visual Identity & UI** | **COMPLETED & VERIFIED** | `dcbe121` | `27 / 27` pass + RTL/LTR QA | Live (`50534155797`) |
 | **3** | **Smash Arena Evolution** | **COMPLETED & VERIFIED** | `73da201` | `30 / 30` pass + Multi-Arena QA | Live |
-| **4** | **Level Generation & Difficulty Progression** | **COMPLETED & VERIFIED** | *(committing)* | `32 / 32` pass (`21/21` Physics Solvable) | GitHub Pages |
-| **5** | **Character & Collection System** | **IN PROGRESS** | — | — | — |
-| **6** | **Kingdom World Expansion** | Pending | — | — | — |
+| **4** | **Level Generation & Difficulty Progression** | **COMPLETED & VERIFIED** | `de46a72` | `32 / 32` pass (`21/21` Physics Solvable) | Live |
+| **5** | **Character & Collection System** | **COMPLETED & VERIFIED** | *(committing)* | `36 / 36` pass + Live WebGL Collection QA | GitHub Pages |
+| **6** | **Kingdom World Expansion** | **IN PROGRESS** | — | — | — |
 | **7** | **Free Building System (Full Editor)** | Pending | — | — | — |
 | **8** | **Economy & Rewards** | Pending | — | — | — |
 | **9** | **Seasons & Live Events** | Pending | — | — | — |

@@ -3892,8 +3892,17 @@ export class AssetFactory {
       return rocket;
     }
 
-    // Distinct 3D collectible cannon ball variants (cached, zero per-shot disposal)
-    if (mode === 'ball_solar_gold' || mode === 'ball_horus_amethyst' || mode === 'ball_royal_blue' || mode === 'amethyst') {
+    // Distinct 3D collectible cannon ball variants (all 7 Milestone 5 balls, cached, zero per-shot disposal)
+    if (
+      mode === 'ball_solar_gold' ||
+      mode === 'ball_horus_amethyst' ||
+      mode === 'ball_royal_blue' ||
+      mode === 'ball_fireball' ||
+      mode === 'ball_ice_ball' ||
+      mode === 'ball_emerald_ball' ||
+      mode === 'ball_rainbow_ball' ||
+      mode === 'amethyst'
+    ) {
       const ballOrb = new THREE.Group();
       const sphereKey = `proj_geo_v9_${radius.toFixed(3)}`;
       let bGeo = this.geoCache.get(sphereKey);
@@ -3920,6 +3929,40 @@ export class AssetFactory {
             emissiveIntensity: 0.55,
             specular: 0xf5c8ff,
             shininess: 165,
+          });
+        } else if (mode === 'ball_fireball') {
+          bMat = new THREE.MeshPhongMaterial({
+            color: 0xff4514,
+            emissive: 0xc22200,
+            emissiveIntensity: 0.68,
+            specular: 0xfff2a6,
+            shininess: 140,
+          });
+        } else if (mode === 'ball_ice_ball') {
+          bMat = new THREE.MeshPhongMaterial({
+            color: 0x52e8ff,
+            emissive: 0x0a6c9e,
+            emissiveIntensity: 0.52,
+            specular: 0xffffff,
+            shininess: 180,
+            transparent: true,
+            opacity: 0.9,
+          });
+        } else if (mode === 'ball_emerald_ball') {
+          bMat = new THREE.MeshPhongMaterial({
+            color: 0x10d876,
+            emissive: 0x066e38,
+            emissiveIntensity: 0.46,
+            specular: 0xd6ffeb,
+            shininess: 165,
+          });
+        } else if (mode === 'ball_rainbow_ball') {
+          bMat = new THREE.MeshPhongMaterial({
+            color: 0xfff6ff,
+            emissive: 0xb836d6,
+            emissiveIntensity: 0.45,
+            specular: 0xffffff,
+            shininess: 190,
           });
         } else {
           bMat = new THREE.MeshPhongMaterial({
@@ -3965,6 +4008,54 @@ export class AssetFactory {
         r2.rotation.y = Math.PI / 2;
         r2.scale.setScalar(1.12);
         ballOrb.add(r2);
+      } else if (mode === 'ball_fireball') {
+        const flameMat =
+          this.matCache.get('proj_ring_fire') ||
+          new THREE.MeshBasicMaterial({ color: 0xffe047, transparent: true, opacity: 0.88 });
+        this.matCache.set('proj_ring_fire', flameMat);
+        const f1 = new THREE.Mesh(rGeo, flameMat);
+        f1.rotation.x = Math.PI / 4;
+        ballOrb.add(f1);
+        const f2 = new THREE.Mesh(rGeo, flameMat);
+        f2.rotation.y = Math.PI / 3;
+        f2.scale.setScalar(1.14);
+        ballOrb.add(f2);
+      } else if (mode === 'ball_ice_ball') {
+        const iceShellGeoKey = `proj_ice_oct_${radius.toFixed(3)}`;
+        let iceGeo = this.geoCache.get(iceShellGeoKey);
+        if (!iceGeo) {
+          iceGeo = new THREE.OctahedronGeometry(radius * 1.18, 0);
+          this.geoCache.set(iceShellGeoKey, iceGeo);
+        }
+        const iceShellMat =
+          this.matCache.get('proj_ice_shell') ||
+          new THREE.MeshBasicMaterial({ color: 0xd9fbff, wireframe: true, transparent: true, opacity: 0.85 });
+        this.matCache.set('proj_ice_shell', iceShellMat);
+        ballOrb.add(new THREE.Mesh(iceGeo, iceShellMat));
+      } else if (mode === 'ball_emerald_ball') {
+        const em1 = new THREE.Mesh(rGeo, this.goldMat);
+        em1.rotation.x = Math.PI / 2;
+        ballOrb.add(em1);
+        const em2 = new THREE.Mesh(rGeo, this.emeraldGemMat);
+        em2.scale.setScalar(1.12);
+        ballOrb.add(em2);
+      } else if (mode === 'ball_rainbow_ball') {
+        const mCyan = this.matCache.get('proj_rb_c') || new THREE.MeshBasicMaterial({ color: 0x22e8ff });
+        const mGold = this.matCache.get('proj_rb_g') || new THREE.MeshBasicMaterial({ color: 0xffe44d });
+        const mMag = this.matCache.get('proj_rb_m') || new THREE.MeshBasicMaterial({ color: 0xff36b8 });
+        this.matCache.set('proj_rb_c', mCyan);
+        this.matCache.set('proj_rb_g', mGold);
+        this.matCache.set('proj_rb_m', mMag);
+        const rb1 = new THREE.Mesh(rGeo, mCyan);
+        rb1.rotation.x = Math.PI / 2;
+        ballOrb.add(rb1);
+        const rb2 = new THREE.Mesh(rGeo, mGold);
+        rb2.rotation.y = Math.PI / 2;
+        rb2.scale.setScalar(1.1);
+        ballOrb.add(rb2);
+        const rb3 = new THREE.Mesh(rGeo, mMag);
+        rb3.scale.setScalar(1.18);
+        ballOrb.add(rb3);
       } else {
         const band = new THREE.Mesh(rGeo, this.goldMat);
         ballOrb.add(band);

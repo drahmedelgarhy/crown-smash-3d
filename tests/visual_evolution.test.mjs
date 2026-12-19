@@ -218,7 +218,7 @@ test('Level 86 Grand Temple rests stably with STATIC colonnade and 10 mandatory 
 test('SeasonSystem schema, XP progression, one-time claiming, unlocks, persistence, and upgrades satisfy acceptance contract', () => {
   assert.equal(SEASON_TRACK_SCHEMA.premiumEnabled, false, 'Live season IAP must remain disabled');
   assert.equal(SEASON_TRACK_SCHEMA.tiers.length, 5, 'Expected 5 functional Free-track tiers');
-  assert.ok(BALL_CATALOG.length === 3, 'Expected 3 distinct cannon balls');
+  assert.ok(BALL_CATALOG.length >= 3, 'Expected at least 3 distinct cannon balls');
 
   // Every Free-track exclusive unlock must exist and Premium rows must stay preview-only
   const freeTags = SEASON_TRACK_SCHEMA.tiers.map((t) => t.freeReward?.tag).filter(Boolean);

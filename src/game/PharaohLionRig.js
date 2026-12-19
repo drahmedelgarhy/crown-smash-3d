@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { getLionOutfitSpec } from '../state/SeasonSystem.js';
 
 export const LION_STATES = Object.freeze({
   IDLE: 'IDLE',
@@ -13,9 +14,10 @@ export const LION_STATES = Object.freeze({
 });
 
 /**
- * Procedural striped royal blue (or emerald for Season 1 cosmetic) & metallic gold Nemes headdress texture.
+ * Procedural striped Nemes headdress texture supporting all 5 original Pharaoh Lion outfits.
  */
-function makeNemesTexture(isEmerald = false) {
+function makeNemesTexture(cosmeticId = 'pharaoh_default') {
+  const pal = getLionOutfitSpec(cosmeticId).palette;
   const c = document.createElement('canvas');
   c.width = 256;
   c.height = 256;
@@ -30,14 +32,10 @@ function makeNemesTexture(isEmerald = false) {
       grad.addColorStop(0, '#fff096');
       grad.addColorStop(0.5, '#f5b818');
       grad.addColorStop(1, '#c47b00');
-    } else if (isEmerald) {
-      grad.addColorStop(0, '#36f5a9');
-      grad.addColorStop(0.5, '#0ca367');
-      grad.addColorStop(1, '#045735');
     } else {
-      grad.addColorStop(0, '#2a7bff');
-      grad.addColorStop(0.5, '#1148c7');
-      grad.addColorStop(1, '#08277a');
+      grad.addColorStop(0, pal.nemesLight);
+      grad.addColorStop(0.5, pal.nemesMid);
+      grad.addColorStop(1, pal.nemesDark);
     }
     ctx.fillStyle = grad;
     ctx.fillRect(0, i * h, c.width, h + 1);
@@ -50,24 +48,19 @@ function makeNemesTexture(isEmerald = false) {
 }
 
 /**
- * Procedural royal blue (or emerald for Season 1 cosmetic) & gold winged-scarab cape texture.
+ * Procedural winged-scarab royal cape texture supporting all 5 original Pharaoh Lion outfits.
  */
-function makeCapeTexture(isEmerald = false) {
+function makeCapeTexture(cosmeticId = 'pharaoh_default') {
+  const pal = getLionOutfitSpec(cosmeticId).palette;
   const c = document.createElement('canvas');
   c.width = 256;
   c.height = 256;
   const ctx = c.getContext('2d');
 
   const bg = ctx.createLinearGradient(0, 0, 0, 256);
-  if (isEmerald) {
-    bg.addColorStop(0, '#26d68f');
-    bg.addColorStop(0.55, '#0a8252');
-    bg.addColorStop(1, '#04422a');
-  } else {
-    bg.addColorStop(0, '#2466f0');
-    bg.addColorStop(0.55, '#123da8');
-    bg.addColorStop(1, '#0a2166');
-  }
+  bg.addColorStop(0, pal.capeTop);
+  bg.addColorStop(0.55, pal.capeMid);
+  bg.addColorStop(1, pal.capeBottom);
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, 256, 256);
 
@@ -88,11 +81,11 @@ function makeCapeTexture(isEmerald = false) {
   ctx.quadraticCurveTo(-64, -52, 0, -14);
   ctx.fill();
 
-  ctx.fillStyle = isEmerald ? '#2bffb8' : '#ff9d00';
+  ctx.fillStyle = pal.scarabFill;
   ctx.beginPath();
   ctx.ellipse(0, 0, 18, 26, 0, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = isEmerald ? '#ffe44d' : '#00e5ff';
+  ctx.fillStyle = pal.scarabOrb;
   ctx.beginPath();
   ctx.arc(0, -24, 9, 0, Math.PI * 2);
   ctx.fill();
@@ -192,7 +185,8 @@ function makeFurTexture() {
 /**
  * Procedural pleated white Egyptian kilt (shendyt) with blue/gold trim.
  */
-function makeKiltTexture() {
+function makeKiltTexture(cosmeticId = 'pharaoh_default') {
+  const pal = getLionOutfitSpec(cosmeticId).palette;
   const c = document.createElement('canvas');
   c.width = 128;
   c.height = 128;
@@ -205,8 +199,8 @@ function makeKiltTexture() {
   for (let x = 0; x < 128; x += 12) {
     ctx.fillRect(x, 0, 3, 128);
   }
-  // Royal blue & gold hem border
-  ctx.fillStyle = '#1246bd';
+  // Outfit-matched hem border
+  ctx.fillStyle = pal.kiltBand || '#1246bd';
   ctx.fillRect(0, 96, 128, 18);
   ctx.fillStyle = '#ffcb29';
   ctx.fillRect(0, 90, 128, 6);
@@ -266,13 +260,12 @@ export class PharaohLionRig {
   }
 
   _buildRig() {
-    const isEmerald = this.cosmeticId === 'scarab_emerald';
-    const nemesTex = makeNemesTexture(isEmerald);
-    const capeTex = makeCapeTexture(isEmerald);
+    const outfit = getLionOutfitSpec(this.cosmeticId);
+    const pal = outfit.palette;
+    const nemesTex = makeNemesTexture(outfit.id);
+    const capeTex = makeCapeTexture(outfit.id);
     const furTex = makeFurTexture();
-    const kiltTex = makeKiltTexture();
-
-    const royalAccent = isEmerald ? 0x0b9e63 : 0x1652d6;
+    const kiltTex = makeKiltTexture(outfit.id);
 
     this.furMat = new THREE.MeshPhongMaterial({
       map: furTex,
@@ -293,10 +286,10 @@ export class PharaohLionRig {
       emissiveIntensity: 0.24,
     });
     this.blueMat = new THREE.MeshPhongMaterial({
-      color: royalAccent,
-      specular: isEmerald ? 0x9effd6 : 0x8cc2ff,
+      color: pal.accentHex,
+      specular: pal.specularHex,
       shininess: 55,
-      emissive: isEmerald ? 0x043320 : 0x071a52,
+      emissive: pal.emissiveHex,
       emissiveIntensity: 0.16,
     });
     this.nemesMat = new THREE.MeshPhongMaterial({
@@ -308,7 +301,7 @@ export class PharaohLionRig {
     this.capeMat = new THREE.MeshPhongMaterial({
       map: capeTex,
       color: 0xffffff,
-      specular: isEmerald ? 0x88ffd0 : 0x99caff,
+      specular: pal.specularHex,
       shininess: 48,
       side: THREE.DoubleSide,
     });
@@ -322,7 +315,7 @@ export class PharaohLionRig {
     this.irisMat = new THREE.MeshPhongMaterial({ color: 0x8f460e, specular: 0xffffff, shininess: 140 });
     this.whiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
     this.tongueMat = new THREE.MeshBasicMaterial({ color: 0xff6e89 });
-    this.rubyMat = new THREE.MeshBasicMaterial({ color: isEmerald ? 0x2bffb8 : 0xff2244 });
+    this.rubyMat = new THREE.MeshBasicMaterial({ color: pal.gemHex });
     this.tuftMat = new THREE.MeshPhongMaterial({ color: 0xc26e12, specular: 0xffd27a, shininess: 25 });
     this.browMat = new THREE.MeshPhongMaterial({ color: 0x8a480d, shininess: 15 });
 

@@ -1,6 +1,6 @@
 import { MAX_LEVEL } from '../game/Levels.js';
 import { CANNON_SKINS, HERO_CATALOG } from '../game/AssetFactory.js';
-import { SEASON_TRACK_SCHEMA } from './SeasonSystem.js';
+import { SEASON_TRACK_SCHEMA, getBallSpec, getLionOutfitSpec } from './SeasonSystem.js';
 import {
   CITY_LAND_ZONES,
   createInitialCityState,
@@ -171,6 +171,7 @@ function createDefaultState() {
     ownedHeroes: ['young_pharaoh'],
     equippedLionCosmetic: 'pharaoh_default',
     ownedLionCosmetics: ['pharaoh_default'],
+    lionLevel: 1,
     equippedBall: 'royal_blue',
     ownedBalls: ['royal_blue'],
     seasonXp: 0,
@@ -276,6 +277,10 @@ export class GameStore {
       const equippedLionCosmetic = ownedLionCosmetics.includes(parsed.equippedLionCosmetic)
         ? parsed.equippedLionCosmetic
         : 'pharaoh_default';
+      const lionLevel =
+        typeof parsed.lionLevel === 'number' && Number.isFinite(parsed.lionLevel)
+          ? Math.max(1, Math.min(20, Math.floor(parsed.lionLevel)))
+          : 1;
 
       const ownedBalls =
         Array.isArray(parsed.ownedBalls) && parsed.ownedBalls.length > 0
@@ -337,6 +342,7 @@ export class GameStore {
         equippedHero,
         ownedLionCosmetics,
         equippedLionCosmetic,
+        lionLevel,
         ownedBalls,
         equippedBall,
         seasonXp,
@@ -406,23 +412,45 @@ export class GameStore {
     return true;
   }
 
+  getLionUpgradeCost(currentLevel = this.state.lionLevel || 1) {
+    const lv = Math.max(1, Math.floor(currentLevel));
+    return Math.round(350 + lv * 220 + lv * lv * 35);
+  }
+
+  upgradeLionCharacter() {
+    const cur = Math.max(1, Math.floor(this.state.lionLevel || 1));
+    if (cur >= 20) return false;
+    const cost = this.getLionUpgradeCost(cur);
+    if (!this.spendCoins(cost)) return false;
+    this.state.lionLevel = cur + 1;
+    this.incrementMission('upgrade', 1);
+    this.addDailyGainPoints(60);
+    this.save();
+    return true;
+  }
+
   getActiveLoadout() {
     const cannon = CANNON_SKINS.find((c) => c.id === this.state.equippedCannon) || CANNON_SKINS[0];
     const hero = HERO_CATALOG.find((h) => h.id === this.state.equippedHero) || HERO_CATALOG[0];
     const up = this.getCannonUpgradeState(cannon.id);
+    const lionLevel = Math.max(1, Math.min(20, Math.floor(this.state.lionLevel || 1)));
 
     const powerMult = Number((cannon.basePower * (1 + (up.power - 1) * 0.035) * hero.powerMult).toFixed(2));
     const sightDots = Math.min(16, 8 + Math.floor(up.sight * 0.5) + (hero.sightBonus || 0));
     const chargeLv = Math.max(1, Math.min(16, up.charge || 1));
     const fireIntervalSec = Number(Math.max(0.11, 0.26 - (chargeLv - 1) * 0.01).toFixed(3));
     const recoilRecoveryRate = Number((14 + (chargeLv - 1) * 1.1).toFixed(2));
-    const goldMult = hero.goldMult || 1.0;
-    const bonusBalls = hero.bonusBalls || 0;
+    const lionGoldBonus = Number(((lionLevel - 1) * 0.04).toFixed(2));
+    const lionBonusBalls = lionLevel >= 12 ? 2 : lionLevel >= 5 ? 1 : 0;
+    const goldMult = Number(((hero.goldMult || 1.0) + lionGoldBonus).toFixed(2));
+    const bonusBalls = (hero.bonusBalls || 0) + lionBonusBalls;
+    const citySpeedBonus = Number((Math.floor((lionLevel - 1) / 2) * 0.18).toFixed(2));
 
     return {
       cannonId: cannon.id,
       heroId: hero.id,
       cannonLevel: up.totalLevel,
+      lionLevel,
       powerMult,
       sightDots,
       chargeLevel: chargeLv,
@@ -430,6 +458,7 @@ export class GameStore {
       recoilRecoveryRate,
       goldMult,
       bonusBalls,
+      citySpeedBonus,
       lionCosmetic: this.state.equippedLionCosmetic || 'pharaoh_default',
       equippedBall: this.state.equippedBall || 'royal_blue',
       upgrades: up,
@@ -921,11 +950,16 @@ export class GameStore {
     return list;
   }
 
-  buyBall(ballId, cost = 0) {
+  buyBall(ballId, costOverride = null, currencyOverride = null) {
     if (!Array.isArray(this.state.ownedBalls)) this.state.ownedBalls = ['royal_blue'];
     if (this.state.ownedBalls.includes(ballId)) return this.equipBall(ballId);
-    if (this.state.coins < cost) return false;
-    this.state.coins -= cost;
+    const spec = getBallSpec(ballId);
+    if (!spec || spec.id !== ballId) return false;
+    if (spec.currency === 'season' && costOverride === null) return false;
+    const currency = currencyOverride || (spec.currency === 'diamonds' ? 'diamonds' : 'coins');
+    const cost = Math.max(0, Math.floor(costOverride !== null ? costOverride : spec.cost || 0));
+    if ((this.state[currency] || 0) < cost) return false;
+    this.state[currency] -= cost;
     this.state.ownedBalls.push(ballId);
     this.state.equippedBall = ballId;
     this.save();
@@ -936,6 +970,24 @@ export class GameStore {
     if (!Array.isArray(this.state.ownedBalls)) this.state.ownedBalls = ['royal_blue'];
     if (!this.state.ownedBalls.includes(ballId)) return false;
     this.state.equippedBall = ballId;
+    this.save();
+    return true;
+  }
+
+  buyLionCosmetic(cosmeticId) {
+    if (!cosmeticId) return false;
+    if (!Array.isArray(this.state.ownedLionCosmetics)) this.state.ownedLionCosmetics = ['pharaoh_default'];
+    if (this.state.ownedLionCosmetics.includes(cosmeticId)) {
+      return this.equipLionCosmetic(cosmeticId);
+    }
+    const spec = getLionOutfitSpec(cosmeticId);
+    if (!spec || spec.id !== cosmeticId || spec.currency === 'season') return false;
+    const currency = spec.currency === 'diamonds' ? 'diamonds' : 'coins';
+    const cost = Math.max(0, Math.floor(spec.cost || 0));
+    if ((this.state[currency] || 0) < cost) return false;
+    this.state[currency] -= cost;
+    this.state.ownedLionCosmetics.push(cosmeticId);
+    this.state.equippedLionCosmetic = cosmeticId;
     this.save();
     return true;
   }
