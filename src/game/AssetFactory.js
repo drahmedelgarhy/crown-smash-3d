@@ -84,12 +84,12 @@ export const CANNON_SKINS = [
     currency: 'coins',
     cost: 0,
     basePower: 1.0,
-    body: 0xd91834,
-    collar: 0x1c66f0,
-    accent: 0x1c66f0,
-    gem: 0x00f0ff,
-    trim: 0xffc824,
-    wheel: 0x1e74f5,
+    body: 0x1644b8,
+    collar: 0x1c62eb,
+    accent: 0xffc824,
+    gem: 0xff2244,
+    trim: 0xffcf2e,
+    wheel: 0x1a56d6,
     silhouette: 'royal',
   },
   {
@@ -2472,22 +2472,49 @@ export class AssetFactory {
     dorsalSight.position.set(0, 0.86, -0.22);
     recoilGroup.add(dorsalSight);
 
-    // Sculpted 3D Golden Royal Crown Crest adhered cleanly onto the blue muzzle neck
-    const crownShape = new THREE.Shape();
-    crownShape.moveTo(-0.24, -0.15);
-    crownShape.lineTo(-0.28, 0.12);
-    crownShape.lineTo(-0.1, -0.01);
-    crownShape.lineTo(0, 0.19);
-    crownShape.lineTo(0.1, -0.01);
-    crownShape.lineTo(0.28, 0.12);
-    crownShape.lineTo(0.24, -0.15);
-    crownShape.closePath();
-    const crownGeo = new THREE.ExtrudeGeometry(crownShape, { depth: 0.05, bevelEnabled: true, bevelSize: 0.016, bevelThickness: 0.016, bevelSegments: 1 });
-    crownGeo.center();
-    const crownCrest = new THREE.Mesh(crownGeo, trimMat);
-    crownCrest.position.set(0, 0.66, -0.92);
-    crownCrest.rotation.x = -1.28;
-    recoilGroup.add(crownCrest);
+    // Sculpted 3D Winged-Gold & Ruby Dorsal Scarab Crest mounted cleanly atop barrel
+    const wingCrest = new THREE.Group();
+    wingCrest.position.set(0, 0.72, -0.78);
+    wingCrest.rotation.x = -1.2;
+    [-1, 1].forEach((side) => {
+      const wingShape = new THREE.Shape();
+      wingShape.moveTo(0, -0.06);
+      wingShape.quadraticCurveTo(side * 0.34, 0.22, side * 0.56, -0.02);
+      wingShape.quadraticCurveTo(side * 0.32, -0.14, 0, -0.1);
+      wingShape.closePath();
+      const wg = new THREE.ExtrudeGeometry(wingShape, { depth: 0.04, bevelEnabled: true, bevelSize: 0.012, bevelThickness: 0.012, bevelSegments: 1 });
+      wingCrest.add(new THREE.Mesh(wg, trimMat));
+    });
+    const crestGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), gemMat);
+    crestGem.scale.set(0.95, 1.35, 0.55);
+    crestGem.position.set(0, 0.02, 0.06);
+    wingCrest.add(crestGem);
+    recoilGroup.add(wingCrest);
+
+    // Sculpted rear brass breech cap & grip handle crossbar attached to pitchPivot (physical anchor for Pharaoh Lion paws!)
+    const handleBar = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.068, 8, 20, Math.PI), trimMat);
+    handleBar.rotation.x = -Math.PI * 0.5;
+    handleBar.rotation.z = Math.PI;
+    handleBar.position.set(0, 0.06, 0.88);
+    pitchPivot.add(handleBar);
+
+    const makeGripCollar = (x, y, z) => {
+      const collar = new THREE.Mesh(new THREE.SphereGeometry(0.088, 10, 8), trimMat);
+      collar.position.set(x, y, z);
+      pitchPivot.add(collar);
+    };
+    makeGripCollar(-0.42, 0.06, 1.07);
+    makeGripCollar(-0.08, 0.06, 1.33);
+
+    const leftGripAnchor = new THREE.Object3D();
+    leftGripAnchor.name = 'leftGripAnchor';
+    leftGripAnchor.position.set(-0.42, 0.06, 1.07);
+    pitchPivot.add(leftGripAnchor);
+
+    const rightGripAnchor = new THREE.Object3D();
+    rightGripAnchor.name = 'rightGripAnchor';
+    rightGripAnchor.position.set(-0.08, 0.06, 1.33);
+    pitchPivot.add(rightGripAnchor);
 
     // Distinct silhouette ornaments per Cannon Skin
     if (skin.silhouette === 'prism') {
@@ -2550,8 +2577,8 @@ export class AssetFactory {
       recoilGroup.add(sovHalo);
     }
 
-    const pommel = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 12), trimMat);
-    pommel.position.z = 1.18;
+    const pommel = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 12), trimMat);
+    pommel.position.z = 1.08;
     recoilGroup.add(pommel);
 
     // Bright 3D Muzzle Fire Flash attached to recoilGroup
@@ -2577,38 +2604,57 @@ export class AssetFactory {
     muzzleFlash.add(innerCone);
     recoilGroup.add(muzzleFlash);
 
-    // Carriage Axle + Royal Blue Toy Carriage Wheels parented to yawPivot so wheels turn cleanly with cannon yaw!
-    const axleBar = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 1.88, 12), trimMat);
+    // Royal Egyptian Gold Trunnion Cheek Brackets with Embossed Golden Ankh Medallions (parented to yawPivot!)
+    const axleBar = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 1.98, 12), trimMat);
     axleBar.rotation.z = Math.PI / 2;
-    axleBar.position.set(0, -0.32, 0.12);
+    axleBar.position.set(0, -0.3, 0.14);
     yawPivot.add(axleBar);
 
-    [-0.94, 0.94].forEach((sideX) => {
-      const wheel = new THREE.Group();
-      const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.56, 0.2, 18), wheelMat);
-      rim.rotation.z = Math.PI / 2;
-      wheel.add(rim);
-      const tire = new THREE.Mesh(new THREE.TorusGeometry(0.54, 0.115, 10, 20), wheelMat);
-      tire.rotation.y = Math.PI / 2;
-      wheel.add(tire);
-      const hub = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 10), upgradeLevel >= 20 ? gemMat : trimMat);
-      hub.position.x = sideX > 0 ? 0.11 : -0.11;
-      wheel.add(hub);
-      wheel.position.set(sideX, -0.32, 0.12);
-      yawPivot.add(wheel);
+    const ankhTex = this.getGoldenAnkhEmblemTexture();
+    const ankhMat = this.matCache.get('cannon_ankh_medallion') || new THREE.MeshPhongMaterial({
+      map: ankhTex,
+      specular: 0xffffff,
+      shininess: 110,
+      emissive: 0x452400,
+      emissiveIntensity: 0.22,
+    });
+    this.matCache.set('cannon_ankh_medallion', ankhMat);
+
+    [-0.96, 0.96].forEach((sideX) => {
+      const bracket = new THREE.Group();
+      bracket.position.set(sideX, -0.18, 0.14);
+
+      const cheek = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.92, 0.86), trimMat);
+      cheek.position.set(0, -0.1, 0.04);
+      bracket.add(cheek);
+
+      const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.28, 22), trimMat);
+      disc.rotation.z = Math.PI / 2;
+      disc.position.set(0, 0.12, 0);
+      bracket.add(disc);
+
+      const face = new THREE.Mesh(new THREE.CircleGeometry(0.38, 20), ankhMat);
+      face.rotation.y = sideX > 0 ? Math.PI / 2 : -Math.PI / 2;
+      face.position.set(sideX > 0 ? 0.15 : -0.15, 0.12, 0);
+      bracket.add(face);
+
+      yawPivot.add(bracket);
     });
 
-    // Static Octagonal Golden-Rimmed Wooden Platform Plinth at the Base (stays anchored on ground!)
-    const deckWood = new THREE.Mesh(new THREE.CylinderGeometry(1.54, 1.66, 0.22, 8), this.woodMat);
-    deckWood.rotation.y = Math.PI / 8;
-    deckWood.position.set(0, -0.62, 0.14);
-    root.add(deckWood);
+    // Static Circular Beveled Sandstone Dais inlaid with Royal Blue & Gold Ring (stays anchored on courtyard!)
+    const daisBase = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.92, 0.28, 28), this.sandstoneCreamMat);
+    daisBase.position.set(0, -0.78, 0.14);
+    root.add(daisBase);
 
-    const deckTrim = new THREE.Mesh(new THREE.TorusGeometry(1.58, 0.15, 8, 8), trimMat);
-    deckTrim.rotation.x = Math.PI / 2;
-    deckTrim.rotation.z = Math.PI / 8;
-    deckTrim.position.set(0, -0.53, 0.14);
-    root.add(deckTrim);
+    const daisGoldRim = new THREE.Mesh(new THREE.TorusGeometry(1.76, 0.085, 8, 28), trimMat);
+    daisGoldRim.rotation.x = Math.PI / 2;
+    daisGoldRim.position.set(0, -0.64, 0.14);
+    root.add(daisGoldRim);
+
+    const daisBlueBand = new THREE.Mesh(new THREE.TorusGeometry(1.42, 0.068, 8, 28), collarMat);
+    daisBlueBand.rotation.x = Math.PI / 2;
+    daisBlueBand.position.set(0, -0.635, 0.14);
+    root.add(daisBlueBand);
 
     return {
       root,
@@ -2617,6 +2663,8 @@ export class AssetFactory {
       recoilGroup,
       barrelPivot: pitchPivot,
       muzzleFlash,
+      leftGripAnchor,
+      rightGripAnchor,
       bodyMat,
       accentMat: collarMat,
       trimMat,
@@ -2963,6 +3011,372 @@ export class AssetFactory {
     gem.position.z = d * 0.45;
     mesh.add(gem);
     return mesh;
+  }
+
+  // ==================== VISUAL EVOLUTION v2: ROYAL ANKH, POTION BOTTLES, AMETHYST CRYSTALS, GOLDEN CRATES & COLONNADE ====================
+  getGoldenAnkhEmblemTexture() {
+    if (this.texCache.has('ankh_medallion_v2')) return this.texCache.get('ankh_medallion_v2');
+    const c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 128;
+    const ctx = c.getContext('2d');
+    const grad = ctx.createRadialGradient(64, 64, 8, 64, 64, 64);
+    grad.addColorStop(0, '#2a6ef0');
+    grad.addColorStop(0.75, '#0e3394');
+    grad.addColorStop(1, '#081e5c');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 128, 128);
+
+    ctx.strokeStyle = '#ffda3e';
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.arc(64, 64, 54, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Crisp Golden Ankh silhouette
+    ctx.strokeStyle = '#ffe55e';
+    ctx.lineWidth = 11;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.ellipse(64, 42, 13, 18, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(64, 60);
+    ctx.lineTo(64, 98);
+    ctx.moveTo(42, 66);
+    ctx.lineTo(86, 66);
+    ctx.stroke();
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    this.texCache.set('ankh_medallion_v2', tex);
+    return tex;
+  }
+
+  getGoldenCrateTexture(motif = 'ankh', cracked = false) {
+    const key = `gold_crate_v2_${motif}_${cracked ? 'crk' : 'ok'}`;
+    if (this.texCache.has(key)) return this.texCache.get(key);
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+
+    const bg = ctx.createLinearGradient(0, 0, 256, 256);
+    bg.addColorStop(0, '#ffe378');
+    bg.addColorStop(0.5, '#d99521');
+    bg.addColorStop(1, '#8c5308');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, 256, 256);
+
+    // Beveled inner recess
+    ctx.fillStyle = '#c27e18';
+    ctx.fillRect(28, 28, 200, 200);
+    ctx.strokeStyle = '#fff3ad';
+    ctx.lineWidth = 12;
+    ctx.strokeRect(18, 18, 220, 220);
+
+    // Center symbol (? treasure crate OR Ankh crate)
+    ctx.fillStyle = '#fff3a8';
+    ctx.strokeStyle = '#6e3d00';
+    ctx.lineWidth = 7;
+    if (motif === 'question') {
+      ctx.font = '900 132px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.strokeText('?', 128, 134);
+      ctx.fillText('?', 128, 134);
+    } else {
+      ctx.lineWidth = 16;
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = '#6e3d00';
+      ctx.beginPath();
+      ctx.ellipse(128, 86, 24, 32, 0, 0, Math.PI * 2);
+      ctx.moveTo(128, 118);
+      ctx.lineTo(128, 198);
+      ctx.moveTo(86, 130);
+      ctx.lineTo(170, 130);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#fff08a';
+      ctx.lineWidth = 9;
+      ctx.stroke();
+    }
+
+    if (cracked) {
+      ctx.strokeStyle = '#361a02';
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.moveTo(46, 36);
+      ctx.lineTo(116, 108);
+      ctx.lineTo(94, 152);
+      ctx.lineTo(186, 214);
+      ctx.moveTo(116, 108);
+      ctx.lineTo(188, 72);
+      ctx.stroke();
+    }
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    this.texCache.set(key, tex);
+    return tex;
+  }
+
+  getTempleStoneTexture(cracked = false) {
+    const key = `temple_stone_v2_${cracked ? 'crk' : 'ok'}`;
+    if (this.texCache.has(key)) return this.texCache.get(key);
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+
+    const bg = ctx.createLinearGradient(0, 0, 0, 256);
+    bg.addColorStop(0, '#f2d29b');
+    bg.addColorStop(0.5, '#d4a66a');
+    bg.addColorStop(1, '#a67a42');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, 256, 256);
+
+    // Royal blue & gold carved frieze band
+    ctx.fillStyle = '#184dc4';
+    ctx.fillRect(0, 24, 256, 28);
+    ctx.fillStyle = '#ffd238';
+    ctx.fillRect(0, 18, 256, 6);
+    ctx.fillRect(0, 52, 256, 6);
+    ctx.fillRect(0, 200, 256, 8);
+    ctx.fillStyle = '#184dc4';
+    ctx.fillRect(0, 208, 256, 22);
+
+    ctx.strokeStyle = 'rgba(92, 54, 18, 0.35)';
+    ctx.lineWidth = 5;
+    ctx.strokeRect(10, 10, 236, 236);
+
+    if (cracked) {
+      ctx.strokeStyle = '#3d240b';
+      ctx.lineWidth = 9;
+      ctx.beginPath();
+      ctx.moveTo(64, 22);
+      ctx.lineTo(128, 126);
+      ctx.lineTo(108, 184);
+      ctx.lineTo(192, 232);
+      ctx.moveTo(128, 126);
+      ctx.lineTo(206, 94);
+      ctx.stroke();
+    }
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    this.texCache.set(key, tex);
+    return tex;
+  }
+
+  createPotionBottleMesh(radius = 0.34, height = 0.88, potionColor = 'ruby') {
+    const group = new THREE.Group();
+    const palettes = {
+      ruby: { hex: 0xe81448, em: 0x6e001b },
+      amethyst: { hex: 0xb026ff, em: 0x45007a },
+      emerald: { hex: 0x16db65, em: 0x035924 },
+      sapphire: { hex: 0x1a9fff, em: 0x043d75 },
+    };
+    const pal = palettes[potionColor] || palettes.ruby;
+
+    const geoKey = `potion_geo_${radius.toFixed(2)}_${height.toFixed(2)}`;
+    let geo = this.geoCache.get(geoKey);
+    if (!geo) {
+      const hh = height / 2;
+      const pts = [
+        new THREE.Vector2(0.01, -hh),
+        new THREE.Vector2(radius * 0.56, -hh),
+        new THREE.Vector2(radius * 0.96, -hh * 0.5),
+        new THREE.Vector2(radius * 1.0, hh * 0.08),
+        new THREE.Vector2(radius * 0.62, hh * 0.48),
+        new THREE.Vector2(radius * 0.36, hh * 0.68),
+        new THREE.Vector2(radius * 0.46, hh * 0.88),
+        new THREE.Vector2(0.01, hh * 0.92),
+      ];
+      geo = new THREE.LatheGeometry(pts, 20);
+      this.geoCache.set(geoKey, geo);
+    }
+
+    const matKey = `potion_mat_${potionColor}`;
+    let mat = this.matCache.get(matKey);
+    if (!mat) {
+      mat = new THREE.MeshPhongMaterial({
+        color: pal.hex,
+        specular: 0xffffff,
+        shininess: 145,
+        emissive: pal.em,
+        emissiveIntensity: 0.42,
+        transparent: true,
+        opacity: 0.86,
+      });
+      this.matCache.set(matKey, mat);
+    }
+    group.add(new THREE.Mesh(geo, mat));
+
+    // Gold neck collar & glowing stopper cork
+    const collar = new THREE.Mesh(new THREE.TorusGeometry(radius * 0.4, 0.048, 6, 14), this.goldMat);
+    collar.rotation.x = Math.PI / 2;
+    collar.position.y = height * 0.31;
+    group.add(collar);
+
+    const cork = new THREE.Mesh(new THREE.SphereGeometry(radius * 0.25, 10, 8), this.goldMat);
+    cork.position.y = height * 0.48;
+    group.add(cork);
+
+    // Front glossy Ankh emblem pill
+    const emblemMat = this.matCache.get('potion_ankh_dot') || new THREE.MeshBasicMaterial({ color: 0xffe45e });
+    this.matCache.set('potion_ankh_dot', emblemMat);
+    const barV = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.2, 0.04), emblemMat);
+    barV.position.set(0, -0.06, radius * 0.96);
+    group.add(barV);
+    const barH = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.042, 0.04), emblemMat);
+    barH.position.set(0, -0.02, radius * 0.96);
+    group.add(barH);
+
+    return group;
+  }
+
+  createPurpleCrystalMesh(radius = 0.44, height = 1.02) {
+    const group = new THREE.Group();
+    const matKey = 'purple_crystal_v2';
+    let crystalMat = this.matCache.get(matKey);
+    if (!crystalMat) {
+      crystalMat = new THREE.MeshPhongMaterial({
+        color: 0xc238ff,
+        specular: 0xffffff,
+        shininess: 160,
+        emissive: 0x6200b8,
+        emissiveIntensity: 0.6,
+        transparent: true,
+        opacity: 0.88,
+      });
+      this.matCache.set(matKey, crystalMat);
+    }
+
+    const gemGeo = new THREE.OctahedronGeometry(radius, 0);
+    gemGeo.scale(0.88, height / (radius * 2), 0.88);
+    group.add(new THREE.Mesh(gemGeo, crystalMat));
+
+    const core = new THREE.Mesh(
+      new THREE.OctahedronGeometry(radius * 0.46, 0),
+      this.matCache.get('purple_crystal_core') || new THREE.MeshBasicMaterial({ color: 0xf7d6ff })
+    );
+    group.add(core);
+
+    const baseRim = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.56, radius * 0.68, 0.14, 8), this.goldMat);
+    baseRim.position.y = -height * 0.44;
+    group.add(baseRim);
+    return group;
+  }
+
+  createGoldenCrateMesh(w = 0.68, h = 0.68, d = 0.68, motif = 'ankh') {
+    const okKey = `gold_crate_mat_${motif}_ok`;
+    const crkKey = `gold_crate_mat_${motif}_crk`;
+    let okMat = this.matCache.get(okKey);
+    if (!okMat) {
+      okMat = new THREE.MeshPhongMaterial({
+        map: this.getGoldenCrateTexture(motif, false),
+        specular: 0xfffce0,
+        shininess: 110,
+        emissive: 0x5c3600,
+        emissiveIntensity: 0.22,
+      });
+      this.matCache.set(okKey, okMat);
+    }
+    let crkMat = this.matCache.get(crkKey);
+    if (!crkMat) {
+      crkMat = new THREE.MeshPhongMaterial({
+        map: this.getGoldenCrateTexture(motif, true),
+        specular: 0xfffce0,
+        shininess: 90,
+        emissive: 0x452600,
+        emissiveIntensity: 0.18,
+      });
+      this.matCache.set(crkKey, crkMat);
+    }
+    const geo = new THREE.BoxGeometry(w, h, d);
+    const mesh = new THREE.Mesh(geo, okMat);
+    mesh.userData.crackedMat = crkMat;
+    return mesh;
+  }
+
+  createTempleStoneMesh(w = 0.8, h = 0.68, d = 0.72) {
+    let okMat = this.matCache.get('temple_stone_mat_ok');
+    if (!okMat) {
+      okMat = new THREE.MeshPhongMaterial({
+        map: this.getTempleStoneTexture(false),
+        specular: 0xfff2d6,
+        shininess: 35,
+      });
+      this.matCache.set('temple_stone_mat_ok', okMat);
+    }
+    let crkMat = this.matCache.get('temple_stone_mat_crk');
+    if (!crkMat) {
+      crkMat = new THREE.MeshPhongMaterial({
+        map: this.getTempleStoneTexture(true),
+        specular: 0xfff2d6,
+        shininess: 28,
+      });
+      this.matCache.set('temple_stone_mat_crk', crkMat);
+    }
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), okMat);
+    mesh.userData.crackedMat = crkMat;
+    return mesh;
+  }
+
+  /**
+   * Builds a grand static 4-column Egyptian sandstone colonnade platform
+   * matching the monumental Level 86 temple showcase.
+   */
+  createTempleColonnadeGroup(width = 6.2, depth = 1.9, thickness = 0.34) {
+    const group = new THREE.Group();
+    const stoneMat = this.matCache.get('colonnade_stone') || new THREE.MeshPhongMaterial({
+      color: 0xe6bf82,
+      specular: 0xfff2d6,
+      shininess: 28,
+    });
+    this.matCache.set('colonnade_stone', stoneMat);
+    const lapisMat = this.matCache.get('colonnade_lapis') || new THREE.MeshPhongMaterial({
+      color: 0x164ac7,
+      specular: 0x8cc2ff,
+      shininess: 65,
+    });
+    this.matCache.set('colonnade_lapis', lapisMat);
+
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(width, thickness, depth), stoneMat);
+    deck.position.y = -thickness / 2;
+    group.add(deck);
+
+    const goldBand = new THREE.Mesh(new THREE.BoxGeometry(width + 0.14, 0.09, depth + 0.12), this.goldMat);
+    goldBand.position.y = -0.06;
+    group.add(goldBand);
+
+    const blueFrieze = new THREE.Mesh(new THREE.BoxGeometry(width + 0.08, 0.12, depth + 0.08), lapisMat);
+    blueFrieze.position.y = -thickness + 0.06;
+    group.add(blueFrieze);
+
+    // 4 Carved Lotus-Capital Supporting Columns
+    const colXs = [-width * 0.4, -width * 0.15, width * 0.15, width * 0.4];
+    colXs.forEach((cx) => {
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.3, 1.85, 14), stoneMat);
+      col.position.set(cx, -thickness - 0.92, 0);
+      group.add(col);
+
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.25, 0.32, 14), lapisMat);
+      cap.position.set(cx, -thickness - 0.16, 0);
+      group.add(cap);
+
+      const capRim = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.045, 6, 14), this.goldMat);
+      capRim.rotation.x = Math.PI / 2;
+      capRim.position.set(cx, -thickness - 0.31, 0);
+      group.add(capRim);
+
+      const base = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.22, 0.76), stoneMat);
+      base.position.set(cx, -thickness - 1.82, 0);
+      group.add(base);
+    });
+
+    return group;
   }
 
   // ==================== ULTRA-FAST CACHED GLOSSY PROJECTILE ORBS & ROCKETS ====================

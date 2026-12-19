@@ -107,19 +107,23 @@ export function resolvePieceMaterial(piece) {
   }
   switch (piece.kind) {
     case 'glassBottle':
+    case 'potionBottle':
     case 'glassBlock':
     case 'iceBlock':
     case 'crystalPrism':
+    case 'purpleCrystal':
       return MATERIAL_PROFILES.glass;
     case 'tnt':
     case 'explosiveBarrel':
       return MATERIAL_PROFILES.explosive;
     case 'pharaohStone':
     case 'crownBlock':
+    case 'templeStone':
     case 'pillar':
       return MATERIAL_PROFILES.stone;
     case 'goldTarget':
     case 'goldBlock':
+    case 'goldenCrate':
     case 'scarabTarget':
     case 'sacredCat':
       return MATERIAL_PROFILES.gold;

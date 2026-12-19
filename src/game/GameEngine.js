@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import { AssetFactory, GLASS_COLORS, RUBBER_COLORS } from './AssetFactory.js';
+import { PharaohLionRig, LION_STATES } from './PharaohLionRig.js';
 import { ParticleSystem } from './ParticleSystem.js';
 import { getLevelConfig } from './Levels.js';
 import { sound } from '../audio/SoundEngine.js';
 import { LevelStateMachine, LEVEL_STATES } from './LevelStateMachine.js';
+import { getBallSpec } from '../state/SeasonSystem.js';
 import {
   WORLD_GRAVITY,
   SETTLE_LINEAR_SPEED,
@@ -151,6 +153,14 @@ export class GameEngine {
       maxSettleSec: 4.2,
       minFlightSec: 0.18,
       onStateChange: (nextState) => {
+        if (this.lionRig) {
+          if (nextState === LEVEL_STATES.AIMING) this.lionRig.setState(LION_STATES.AIMING);
+          else if (nextState === LEVEL_STATES.WON) this.lionRig.setState(LION_STATES.VICTORY);
+          else if (nextState === LEVEL_STATES.LOST) this.lionRig.setState(LION_STATES.DEFEAT);
+          else if (nextState === LEVEL_STATES.READY && this.lionRig.excitedTimer <= 0 && this.lionRig.firingTimer <= 0) {
+            this.lionRig.setState(LION_STATES.IDLE);
+          }
+        }
         // Immediate post-settlement aim recovery if player already holds a touch/mouse drag on screen!
         if (
           nextState === LEVEL_STATES.READY &&
@@ -271,14 +281,40 @@ export class GameEngine {
     this.cannonYawPivot = cannon.yawPivot;
     this.cannonPitchPivot = cannon.pitchPivot;
     this.cannonRecoilGroup = cannon.recoilGroup;
+    this.leftGripAnchor = cannon.leftGripAnchor || null;
+    this.rightGripAnchor = cannon.rightGripAnchor || null;
     // Backward-compatible alias pointing to elevation trunnion
     this.cannonPivot = cannon.pitchPivot;
     this.muzzleFlash = cannon.muzzleFlash;
 
     this.cannonRoot.position.copy(CANNON_POS);
     this.cannonRoot.scale.setScalar(CANNON_SCALE);
+
+    // Mount the original animated 3D Golden Egyptian Pharaoh Lion right on the circular dais beside the cannon!
+    if (!this.lionRig || this.lionRig.cosmeticId !== (this.lionCosmetic || 'pharaoh_default')) {
+      this.lionRig = new PharaohLionRig(this.lionCosmetic || 'pharaoh_default');
+    }
+    this.lionRig.root.position.set(-1.38, -0.58, 1.06);
+    this.lionRig.root.rotation.set(0, 0.96, 0);
+    this.lionRig.root.scale.setScalar(1.04);
+    this.cannonRoot.add(this.lionRig.root);
+
+    this._leftGripWorld = new THREE.Vector3();
+    this._rightGripWorld = new THREE.Vector3();
+
     this._applyCannonTransforms();
     this.scene.add(this.cannonRoot);
+  }
+
+  setLionCosmetic(cosmeticId = 'pharaoh_default') {
+    if (this.lionCosmetic === cosmeticId && this.lionRig) return;
+    this.lionCosmetic = cosmeticId;
+    this.buildCannonMesh(this.cannonSkin, this.cannonLevel);
+  }
+
+  setEquippedBall(ballId = 'royal_blue') {
+    this.equippedBallId = ballId || 'royal_blue';
+    this.equippedBallSpec = getBallSpec(this.equippedBallId);
   }
 
   _applyCannonTransforms() {
@@ -303,11 +339,16 @@ export class GameEngine {
     this.buildCannonMesh(skinId, this.cannonLevel);
   }
 
-  setLoadout({ cannonId = 'giza', cannonLevel = 1, powerMult = 1.0, sightDots = 11, bonusBalls = 0 } = {}) {
+  setLoadout({ cannonId = 'giza', cannonLevel = 1, powerMult = 1.0, sightDots = 11, bonusBalls = 0, lionCosmetic = 'pharaoh_default', equippedBall = 'royal_blue' } = {}) {
     this.powerMult = powerMult;
     this.sightDots = Math.max(8, Math.min(12, Math.round(sightDots)));
     this.bonusBalls = bonusBalls;
-    const needsRebuild = this.cannonSkin !== cannonId || this.cannonLevel !== cannonLevel;
+    this.setEquippedBall(equippedBall);
+    const needsRebuild =
+      this.cannonSkin !== cannonId ||
+      this.cannonLevel !== cannonLevel ||
+      this.lionCosmetic !== lionCosmetic;
+    this.lionCosmetic = lionCosmetic;
     if (needsRebuild) {
       this.buildCannonMesh(cannonId, cannonLevel);
     }
@@ -603,21 +644,27 @@ export class GameEngine {
     const aspect = w / h;
     this.camera.aspect = aspect;
 
-    // Balanced portrait-first framing so twin structures, trajectory arc, and foreground cannon fit cleanly
+    const isGrand = this.levelConfig && this.levelConfig.cameraPreset === 'grandTemple';
     const maxExtent = this.currentStageMaxHalfExtent || this.currentStageWidth * 0.5;
-    const targetHalfWidth = Math.max(3.25, maxExtent + 0.42);
-    const baseDist = 11.45;
+    const targetHalfWidth = Math.max(isGrand ? 3.92 : 3.25, maxExtent + (isGrand ? 0.78 : 0.42));
+    const baseDist = isGrand ? 12.6 : 11.45;
     const neededTanHalfVFov = targetHalfWidth / (baseDist * aspect);
     const computedVFov = THREE.MathUtils.radToDeg(2 * Math.atan(neededTanHalfVFov));
 
-    const cappedFov = Math.min(64, Math.max(43, computedVFov));
+    const cappedFov = Math.min(isGrand ? 66 : 64, Math.max(43, computedVFov));
     this.camera.fov = cappedFov;
 
     const tanHalfFov = Math.tan(THREE.MathUtils.degToRad(cappedFov * 0.5));
     const neededDist = targetHalfWidth / (aspect * tanHalfFov);
-    const camZ = Math.min(15.4, Math.max(baseDist, neededDist));
+    const camZ = Math.min(16.0, Math.max(baseDist, neededDist));
     const extraZ = camZ - baseDist;
-    this.baseCameraPos.set(0, 2.72 + extraZ * 0.14, camZ);
+    if (isGrand) {
+      this.cameraLookAt.set(0, 1.08, -1.25);
+      this.baseCameraPos.set(0, 2.38 + extraZ * 0.14, camZ);
+    } else {
+      this.cameraLookAt.set(0, 1.24, 0);
+      this.baseCameraPos.set(0, 2.72 + extraZ * 0.14, camZ);
+    }
     this.camera.position.copy(this.baseCameraPos);
     this.camera.lookAt(this.cameraLookAt);
     this.camera.updateProjectionMatrix();
@@ -1000,12 +1047,21 @@ export class GameEngine {
 
     this.handleResize(true);
 
+    // Sync continuous aiming plane to active stage Z depth so drag-aim maps accurately at greater distances
+    const primaryTableZ = cfg.tables && cfg.tables.length > 0 ? cfg.tables[0].z || 0 : 0;
+    this.targetPlane.constant = -primaryTableZ;
+    if (this.lionRig) {
+      this.lionRig.excitedTimer = 0;
+      this.lionRig.firingTimer = 0;
+      this.lionRig.setState(LION_STATES.IDLE);
+    }
+
     if (cfg.theme === 'karnak') {
-      this.sunLight.color.setHex(0xffe0ad);
-      this.sunLight.intensity = 1.48;
-      this.hemiLight.color.setHex(0xfff0db);
-      this.hemiLight.groundColor.setHex(0xa87442);
-      this.hemiLight.intensity = 1.05;
+      this.sunLight.color.setHex(0xffdfad);
+      this.sunLight.intensity = 1.54;
+      this.hemiLight.color.setHex(0xffe8cc);
+      this.hemiLight.groundColor.setHex(0xa86f3c);
+      this.hemiLight.intensity = 1.1;
     } else if (cfg.theme === 'nubia') {
       this.sunLight.color.setHex(0xfff9ee);
       this.sunLight.intensity = 1.44;
@@ -1022,8 +1078,11 @@ export class GameEngine {
 
     // 1. Strictly STATIC Supporting Platform Foundations — immovable under all impacts and radial explosions!
     (cfg.tables || []).forEach((tb) => {
-      const thickness = 0.26;
-      const mesh = this.assets.createWoodenTableGroup(tb.width, tb.depth, thickness, tb.doubleDeck, false, tb.tableTheme || 'wood');
+      const isColonnade = tb.tableTheme === 'colonnade';
+      const thickness = isColonnade ? 0.34 : 0.26;
+      const mesh = isColonnade
+        ? this.assets.createTempleColonnadeGroup(tb.width, tb.depth, thickness)
+        : this.assets.createWoodenTableGroup(tb.width, tb.depth, thickness, tb.doubleDeck, false, tb.tableTheme || 'wood');
       mesh.position.set(tb.x, tb.y, tb.z);
       mesh.updateMatrixWorld(true);
       this.scene.add(mesh);
@@ -1391,12 +1450,37 @@ export class GameEngine {
       mass = 1.25;
       colorHex = 0x00e5ff;
       hp = 1;
-    } else if (p.kind === 'tnt') {
+    } else if (p.kind === 'tnt' || p.kind === 'explosiveBarrel') {
       mesh = this.assets.createTNTBarrelMesh(p.radius, p.height);
       shape = new CANNON.Cylinder(p.radius, p.radius, p.height, 14);
       mass = 1.75;
       colorHex = 0xff3344;
       hp = 1;
+    } else if (p.kind === 'potionBottle') {
+      mesh = this.assets.createPotionBottleMesh(p.radius || 0.3, p.height || 0.8, p.potionColor || 'ruby');
+      shape = new CANNON.Cylinder((p.radius || 0.3) * 0.72, (p.radius || 0.3) * 0.88, p.height || 0.8, 12);
+      mass = 0.86;
+      const pHex = { ruby: 0xe81448, amethyst: 0xb026ff, emerald: 0x16db65, sapphire: 0x1a9fff };
+      colorHex = pHex[p.potionColor] || 0xe81448;
+      hp = 1;
+    } else if (p.kind === 'purpleCrystal') {
+      mesh = this.assets.createPurpleCrystalMesh(p.radius || 0.38, p.height || 0.92);
+      shape = new CANNON.Cylinder((p.radius || 0.38) * 0.65, (p.radius || 0.38) * 0.75, p.height || 0.92, 8);
+      mass = 1.15;
+      colorHex = 0xc238ff;
+      hp = 1;
+    } else if (p.kind === 'goldenCrate') {
+      mesh = this.assets.createGoldenCrateMesh(p.w || 0.72, p.h || 0.68, p.d || 0.72, p.motif || 'ankh');
+      shape = new CANNON.Box(new CANNON.Vec3((p.w || 0.72) / 2, (p.h || 0.68) / 2, (p.d || 0.72) / 2));
+      mass = 2.6;
+      colorHex = 0xffd233;
+      hp = p.hp || 2;
+    } else if (p.kind === 'templeStone') {
+      mesh = this.assets.createTempleStoneMesh(p.w || 0.72, p.h || 0.68, p.d || 0.72);
+      shape = new CANNON.Box(new CANNON.Vec3((p.w || 0.72) / 2, (p.h || 0.68) / 2, (p.d || 0.72) / 2));
+      mass = Math.max(2.8, (p.w || 0.72) * (p.h || 0.68) * (p.d || 0.72) * 7.8);
+      colorHex = 0xe6bf82;
+      hp = p.hp || 3;
     }
 
     const body = new CANNON.Body({
@@ -1429,6 +1513,8 @@ export class GameEngine {
     const target = {
       id: idx,
       kind: p.kind,
+      blastRadius: p.blastRadius || null,
+      blastImpulse: p.blastImpulse || null,
       materialId: matProfile.id,
       matProfile,
       hp,
@@ -1510,14 +1596,14 @@ export class GameEngine {
       } else if (target.kind === 'scarabTarget' && ((isProjectile && relVel >= 3.2) || relVel > 5.2)) {
         this.collectScarabTarget(target);
       } else if (
-        (target.kind === 'glassBottle' || target.kind === 'glassBlock' || target.kind === 'iceBlock') &&
+        (target.kind === 'glassBottle' || target.kind === 'potionBottle' || target.kind === 'purpleCrystal' || target.kind === 'glassBlock' || target.kind === 'iceBlock') &&
         ((isProjectile && relVel >= 3.5) || isObstacle || relVel >= matProfile.fractureSpeed + 1.2)
       ) {
         this.shatterGlassBottle(target);
       } else if (target.kind === 'crystalPrism' && ((isProjectile && relVel >= 4.0) || relVel > 6.8)) {
         this.detonateCrystalPrism(target);
       } else if (
-        (target.materialId === 'stone' || target.kind === 'woodBeam' || target.kind === 'woodBlock' || target.kind === 'lintel' || (target.kind === 'crownCube' && target.hp > 1)) &&
+        (target.materialId === 'stone' || target.kind === 'goldenCrate' || target.kind === 'woodBeam' || target.kind === 'woodBlock' || target.kind === 'lintel' || (target.kind === 'crownCube' && target.hp > 1)) &&
         target.hp < 50
       ) {
         const minBreakVel = target.materialId === 'stone' ? matProfile.fractureSpeed : MATERIAL_PROFILES.wood.fractureSpeed;
@@ -1676,7 +1762,7 @@ export class GameEngine {
 
     this.aimTarget.x = THREE.MathUtils.clamp(this.aimTarget.x, -4.3, 4.3);
     this.aimTarget.y = THREE.MathUtils.clamp(this.aimTarget.y, -0.15, 5.8);
-    this.aimTarget.z = THREE.MathUtils.clamp(this.aimTarget.z, -1.25, 1.45);
+    this.aimTarget.z = THREE.MathUtils.clamp(this.aimTarget.z, -2.8, 1.45);
 
     this.updateCannonOrientation(false);
     if (immediateArc) {
@@ -2004,6 +2090,7 @@ export class GameEngine {
       body.angularVelocity.set((Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14);
     }
 
+    const activeBallTrail = this.equippedBallSpec ? this.equippedBallSpec.trailHex : 0x3da8ff;
     const ribbonColor =
       mode === 'rocket'
         ? 0xff9422
@@ -2017,8 +2104,8 @@ export class GameEngine {
         ? 0xff52c8
         : mode === 'heavy'
         ? 0xffd233
-        : 0xffdf4d;
-    const ribbonData = this._acquireRibbonSlot(ribbonColor, mode === 'mega' ? 0.18 : 0.1);
+        : activeBallTrail;
+    const ribbonData = this._acquireRibbonSlot(ribbonColor, mode === 'mega' ? 0.18 : 0.11);
     if (ribbonData) {
       this.updateTrailRibbon(ribbonData, muzzle);
     }
@@ -2079,6 +2166,9 @@ export class GameEngine {
       const powerShake = 0.02 + this.launchPower * 0.025;
       this.cannonRecoil = (mode === 'mega' || mode === 'rocket' || mode === 'heavy' ? 0.32 : 0.21) * (0.75 + 0.35 * this.launchPower);
       this._applyCannonTransforms();
+      if (this.lionRig) {
+        this.lionRig.triggerFireRecoil();
+      }
       this.muzzleFlashTimer = 0.085;
       if (this.muzzleFlash) {
         this.muzzleFlash.visible = true;
@@ -2228,6 +2318,10 @@ export class GameEngine {
     this.queueBodyRemoval(target.body);
 
     this.particles.burstGlassShatter(pos, target.colorHex, 14);
+    if (target.kind === 'potionBottle' || target.kind === 'purpleCrystal') {
+      this.particles.burstSparkles(pos, target.colorHex, 6);
+    }
+    if (this.lionRig) this.lionRig.triggerExcited(0.9);
     // Wake only immediate supported neighbors (1.9m) instead of whole stage!
     this.wakeNearby(target.body.position, 1.9);
     this.shakeAmount = Math.max(this.shakeAmount, 0.05);
@@ -2243,6 +2337,7 @@ export class GameEngine {
     this.queueBodyRemoval(target.body);
 
     this.particles.burstGlassShatter(pos, 0x00eeff, 14);
+    if (this.lionRig) this.lionRig.triggerExcited(1.15);
     this._markTargetCleared(target, pos);
     this.applyRadialBlast(pos, 2.1, 15.5, true, 0x00eeff);
   }
@@ -2252,7 +2347,7 @@ export class GameEngine {
     target.hp -= dmg;
     target.hitFlash = 0.14;
     const pos = new THREE.Vector3(target.body.position.x, target.body.position.y, target.body.position.z);
-    const debrisHex = target.materialId === 'wood' ? 0xd87d32 : 0x266bf0;
+    const debrisHex = target.kind === 'goldenCrate' ? 0xffcb2b : target.materialId === 'wood' ? 0xd87d32 : 0xe6bf82;
 
     if (target.hp <= 0) {
       target.removed = true;
@@ -2260,6 +2355,11 @@ export class GameEngine {
       this.queueBodyRemoval(target.body);
 
       this.particles.burstShatter(pos, debrisHex, 14);
+      if (target.kind === 'goldenCrate') {
+        this.particles.burstSparkles(pos, 0xffe44d, 8);
+        this.skillBonusCoins += 40;
+      }
+      if (this.lionRig) this.lionRig.triggerExcited(0.95);
       this.wakeNearby(target.body.position, 2.2);
       this.shakeAmount = Math.max(this.shakeAmount, 0.08);
       sound.playBlockBreak();
@@ -2287,10 +2387,16 @@ export class GameEngine {
     this._rebuildAimRaycastTargets();
 
     if (this.callbacks.onBlastTriggered) this.callbacks.onBlastTriggered();
+    if (this.lionRig) this.lionRig.triggerExcited(1.35);
     this.hitStopTimer = 0.025;
     this._markTargetCleared(target, pos);
     const prof = MATERIAL_PROFILES.explosive;
-    this.applyRadialBlast(pos, prof.blastRadius, prof.blastImpulse, true);
+    this.applyRadialBlast(
+      pos,
+      target.blastRadius || prof.blastRadius,
+      target.blastImpulse || prof.blastImpulse,
+      true
+    );
   }
 
   applyRadialBlast(origin, radius, forceMag, destroyBlocks = true, ringHex = 0xffb833) {
@@ -2323,7 +2429,10 @@ export class GameEngine {
         this.smashGiftBox(t);
         continue;
       }
-      if ((t.kind === 'glassBottle' || t.kind === 'glassBlock' || t.kind === 'iceBlock') && dist < radius * 0.9) {
+      if (
+        (t.kind === 'glassBottle' || t.kind === 'potionBottle' || t.kind === 'purpleCrystal' || t.kind === 'glassBlock' || t.kind === 'iceBlock') &&
+        dist < radius * 0.9
+      ) {
         this.shatterGlassBottle(t);
         continue;
       }
@@ -2529,12 +2638,26 @@ export class GameEngine {
     }
   }
 
+  _computeObjectiveBreakdown() {
+    const counts = { crystal: 0, potion: 0, glass: 0, gold: 0 };
+    for (let i = 0; i < this.targets.length; i++) {
+      const t = this.targets[i];
+      if (!t.isMissionTarget || t.cleared || t.removed) continue;
+      if (t.kind === 'purpleCrystal' || t.kind === 'crystalPrism') counts.crystal += 1;
+      else if (t.kind === 'potionBottle' || t.kind === 'glassBottle') counts.potion += 1;
+      else if (t.kind === 'glassBlock' || t.kind === 'iceBlock') counts.glass += 1;
+      else counts.gold += 1;
+    }
+    return counts;
+  }
+
   _flushHud() {
     if (this.callbacks.onHudUpdate) {
       this.callbacks.onHudUpdate({
         runId: this.stateMachine.runId,
         levelId: this.levelConfig ? this.levelConfig.id : 1,
         state: this.stateMachine.state,
+        lionState: this.lionRig ? this.lionRig.state : 'IDLE',
         mode: this.levelConfig ? this.levelConfig.mode : 'objectives',
         worldKey: this.levelConfig ? this.levelConfig.worldKey : 'worldGiza',
         superHard: this.levelConfig ? this.levelConfig.superHard : false,
@@ -2547,8 +2670,10 @@ export class GameEngine {
         mandatoryTotal: this.stateMachine.mandatoryTotal,
         remaining: Math.max(0, this.stateMachine.mandatoryTotal - this.stateMachine.mandatoryCleared),
         total: this.stateMachine.mandatoryTotal,
+        objectivesByCategory: this._computeObjectiveBreakdown(),
         launchPower: this.launchPower,
         selectedOrb: this.selectedOrb,
+        equippedBallId: this.equippedBallId || 'royal_blue',
         tacticalCounts: { ...this.tacticalCounts },
         activeBooster: this.activeBooster,
         rapidFireLeft: Math.max(0, this.rapidFireTimer),
@@ -2757,8 +2882,14 @@ export class GameEngine {
             tgt.hitByPlayer = true;
             const impactSpd = Math.abs(vn);
 
-            // Brittle glass/ice shatters on real impact speed and absorbs ~48% projectile speed (prevents 1-shot 7-column railgun!)
-            if (tgt.kind === 'iceBlock' || tgt.kind === 'glassBlock' || tgt.kind === 'glassBottle') {
+            // Brittle glass/ice/potion/crystal shatters on real impact speed and absorbs ~48% projectile speed
+            if (
+              tgt.kind === 'iceBlock' ||
+              tgt.kind === 'glassBlock' ||
+              tgt.kind === 'glassBottle' ||
+              tgt.kind === 'potionBottle' ||
+              tgt.kind === 'purpleCrystal'
+            ) {
               p._ccdHandledStep = this.simElapsed;
               p.hasCollided = true;
               this.shatterGlassBottle(tgt);
@@ -2772,7 +2903,7 @@ export class GameEngine {
               p.body.velocity.scale(0.62, p.body.velocity);
               continue;
             }
-            if (tgt.materialId === 'explosive' || tgt.kind === 'tnt') {
+            if (tgt.materialId === 'explosive' || tgt.kind === 'tnt' || tgt.kind === 'explosiveBarrel') {
               p._ccdHandledStep = this.simElapsed;
               p.hasCollided = true;
               this.detonateTNT(tgt);
@@ -2829,6 +2960,7 @@ export class GameEngine {
 
               const isBreakableStruct =
                 (tgt.materialId === 'stone' ||
+                  tgt.kind === 'goldenCrate' ||
                   tgt.kind === 'woodBeam' ||
                   tgt.kind === 'woodBlock' ||
                   tgt.kind === 'lintel' ||
@@ -2893,6 +3025,28 @@ export class GameEngine {
     }
 
     this._applyCannonTransforms();
+
+    if (this.lionRig && this.cannonRoot) {
+      this.cannonRoot.updateMatrixWorld(true);
+      let leftWorld = null;
+      let rightWorld = null;
+      if (this.leftGripAnchor && this._leftGripWorld) {
+        this.leftGripAnchor.getWorldPosition(this._leftGripWorld);
+        leftWorld = this._leftGripWorld;
+      }
+      if (this.rightGripAnchor && this._rightGripWorld) {
+        this.rightGripAnchor.getWorldPosition(this._rightGripWorld);
+        rightWorld = this._rightGripWorld;
+      }
+      this.lionRig.update(dt, {
+        cannonYaw: this.renderedYaw,
+        cannonPitch: this.renderedPitch,
+        cannonRecoil: this.cannonRecoil,
+        gameState: this.stateMachine.state,
+        leftGripWorld: leftWorld,
+        rightGripWorld: rightWorld,
+      });
+    }
 
     if (this.muzzleFlashTimer > 0) {
       this.muzzleFlashTimer = Math.max(0, this.muzzleFlashTimer - dt);

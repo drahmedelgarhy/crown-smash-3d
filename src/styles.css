@@ -5723,3 +5723,799 @@ body {
   min-width: 92px;
 }
 
+/* ==================== VISUAL EVOLUTION PROTOTYPE (Lv 86 HUD, Lobby Triggers & 4 Modals) ==================== */
+.season-eye-orb {
+  background: radial-gradient(circle at 32% 24%, #fff3a1, #e89b00 68%, #8f4800) !important;
+  padding: 2px !important;
+}
+
+.season-eye-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.eb-tag.season-tag {
+  background: linear-gradient(180deg, #1b5be0, #0c2e82);
+  border-color: #ffe359;
+  color: #fff5be;
+}
+
+.proto-lv86-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 15px 6px 12px;
+  margin-bottom: 4px;
+  border-radius: 999px;
+  border: 2.5px solid #ffd83b;
+  background: linear-gradient(180deg, #2160e8 0%, #0d2f87 100%);
+  box-shadow: 0 4px 0 #06184c, 0 8px 18px rgba(0, 0, 0, 0.48), inset 0 1.5px 0 rgba(255, 255, 255, 0.45);
+  color: #fff;
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+
+.proto-lv86-pill:active {
+  transform: translateY(2px) scale(0.97);
+}
+
+.proto-lv86-crown {
+  font-size: 1.15rem;
+  line-height: 1;
+}
+
+.proto-lv86-texts {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.1;
+}
+
+[dir='rtl'] .proto-lv86-texts {
+  align-items: flex-end;
+}
+
+.proto-lv86-texts b {
+  font-family: var(--font-display);
+  font-size: clamp(0.76rem, 3.2cqi, 0.88rem);
+  font-weight: 900;
+  color: #ffe875;
+  text-shadow: 0 1.5px 2px rgba(0, 0, 0, 0.65);
+}
+
+.proto-lv86-texts small {
+  font-size: clamp(0.58rem, 2.3cqi, 0.66rem);
+  font-weight: 700;
+  color: #d6ecff;
+}
+
+/* --- Upgraded Gameplay Topbar (Pause + Balls | Winged Level Banner | Objectives Breakdown) --- */
+.egy-ve-topbar {
+  direction: ltr;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 4px;
+  padding: calc(env(safe-area-inset-top, 8px) + 8px) 6px 0 !important;
+  pointer-events: none;
+}
+
+.egy-ve-topbar button {
+  pointer-events: auto;
+}
+
+.egy-hud-left-pair {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.egy-ve-topbar .rs-game-gear {
+  width: clamp(32px, 8.8cqi, 38px);
+  height: clamp(32px, 8.8cqi, 38px);
+  margin-top: 6px;
+}
+
+.egy-balls-compact {
+  width: clamp(52px, 14cqi, 64px) !important;
+  padding: 13px 4px 5px !important;
+  margin-top: 8px !important;
+  border-radius: 15px !important;
+}
+
+.egy-balls-compact .rs-balls-pill {
+  top: -10px;
+  padding: 1px 8px 2px;
+  border-width: 2px;
+  z-index: 2;
+}
+
+.egy-balls-compact .rs-balls-pill .balls-lbl {
+  font-size: clamp(0.54rem, 2.2cqi, 0.62rem);
+}
+
+.egy-balls-compact .rs-balls-well {
+  padding: 5px 2px 4px;
+  min-height: 29px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.egy-balls-compact .rs-balls-well .balls-num {
+  font-size: clamp(1.06rem, 4.5cqi, 1.32rem);
+  line-height: 1;
+  -webkit-text-stroke: 2.2px #78122b;
+}
+
+.egy-hud-winged-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 222px;
+}
+
+.egy-wing-svg {
+  width: clamp(18px, 4.8cqi, 24px);
+  height: clamp(28px, 7.6cqi, 38px);
+  flex-shrink: 0;
+  margin: 0 -4px;
+  z-index: 21;
+}
+
+.egy-winged-card {
+  min-width: 0 !important;
+  width: 100%;
+  max-width: 184px;
+  padding: 5px 8px 5px !important;
+  border-radius: 15px !important;
+  border-width: 2.4px !important;
+  gap: 2px !important;
+}
+
+.egy-winged-card .egy-hud-level {
+  font-size: clamp(0.68rem, 2.8cqi, 0.78rem);
+}
+
+.egy-winged-card .egy-hud-star {
+  font-size: clamp(0.76rem, 3.1cqi, 0.9rem);
+}
+
+.egy-winged-card .egy-hud-obj-row {
+  font-size: clamp(0.58rem, 2.35cqi, 0.68rem);
+  gap: 3px;
+}
+
+.egy-winged-card .egy-obj-count {
+  font-size: clamp(0.66rem, 2.7cqi, 0.78rem);
+  unicode-bidi: isolate;
+  direction: ltr;
+  display: inline-block;
+}
+
+.egy-winged-card .egy-hud-prog-track {
+  height: 5.5px;
+}
+
+.egy-winged-card .egy-hud-state-pill {
+  font-size: clamp(0.52rem, 2.1cqi, 0.6rem);
+  padding: 1px 7px;
+}
+
+/* Compact Top-Right Category Objectives Card */
+.egy-obj-breakdown {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+  min-width: clamp(72px, 20cqi, 88px);
+  padding: 4px 5px 5px;
+  margin-top: 2px;
+  border-radius: 13px;
+  background: linear-gradient(180deg, rgba(138, 12, 54, 0.94) 0%, rgba(74, 4, 28, 0.96) 100%);
+  border: 2.2px solid #ffd43b;
+  box-shadow: 0 3px 0 #470217, 0 6px 14px rgba(0, 0, 0, 0.4);
+  pointer-events: none;
+}
+
+.egy-obj-breakdown.is-empty-hide {
+  visibility: hidden;
+}
+
+.egy-obj-bd-title {
+  font-size: clamp(0.54rem, 2.15cqi, 0.62rem);
+  font-weight: 900;
+  color: #ffe88f;
+  line-height: 1;
+}
+
+.egy-obj-bd-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+}
+
+.egy-obj-bd-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  min-width: 19px;
+}
+
+.obj-mini-svg {
+  width: clamp(16px, 4.4cqi, 20px);
+  height: clamp(16px, 4.4cqi, 20px);
+  display: block;
+}
+
+.egy-obj-bd-item span {
+  font-family: var(--font-num);
+  font-size: clamp(0.62rem, 2.5cqi, 0.72rem);
+  font-weight: 900;
+  color: #ffffff;
+  line-height: 1;
+  text-shadow: 0 1px 2px #000;
+}
+
+/* Keep right-edge power gauge slimmer & neatly clear of temple */
+.egy-power-dock {
+  right: 5px !important;
+  width: 44px !important;
+  padding: 5px 3px !important;
+  border-radius: 15px !important;
+}
+
+@media (max-width: 390px) {
+  .egy-power-dock {
+    right: 3px !important;
+    width: 39px !important;
+    padding: 4px 2px !important;
+  }
+  .egy-power-step {
+    width: 26px !important;
+    height: 20px !important;
+    font-size: 0.85rem !important;
+  }
+}
+
+.egy-power-step {
+  width: 30px !important;
+  height: 22px !important;
+}
+
+.egy-power-track-wrap {
+  width: 16px !important;
+  height: 92px !important;
+}
+
+.egy-power-range {
+  width: 92px !important;
+}
+
+/* --- Compact Single-Row Bottom Gameplay Utility Bar --- */
+.egy-bottom-controls {
+  direction: ltr;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 26;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 6px 6px calc(env(safe-area-inset-bottom, 4px) + 6px);
+  background: linear-gradient(180deg, rgba(8, 22, 62, 0.08) 0%, rgba(7, 20, 58, 0.88) 42%, rgba(5, 14, 42, 0.96) 100%);
+  border-top: 2px solid rgba(255, 212, 59, 0.58);
+}
+
+.egy-bc-group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.egy-util-btn {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: clamp(46px, 12.6cqi, 56px);
+  padding: 2px 2px 3px;
+  border-radius: 13px;
+  border: 2px solid #ffd43b;
+  background: linear-gradient(180deg, #1d57c9 0%, #0d2b73 100%);
+  box-shadow: 0 3px 0 #051640;
+  cursor: pointer;
+}
+
+.egy-util-btn.cannon-btn {
+  background: linear-gradient(180deg, #b81951 0%, #630829 100%);
+  box-shadow: 0 3px 0 #360215;
+}
+
+.egy-util-btn:active {
+  transform: translateY(2px);
+}
+
+.egy-util-orb {
+  width: clamp(28px, 7.6cqi, 34px);
+  height: clamp(28px, 7.6cqi, 34px);
+  border-radius: 50%;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.8px solid #fff0a3;
+  background: radial-gradient(circle at 35% 30%, #ffe68c, #d47b00);
+}
+
+.egy-util-orb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.egy-util-lbl {
+  font-size: clamp(0.5rem, 2.05cqi, 0.58rem);
+  font-weight: 900;
+  color: #fff6cf;
+  line-height: 1.05;
+  margin-top: 2px;
+  white-space: nowrap;
+}
+
+.egy-util-up {
+  position: absolute;
+  top: -5px;
+  right: -3px;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #24d13e;
+  border: 1.5px solid #fff;
+  color: #fff;
+  font-size: 0.48rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 900;
+}
+
+.egy-bc-boosters {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(3px, 1.1cqi, 6px);
+  flex: 1 1 auto;
+}
+
+.egy-b-sm {
+  position: relative !important;
+  width: clamp(38px, 10.4cqi, 46px) !important;
+  height: clamp(38px, 10.4cqi, 46px) !important;
+  border-width: 2.4px !important;
+  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.4), 0 3px 0 #5b2b00 !important;
+}
+
+.egy-b-sm .b-count {
+  min-width: 18px !important;
+  height: 18px !important;
+  font-size: 0.6rem !important;
+  bottom: -3px !important;
+  right: -3px !important;
+  -webkit-text-stroke: 1px #4d020d !important;
+}
+
+.egy-b-sm .b-inf-glyph {
+  font-size: 0.88rem !important;
+  bottom: 4px !important;
+  left: 36% !important;
+  -webkit-text-stroke: 1.6px #3a0778 !important;
+}
+
+.egy-ball-selector-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: none;
+  cursor: pointer;
+  flex-shrink: 0;
+  padding: 0 2px;
+}
+
+.egy-ball-selector-btn:active {
+  transform: scale(0.94);
+}
+
+.egy-ball-sel-ring {
+  width: clamp(44px, 12cqi, 54px);
+  height: clamp(44px, 12cqi, 54px);
+  border-radius: 50%;
+  border: 3px solid #ffd43b;
+  background: radial-gradient(circle at 32% 28%, #54c6ff 0%, #1450db 68%, #071e63 100%);
+  box-shadow: 0 0 10px rgba(72, 184, 255, 0.65), 0 3px 0 #783b00;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+}
+
+.egy-ball-sel-ring img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.egy-ball-sel-lbl {
+  margin-top: -6px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #b81249, #6e0528);
+  border: 1.5px solid #ffd43b;
+  font-size: clamp(0.5rem, 2.05cqi, 0.58rem);
+  font-weight: 900;
+  color: #fff6cf;
+  white-space: nowrap;
+}
+
+/* Cancel strip hovers cleanly above the compact bottom bar */
+.egy-cancel-aim-strip {
+  bottom: 72px !important;
+}
+
+/* --- 4 Prototype Modals (Character, Cannon, Balls, Season 1) --- */
+.egy-proto-modal {
+  max-height: 84dvh;
+  gap: 8px;
+  background: linear-gradient(180deg, #163d99 0%, #0b225c 52%, #07143a 100%) !important;
+}
+
+.egy-proto-note {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #cfe8ff;
+  text-align: center;
+  padding: 4px 8px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 212, 59, 0.3);
+}
+
+.egy-proto-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+  padding: 2px 2px 6px;
+  min-height: 0;
+  flex: 1;
+}
+
+.egy-proto-card {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #fff9ea 0%, #f5e2ba 100%);
+  border: 2.5px solid #d4961c;
+  color: #4a2104;
+  box-shadow: 0 3px 0 rgba(92, 42, 0, 0.45);
+}
+
+.egy-cannon-pcard {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.egy-pc-top-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.egy-proto-card.is-active {
+  border-color: #24d13e;
+  box-shadow: 0 0 0 2px rgba(36, 209, 62, 0.35), 0 3px 0 rgba(16, 102, 24, 0.55);
+}
+
+.egy-proto-card.is-locked {
+  opacity: 0.88;
+  background: linear-gradient(180deg, #e7e1f2 0%, #cfc6de 100%);
+  border-color: #8262b8;
+}
+
+.egy-pc-ico-wrap {
+  position: relative;
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  border: 2.5px solid #ffd43b;
+  background: radial-gradient(circle at 30% 25%, #2e7aff, #0d2b78);
+  flex-shrink: 0;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.egy-pc-ico-wrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.egy-pc-lock {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(14, 6, 36, 0.56);
+  font-size: 1.15rem;
+}
+
+.egy-pc-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.egy-pc-title {
+  font-family: var(--font-display);
+  font-size: 0.88rem;
+  font-weight: 900;
+  color: #3d1800;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.egy-pc-desc {
+  font-size: 0.69rem;
+  font-weight: 700;
+  color: #6b3c14;
+  line-height: 1.25;
+  margin-top: 1px;
+}
+
+.egy-pc-tags {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 4px;
+}
+
+.egy-mini-tag {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #1c58d4;
+  color: #ffffff;
+  font-size: 0.58rem;
+  font-weight: 800;
+}
+
+.egy-mini-tag.season {
+  background: linear-gradient(90deg, #8e24e6, #c4186a);
+}
+
+.egy-mini-tag.active {
+  background: #18a62c;
+}
+
+.egy-trail-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 1.5px solid #2b1300;
+  display: inline-block;
+}
+
+.egy-pc-action {
+  flex-shrink: 0;
+}
+
+.egy-proto-btn {
+  padding: 6px 10px;
+  border-radius: 12px;
+  border: 2px solid rgba(255, 255, 255, 0.78);
+  font-family: var(--font-display);
+  font-size: 0.7rem;
+  font-weight: 900;
+  color: #fff;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.egy-proto-btn.eq {
+  background: linear-gradient(180deg, #47d94a, #16911e);
+  cursor: default;
+}
+
+.egy-proto-btn.equip {
+  background: linear-gradient(180deg, #3ba1ff, #1158cf);
+}
+
+.egy-proto-btn.buy {
+  background: linear-gradient(180deg, #ffc424, #d46a00);
+  text-shadow: 0 1px 2px #522100;
+}
+
+.egy-proto-btn.locked {
+  background: linear-gradient(180deg, #7f6b9e, #4e3b6e);
+  cursor: default;
+  font-size: 0.6rem;
+}
+
+.egy-pc-tracks {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+  padding-top: 6px;
+  border-top: 1px dashed rgba(130, 74, 0, 0.35);
+}
+
+/* Season 1 Track Layout */
+.season-hdr {
+  align-items: center;
+}
+
+.season-sub-days {
+  color: #ffe875;
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.season-xp-bar-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #ffe996;
+}
+
+.season-xp-track {
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(4, 10, 30, 0.85);
+  border: 1.5px solid #ffd43b;
+  overflow: hidden;
+}
+
+.season-xp-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #27d7ff, #ffd43b);
+}
+
+.season-col-hdrs {
+  display: grid;
+  grid-template-columns: 1fr 44px 1fr;
+  gap: 6px;
+  text-align: center;
+}
+
+.season-hdr-pill {
+  padding: 4px 6px;
+  border-radius: 10px;
+  font-size: 0.7rem;
+  font-weight: 900;
+}
+
+.season-hdr-pill.free {
+  background: linear-gradient(180deg, #2396ff, #0c4db5);
+}
+
+.season-hdr-pill.tier {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.season-hdr-pill.prem {
+  background: linear-gradient(180deg, #ffd438, #c46a00);
+  color: #3d1800;
+}
+
+.season-tier-row {
+  display: grid;
+  grid-template-columns: 1fr 44px 1fr;
+  gap: 6px;
+  align-items: stretch;
+}
+
+.season-rew-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px;
+  border-radius: 13px;
+  background: linear-gradient(180deg, #eef6ff, #cfe0f5);
+  border: 2px solid #2e84ff;
+  color: #102a5c;
+}
+
+.season-rew-card.prem {
+  background: linear-gradient(180deg, #fff5cc, #ebd18a);
+  border-color: #d69300;
+  color: #4f2600;
+}
+
+.season-rew-card.is-ready {
+  box-shadow: 0 0 0 2px #47ff85;
+}
+
+.season-rew-card img {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.season-rew-txt {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.season-rew-txt b {
+  font-size: 0.65rem;
+  font-weight: 900;
+  line-height: 1.15;
+}
+
+.season-lock-ico {
+  position: absolute;
+  top: 2px;
+  right: 3px;
+  font-size: 0.72rem;
+}
+
+.season-tier-badge {
+  border-radius: 12px;
+  background: linear-gradient(180deg, #2b54b8, #122866);
+  border: 2px solid #ffd43b;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.05;
+  color: #fff;
+}
+
+.season-tier-badge b {
+  font-family: var(--font-num);
+  font-size: 0.92rem;
+}
+
+.season-tier-badge small {
+  font-size: 0.56rem;
+  color: #ffe378;
+}
+
+.season-preview-banner {
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: #ffe99e;
+  text-align: center;
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: rgba(120, 22, 180, 0.42);
+  border: 1.5px solid rgba(255, 212, 59, 0.5);
+}
+

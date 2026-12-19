@@ -4,6 +4,7 @@ import { GameEngine } from './game/GameEngine.js';
 import { CANNON_SKINS, HERO_CATALOG } from './game/AssetFactory.js';
 import { getLevelConfig, getChapterInfo, getCycleUnlock, MAX_LEVEL } from './game/Levels.js';
 import { LANGUAGES, createTranslator } from './i18n/Translations.js';
+import { BALL_CATALOG, SEASON_TRACK_SCHEMA, getBallSpec } from './state/SeasonSystem.js';
 
 const t = createTranslator(() => store.state.lang);
 
@@ -91,6 +92,10 @@ const modalProfile = document.getElementById('modal-profile');
 const modalSettings = document.getElementById('modal-settings');
 const modalWin = document.getElementById('modal-win');
 const modalLose = document.getElementById('modal-lose');
+const modalCharUpgrade = document.getElementById('modal-char-upgrade');
+const modalCannonUpgrade = document.getElementById('modal-cannon-upgrade');
+const modalBalls = document.getElementById('modal-balls');
+const modalSeasonPass = document.getElementById('modal-season-pass');
 
 let engine = null;
 let activeScreen = 'loading';
@@ -201,6 +206,10 @@ function applyLanguage() {
   if (!modalSettings.classList.contains('hidden')) {
     document.getElementById('settings-title').textContent = settingsInGame ? t('pausedTitle') : t('settingsTitle');
   }
+  if (modalCharUpgrade && !modalCharUpgrade.classList.contains('hidden')) renderCharUpgradeModal();
+  if (modalCannonUpgrade && !modalCannonUpgrade.classList.contains('hidden')) renderCannonUpgradeModal();
+  if (modalBalls && !modalBalls.classList.contains('hidden')) renderBallsModal();
+  if (modalSeasonPass && !modalSeasonPass.classList.contains('hidden')) renderSeasonPassModal();
   if (activeScreen === 'game' && lastHud) {
     updateGameHud(lastHud);
   }
@@ -247,7 +256,11 @@ function closeAllPanels() {
 
 function syncEngineLoadout() {
   if (!engine) return;
-  engine.setLoadout(store.getActiveLoadout());
+  engine.setLoadout({
+    ...store.getActiveLoadout(),
+    lionCosmetic: store.state.equippedLionCosmetic || 'pharaoh_default',
+    equippedBall: store.state.equippedBall || 'royal_blue',
+  });
 }
 
 function applySynchronizedScreenShake(dxPx, dyPx) {
@@ -393,9 +406,19 @@ function startLevel(rawLevelNum, startBooster = null) {
   sound.unlock();
   sound.playButton();
   closeAllPanels();
-  [modalPrelevel, modalWin, modalLose, modalSettings, modalBoatRace, modalTowerTrap, modalStreakWheel].forEach(
-    (m) => m && m.classList.add('hidden')
-  );
+  [
+    modalPrelevel,
+    modalWin,
+    modalLose,
+    modalSettings,
+    modalBoatRace,
+    modalTowerTrap,
+    modalStreakWheel,
+    modalCharUpgrade,
+    modalCannonUpgrade,
+    modalBalls,
+    modalSeasonPass,
+  ].forEach((m) => m && m.classList.add('hidden'));
   splitAirPrompt.classList.add('hidden');
   const cancelStripEl = document.getElementById('aim-cancel-strip');
   if (cancelStripEl) cancelStripEl.classList.add('hidden');
@@ -436,6 +459,12 @@ function getHudCache() {
       document.getElementById('hud-star-3'),
     ],
     objCountEl: document.getElementById('hud-objectives-count'),
+    objBreakdownEl: document.getElementById('hud-obj-breakdown'),
+    objCntCrystalEl: document.getElementById('obj-cnt-crystal'),
+    objCntPotionEl: document.getElementById('obj-cnt-potion'),
+    objCntGlassEl: document.getElementById('obj-cnt-glass'),
+    activeBallIcoEl: document.getElementById('hud-active-ball-ico'),
+    hudCannonIcoEl: document.getElementById('hud-cannon-ico'),
     statePillEl: document.getElementById('hud-state-pill'),
     tqty: {
       split: document.getElementById('tqty-split'),
@@ -511,6 +540,26 @@ function updateGameHud(hud) {
   }
   const pct = hud.total > 0 ? (cleared / hud.total) * 100 : 0;
   gameProgressFill.style.width = `${Math.min(100, Math.round(pct))}%`;
+
+  // Category Objectives Breakdown Card (Purple Crystals, Potion Bottles, Blue Glass)
+  if (hc.objBreakdownEl) {
+    const bd = hud.objectivesByCategory || { crystal: 0, potion: 0, glass: 0, gold: 0 };
+    const showBd = hud.levelId === 86 || bd.crystal + bd.potion + bd.glass > 0;
+    hc.objBreakdownEl.classList.toggle('is-empty-hide', !showBd);
+    if (hc.objCntCrystalEl) hc.objCntCrystalEl.textContent = String(bd.crystal || 0);
+    if (hc.objCntPotionEl) hc.objCntPotionEl.textContent = String(bd.potion || 0);
+    if (hc.objCntGlassEl) hc.objCntGlassEl.textContent = String(bd.glass || 0);
+  }
+
+  // Active Ball & Cannon Icons on Bottom Utility Bar
+  if (hc.activeBallIcoEl) {
+    const ballSpec = getBallSpec(hud.equippedBallId || store.state.equippedBall || 'royal_blue');
+    if (hc.activeBallIcoEl.getAttribute('src') !== ballSpec.icon) hc.activeBallIcoEl.src = ballSpec.icon;
+  }
+  if (hc.hudCannonIcoEl) {
+    const cSpec = CANNON_SKINS.find((c) => c.id === store.state.equippedCannon) || CANNON_SKINS[0];
+    if (hc.hudCannonIcoEl.getAttribute('src') !== cSpec.icon) hc.hudCannonIcoEl.src = cSpec.icon;
+  }
 
   // Deterministic Level-State Pill (READY | AIMING | FIRING | PROJECTILE_IN_FLIGHT | SETTLING | OBJECTIVES_EVALUATION)
   if (hc.statePillEl) {
@@ -2063,6 +2112,285 @@ function stopFireworks() {
   }
 }
 
+// ==================== VISUAL EVOLUTION PROTOTYPE MODALS (Character, Cannon, Balls, Season 1) ====================
+const LION_COSMETICS_PREVIEW = [
+  {
+    id: 'pharaoh_default',
+    nameKey: 'cosmeticPharaohDefault',
+    descKey: 'cosmeticPharaohDesc',
+    icon: './assets/icons/hero_young_pharaoh.png',
+    source: 'default',
+  },
+  {
+    id: 'scarab_emerald',
+    nameKey: 'cosmeticScarabEmerald',
+    descKey: 'cosmeticScarabDesc',
+    icon: './assets/icons/hero_nile_mage.png',
+    source: 'season_s1',
+  },
+];
+
+function openProtoModal(modalEl, renderFn) {
+  sound.playButton();
+  if (activeScreen === 'game' && engine) engine.setPaused(true);
+  if (renderFn) renderFn();
+  if (modalEl) modalEl.classList.remove('hidden');
+}
+
+function closeProtoModal(modalEl) {
+  sound.playButton();
+  if (modalEl) modalEl.classList.add('hidden');
+  if (activeScreen === 'game' && engine) engine.setPaused(false);
+}
+
+function renderCharUpgradeModal() {
+  const list = document.getElementById('char-upgrade-list');
+  if (!list) return;
+  list.innerHTML = '';
+
+  const owned = store.state.ownedLionCosmetics || ['pharaoh_default'];
+  const equipped = store.state.equippedLionCosmetic || 'pharaoh_default';
+
+  LION_COSMETICS_PREVIEW.forEach((c) => {
+    const isOwned = owned.includes(c.id);
+    const isEq = equipped === c.id;
+    const card = document.createElement('div');
+    card.className = `egy-proto-card ${isEq ? 'is-active' : ''} ${!isOwned ? 'is-locked' : ''}`;
+    card.innerHTML = `
+      <div class="egy-pc-ico-wrap">
+        <img src="${c.icon}" alt="" />
+        ${!isOwned ? '<span class="egy-pc-lock">🔒</span>' : ''}
+      </div>
+      <div class="egy-pc-info">
+        <div class="egy-pc-title">${t(c.nameKey)}</div>
+        <div class="egy-pc-desc">${t(c.descKey)}</div>
+        <div class="egy-pc-tags">
+          ${c.source === 'season_s1' ? `<span class="egy-mini-tag season">${t('exclusiveCosmetic')}</span>` : `<span class="egy-mini-tag active">3D Rig</span>`}
+        </div>
+      </div>
+      <div class="egy-pc-action">
+        ${
+          isEq
+            ? `<button class="egy-proto-btn eq" disabled>✓ ${t('equippedLbl')}</button>`
+            : isOwned
+            ? `<button class="egy-proto-btn equip" data-equip-cos="${c.id}">${t('equipBtn')}</button>`
+            : `<button class="egy-proto-btn locked" disabled>${t('seasonLockedPreview')}</button>`
+        }
+      </div>
+    `;
+    const eqBtn = card.querySelector('[data-equip-cos]');
+    if (eqBtn) {
+      eqBtn.addEventListener('click', () => {
+        if (store.equipLionCosmetic(c.id)) {
+          sound.playGiftOpen();
+          syncEngineLoadout();
+          renderCharUpgradeModal();
+        }
+      });
+    }
+    list.appendChild(card);
+  });
+}
+
+function renderCannonUpgradeModal() {
+  const list = document.getElementById('cannon-upgrade-list');
+  if (!list) return;
+  list.innerHTML = '';
+
+  CANNON_SKINS.forEach((skin) => {
+    const owned = store.state.ownedCannons.includes(skin.id);
+    const equipped = store.state.equippedCannon === skin.id;
+    const up = store.getCannonUpgradeState(skin.id);
+    const curSym = skin.currency === 'diamonds' ? '💎' : '🪙';
+
+    const tracks = [
+      { key: 'power', label: t('trackPower'), lv: up.power, max: 20 },
+      { key: 'sight', label: t('trackSight'), lv: up.sight, max: 16 },
+      { key: 'charge', label: t('trackCharge'), lv: up.charge, max: 16 },
+    ];
+
+    const card = document.createElement('div');
+    card.className = `egy-proto-card egy-cannon-pcard ${equipped ? 'is-active' : ''}`;
+    card.innerHTML = `
+      <div class="egy-pc-top-row">
+        <div class="egy-pc-ico-wrap"><img src="${skin.icon}" alt="" /></div>
+        <div class="egy-pc-info">
+          <div class="egy-pc-title">${t(skin.nameKey)} ${owned ? `<span class="egy-mini-tag">Lv ${up.totalLevel}</span>` : ''}</div>
+          <div class="egy-pc-desc">${t(skin.descKey)}</div>
+        </div>
+        <div class="egy-pc-action">
+          ${
+            equipped
+              ? `<button class="egy-proto-btn eq" disabled>✓ ${t('equippedLbl')}</button>`
+              : owned
+              ? `<button class="egy-proto-btn equip" data-cannon-act="${skin.id}">${t('equipBtn')}</button>`
+              : `<button class="egy-proto-btn buy" data-cannon-act="${skin.id}">${curSym} ${skin.cost.toLocaleString()}</button>`
+          }
+        </div>
+      </div>
+      ${
+        owned
+          ? `<div class="egy-pc-tracks">
+              ${tracks
+                .map((tr) => {
+                  const pct = Math.min(100, Math.round((tr.lv / tr.max) * 100));
+                  const cost = store.getUpgradeCost(tr.lv);
+                  const maxed = tr.lv >= tr.max;
+                  return `
+                    <div class="rs-ctrack-box">
+                      <span class="rs-ctrack-lbl">${tr.label} ${tr.lv}/${tr.max}</span>
+                      <div class="rs-ctrack-bar"><div class="rs-ctrack-fill" style="width:${pct}%"></div></div>
+                      <button class="rs-ctrack-btn" data-cup="${skin.id}:${tr.key}" ${maxed ? 'disabled' : ''}>
+                        ${maxed ? t('maxTag') : `🪙 ${cost}`}
+                      </button>
+                    </div>
+                  `;
+                })
+                .join('')}
+            </div>`
+          : ''
+      }
+    `;
+
+    const actBtn = card.querySelector('[data-cannon-act]');
+    if (actBtn) {
+      actBtn.addEventListener('click', () => {
+        if (store.buyOrEquipCannon(skin.id)) {
+          sound.playGiftOpen();
+          syncEngineLoadout();
+          refreshLobbyUI();
+          if (lastHud) updateGameHud(lastHud);
+          renderCannonUpgradeModal();
+        } else {
+          sound.playLoseJingle();
+        }
+      });
+    }
+
+    card.querySelectorAll('[data-cup]').forEach((upBtn) => {
+      upBtn.addEventListener('click', () => {
+        const [cid, track] = upBtn.dataset.cup.split(':');
+        if (store.upgradeCannonTrack(cid, track)) {
+          sound.playUpgradeFanfare ? sound.playUpgradeFanfare() : sound.playGiftOpen();
+          syncEngineLoadout();
+          refreshLobbyUI();
+          renderCannonUpgradeModal();
+        } else {
+          sound.playLoseJingle();
+        }
+      });
+    });
+
+    list.appendChild(card);
+  });
+}
+
+function renderBallsModal() {
+  const list = document.getElementById('balls-catalog-list');
+  if (!list) return;
+  list.innerHTML = '';
+
+  const owned = store.state.ownedBalls || ['royal_blue'];
+  const equipped = store.state.equippedBall || 'royal_blue';
+
+  BALL_CATALOG.forEach((b) => {
+    const isOwned = owned.includes(b.id);
+    const isEq = equipped === b.id;
+    const isSeasonLocked = b.source === 'season_s1' && !isOwned;
+    const trailHex = `#${b.trailHex.toString(16).padStart(6, '0')}`;
+
+    const card = document.createElement('div');
+    card.className = `egy-proto-card ${isEq ? 'is-active' : ''} ${isSeasonLocked ? 'is-locked' : ''}`;
+    card.innerHTML = `
+      <div class="egy-pc-ico-wrap" style="box-shadow:0 0 14px ${trailHex}88; border-color:${trailHex}">
+        <img src="${b.icon}" alt="" />
+        ${isSeasonLocked ? '<span class="egy-pc-lock">🔒</span>' : ''}
+      </div>
+      <div class="egy-pc-info">
+        <div class="egy-pc-title">${t(b.nameKey)}</div>
+        <div class="egy-pc-desc">${t(b.descKey)}</div>
+        <div class="egy-pc-tags">
+          <span class="egy-trail-dot" style="background:${trailHex}"></span>
+          ${isSeasonLocked ? `<span class="egy-mini-tag season">${t('exclusiveBall')}</span>` : `<span class="egy-mini-tag">${b.coreMode.toUpperCase()}</span>`}
+        </div>
+      </div>
+      <div class="egy-pc-action">
+        ${
+          isEq
+            ? `<button class="egy-proto-btn eq" disabled>✓ ${t('equippedLbl')}</button>`
+            : isOwned
+            ? `<button class="egy-proto-btn equip" data-ball-act="equip">${t('equipBtn')}</button>`
+            : isSeasonLocked
+            ? `<button class="egy-proto-btn locked" disabled>${t('seasonLockedPreview')}</button>`
+            : `<button class="egy-proto-btn buy" data-ball-act="buy">🪙 ${b.cost.toLocaleString()}</button>`
+        }
+      </div>
+    `;
+
+    const btn = card.querySelector('[data-ball-act]');
+    if (btn) {
+      btn.addEventListener('click', () => {
+        const ok = btn.dataset.ballAct === 'equip' ? store.equipBall(b.id) : store.buyBall(b.id, b.cost);
+        if (ok) {
+          sound.playGiftOpen();
+          syncEngineLoadout();
+          refreshLobbyUI();
+          if (lastHud) {
+            lastHud.equippedBallId = b.id;
+            updateGameHud(lastHud);
+          }
+          renderBallsModal();
+        } else {
+          sound.playLoseJingle();
+          showRewardToast(`🪙 ${store.state.coins}/${b.cost}`);
+        }
+      });
+    }
+    list.appendChild(card);
+  });
+}
+
+function renderSeasonPassModal() {
+  const list = document.getElementById('season-tier-list');
+  if (!list) return;
+  list.innerHTML = '';
+
+  const xp = store.state.seasonXp || 120;
+  const maxXp = SEASON_TRACK_SCHEMA.tiers[SEASON_TRACK_SCHEMA.tiers.length - 1].xpRequired;
+  const xpLbl = document.getElementById('season-xp-label');
+  const xpFill = document.getElementById('season-xp-fill');
+  if (xpLbl) xpLbl.textContent = `XP ${xp} / ${maxXp}`;
+  if (xpFill) xpFill.style.width = `${Math.min(100, Math.round((xp / maxXp) * 100))}%`;
+
+  SEASON_TRACK_SCHEMA.tiers.forEach((row) => {
+    const unlocked = xp >= row.xpRequired;
+    const tr = document.createElement('div');
+    tr.className = `season-tier-row ${unlocked ? 'unlocked' : ''}`;
+    tr.innerHTML = `
+      <div class="season-rew-card free ${unlocked ? 'is-ready' : ''}">
+        <img src="${row.freeReward.icon}" alt="" />
+        <div class="season-rew-txt">
+          <b>${t(row.freeReward.labelKey)}</b>
+          ${row.freeReward.tag ? `<span class="egy-mini-tag">${t(row.freeReward.tag)}</span>` : ''}
+        </div>
+      </div>
+      <div class="season-tier-badge">
+        <b>${row.tier}</b>
+        <small>${row.xpRequired}</small>
+      </div>
+      <div class="season-rew-card prem is-locked">
+        <span class="season-lock-ico">🔒</span>
+        <img src="${row.premiumReward.icon}" alt="" />
+        <div class="season-rew-txt">
+          <b>${t(row.premiumReward.labelKey)}</b>
+          ${row.premiumReward.tag ? `<span class="egy-mini-tag season">${t(row.premiumReward.tag)}</span>` : ''}
+        </div>
+      </div>
+    `;
+    list.appendChild(tr);
+  });
+}
+
 // ==================== WIRE UP ALL UI EVENTS ====================
 function bindUIEvents() {
   document.getElementById('btn-play-current').addEventListener('click', () => openPreLevelModal(store.state.currentLevel));
@@ -2508,6 +2836,31 @@ function bindUIEvents() {
     showScreen('lobby');
   });
 
+  // Visual Evolution Prototype Controls (Lv 86 Quick Play, Season 1, Character, Cannon, Balls)
+  const protoLv86Btn = document.getElementById('btn-proto-lv86');
+  if (protoLv86Btn) protoLv86Btn.addEventListener('click', () => startLevel(86));
+
+  const openSeasonBtn = document.getElementById('btn-open-season');
+  if (openSeasonBtn) openSeasonBtn.addEventListener('click', () => openProtoModal(modalSeasonPass, renderSeasonPassModal));
+
+  const hudCharBtn = document.getElementById('btn-hud-char');
+  if (hudCharBtn) hudCharBtn.addEventListener('click', (e) => { e.stopPropagation(); openProtoModal(modalCharUpgrade, renderCharUpgradeModal); });
+
+  const hudCannonBtn = document.getElementById('btn-hud-cannon');
+  if (hudCannonBtn) hudCannonBtn.addEventListener('click', (e) => { e.stopPropagation(); openProtoModal(modalCannonUpgrade, renderCannonUpgradeModal); });
+
+  const hudBallsBtn = document.getElementById('btn-hud-balls');
+  if (hudBallsBtn) hudBallsBtn.addEventListener('click', (e) => { e.stopPropagation(); openProtoModal(modalBalls, renderBallsModal); });
+
+  const closeCharBtn = document.getElementById('btn-close-char-upgrade');
+  if (closeCharBtn) closeCharBtn.addEventListener('click', () => closeProtoModal(modalCharUpgrade));
+  const closeCannonBtn = document.getElementById('btn-close-cannon-upgrade');
+  if (closeCannonBtn) closeCannonBtn.addEventListener('click', () => closeProtoModal(modalCannonUpgrade));
+  const closeBallsBtn = document.getElementById('btn-close-balls');
+  if (closeBallsBtn) closeBallsBtn.addEventListener('click', () => closeProtoModal(modalBalls));
+  const closeSeasonBtn = document.getElementById('btn-close-season');
+  if (closeSeasonBtn) closeSeasonBtn.addEventListener('click', () => closeProtoModal(modalSeasonPass));
+
   // Expose debug helper on window for automated QA & E2E verification
   window.__egyDebug = {
     startLevel,
@@ -2528,6 +2881,11 @@ function bindUIEvents() {
     openMissionsModal,
     openPreLevelModal,
     openWinModal,
+    openCharUpgrade: () => openProtoModal(modalCharUpgrade, renderCharUpgradeModal),
+    openCannonUpgrade: () => openProtoModal(modalCannonUpgrade, renderCannonUpgradeModal),
+    openBallsModal: () => openProtoModal(modalBalls, renderBallsModal),
+    openSeasonModal: () => openProtoModal(modalSeasonPass, renderSeasonPassModal),
+    getLionPose: () => (engine && engine.lionRig ? engine.lionRig.getDebugPose() : null),
     renderScenicMap,
     store,
     getEngine: () => engine,

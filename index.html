@@ -167,10 +167,30 @@
             </span>
             <span class="eb-tag rs-eb-tag green-tag" id="lobby-cannon-lv-tag">Lv 1</span>
           </button>
+
+          <button class="event-badge-btn rs-event-btn" id="btn-open-season">
+            <span class="eb-icon gold-orb rs-orb season-eye-orb">
+              <svg viewBox="0 0 48 48" class="season-eye-svg" aria-hidden="true">
+                <circle cx="24" cy="24" r="20" fill="#10348c" stroke="#ffd83b" stroke-width="2.5" />
+                <path d="M8 24 Q24 10 40 24 Q24 38 8 24 Z" fill="#fff3b0" stroke="#7d3b00" stroke-width="2" />
+                <circle cx="24" cy="24" r="6.5" fill="#1b6bff" stroke="#082061" stroke-width="1.8" />
+                <circle cx="24" cy="24" r="3" fill="#091538" />
+                <path d="M16 32 Q20 39 24 37 Q29 35 32 39" fill="none" stroke="#ffd83b" stroke-width="2.6" stroke-linecap="round" />
+              </svg>
+            </span>
+            <span class="eb-tag rs-eb-tag season-tag" data-i18n="btnSeason">السيزون</span>
+          </button>
         </aside>
 
         <!-- Center Bottom Primary Royal Smash Play Button (IMG_5962 Gold-Bezelled 3D Green Pillow!) -->
         <div class="lobby-play-area rs-play-area">
+          <button class="proto-lv86-pill" id="btn-proto-lv86" type="button">
+            <span class="proto-lv86-crown">👑</span>
+            <span class="proto-lv86-texts">
+              <b data-i18n="protoLv86Btn">تجربة الدور 86</b>
+              <small data-i18n="protoLv86Sub">الأسد 3D + المدفع الملكي</small>
+            </span>
+          </button>
           <div class="super-hard-ribbon hidden" id="lobby-super-hard" data-i18n="superHard"></div>
           <button class="rs-play-btn" id="btn-play-current">
             <span class="rs-play-inner">
@@ -617,31 +637,87 @@
         />
         <div id="webgl-container"></div>
 
-        <!-- EGYSMASH READABLE GAMEPLAY HUD (Level, Live 3-Star Meter, Mandatory Objectives, Shots & Pause) -->
-        <div class="game-topbar rs-game-topbar">
-          <div class="balls-counter-card rs-balls-plaque" id="balls-counter-card">
-            <div class="rs-balls-pill"><span class="balls-lbl" data-i18n="orbsLbl">الكرات</span></div>
-            <div class="balls-well rs-balls-well"><span class="balls-num" id="game-balls-num">6</span></div>
+        <!-- EGYSMASH READABLE GAMEPLAY HUD (Level, Live 3-Star Meter, Mandatory Objectives Breakdown, Shots & Pause) -->
+        <div class="game-topbar rs-game-topbar egy-ve-topbar">
+          <div class="egy-hud-left-pair">
+            <button class="rs-gear-btn rs-game-gear" id="btn-game-pause" aria-label="Pause">
+              <svg viewBox="0 0 36 36" class="rs-gear-svg">
+                <path
+                  d="M15.4 3.5h5.2l.8 3.3a11.4 11.4 0 0 1 2.7 1.6l3.2-1 2.6 4.5-2.4 2.3c.2.6.3 1.2.3 1.8s-.1 1.2-.3 1.8l2.4 2.3-2.6 4.5-3.2-1a11.4 11.4 0 0 1-2.7 1.6l-.8 3.3h-5.2l-.8-3.3a11.4 11.4 0 0 1-2.7-1.6l-3.2 1-2.6-4.5 2.4-2.3a9.8 9.8 0 0 1 0-3.6L6.1 11.9l2.6-4.5 3.2 1a11.4 11.4 0 0 1 2.7-1.6l.8-3.3z"
+                  fill="#ffffff"
+                  stroke="#5e0521"
+                  stroke-width="1.8"
+                  stroke-linejoin="round"
+                />
+                <circle cx="18" cy="16" r="4.6" fill="#b51045" stroke="#5e0521" stroke-width="1.4" />
+              </svg>
+            </button>
+
+            <div class="balls-counter-card rs-balls-plaque egy-balls-compact" id="balls-counter-card">
+              <div class="rs-balls-pill"><span class="balls-lbl" data-i18n="orbsLbl">الكرات</span></div>
+              <div class="balls-well rs-balls-well"><span class="balls-num" id="game-balls-num">10</span></div>
+            </div>
           </div>
 
-          <div class="egy-hud-center-card" id="egysmash-hud-center">
-            <div class="egy-hud-top-row">
-              <span class="egy-hud-level" id="game-level-badge">الدور 1</span>
-              <div class="egy-hud-stars" id="egy-hud-stars" aria-label="Projected Star Rating">
-                <span class="egy-hud-star lit" id="hud-star-1">★</span>
-                <span class="egy-hud-star lit" id="hud-star-2">★</span>
-                <span class="egy-hud-star lit" id="hud-star-3">★</span>
+          <div class="egy-hud-winged-wrap">
+            <svg class="egy-wing-svg left" viewBox="0 0 32 42" aria-hidden="true">
+              <path d="M31 6 Q10 4 2 14 Q14 14 29 14 Z" fill="#ffd83b" stroke="#6b3400" stroke-width="1.5" />
+              <path d="M31 15 Q12 16 5 24 Q16 23 29 22 Z" fill="#ffbf24" stroke="#6b3400" stroke-width="1.5" />
+              <path d="M31 24 Q16 26 10 34 Q19 32 29 30 Z" fill="#e69200" stroke="#6b3400" stroke-width="1.4" />
+            </svg>
+            <div class="egy-hud-center-card egy-winged-card" id="egysmash-hud-center">
+              <div class="egy-hud-top-row">
+                <span class="egy-hud-level" id="game-level-badge">الدور 86</span>
+                <div class="egy-hud-stars" id="egy-hud-stars" aria-label="Projected Star Rating">
+                  <span class="egy-hud-star lit" id="hud-star-1">★</span>
+                  <span class="egy-hud-star lit" id="hud-star-2">★</span>
+                  <span class="egy-hud-star lit" id="hud-star-3">★</span>
+                </div>
+              </div>
+              <div class="egy-hud-obj-row">
+                <span class="egy-obj-crown">👑</span>
+                <span class="egy-obj-lbl" data-i18n="objectivesHudLbl">الأهداف الذهبية</span>
+                <strong class="egy-obj-count" id="hud-objectives-count">0 / 10</strong>
+              </div>
+              <div class="egy-hud-prog-track">
+                <div class="egy-hud-prog-fill" id="game-progress-fill" style="width: 0%"></div>
+              </div>
+              <div class="egy-hud-state-pill state-ready" id="hud-state-pill" data-i18n="stateReadyLbl">صوّب وأطلق</div>
+            </div>
+            <svg class="egy-wing-svg right" viewBox="0 0 32 42" aria-hidden="true">
+              <path d="M1 6 Q22 4 30 14 Q18 14 3 14 Z" fill="#ffd83b" stroke="#6b3400" stroke-width="1.5" />
+              <path d="M1 15 Q20 16 27 24 Q16 23 3 22 Z" fill="#ffbf24" stroke="#6b3400" stroke-width="1.5" />
+              <path d="M1 24 Q16 26 22 34 Q13 32 3 30 Z" fill="#e69200" stroke="#6b3400" stroke-width="1.4" />
+            </svg>
+          </div>
+
+          <!-- Compact Category Objectives Breakdown (Purple Crystals, Potion Bottles, Blue Glass) -->
+          <div class="egy-obj-breakdown" id="hud-obj-breakdown">
+            <div class="egy-obj-bd-title" data-i18n="objectivesShortLbl">الأهداف</div>
+            <div class="egy-obj-bd-row">
+              <div class="egy-obj-bd-item">
+                <svg viewBox="0 0 24 24" class="obj-mini-svg" aria-hidden="true">
+                  <polygon points="12,2 20,9 17,21 7,21 4,9" fill="#b43cff" stroke="#f6c4ff" stroke-width="1.4" />
+                  <polygon points="12,2 16,9 12,15 8,9" fill="#eb9cff" opacity="0.7" />
+                </svg>
+                <span id="obj-cnt-crystal">3</span>
+              </div>
+              <div class="egy-obj-bd-item">
+                <svg viewBox="0 0 24 24" class="obj-mini-svg" aria-hidden="true">
+                  <rect x="9" y="2" width="6" height="4" rx="1" fill="#ffd23f" />
+                  <path d="M9 6 H15 L19 15 A5 5 0 0 1 14 21 H10 A5 5 0 0 1 5 15 Z" fill="#ff2c55" stroke="#ffd89c" stroke-width="1.4" />
+                  <circle cx="9.5" cy="13.5" r="1.8" fill="#ffffff" opacity="0.65" />
+                </svg>
+                <span id="obj-cnt-potion">3</span>
+              </div>
+              <div class="egy-obj-bd-item">
+                <svg viewBox="0 0 24 24" class="obj-mini-svg" aria-hidden="true">
+                  <rect x="3" y="4" width="18" height="16" rx="3" fill="#23b6ff" stroke="#d4f6ff" stroke-width="1.6" />
+                  <path d="M5 6 L19 18 M19 6 L5 18" stroke="rgba(255,255,255,0.42)" stroke-width="1.5" />
+                </svg>
+                <span id="obj-cnt-glass">4</span>
               </div>
             </div>
-            <div class="egy-hud-obj-row">
-              <span class="egy-obj-crown">👑</span>
-              <span class="egy-obj-lbl" data-i18n="objectivesHudLbl">الأهداف الذهبية</span>
-              <strong class="egy-obj-count" id="hud-objectives-count">0 / 4</strong>
-            </div>
-            <div class="egy-hud-prog-track">
-              <div class="egy-hud-prog-fill" id="game-progress-fill" style="width: 0%"></div>
-            </div>
-            <div class="egy-hud-state-pill state-ready" id="hud-state-pill" data-i18n="stateReadyLbl">صوّب وأطلق</div>
           </div>
 
           <!-- Hidden legacy hooks preserved for backward compatibility -->
@@ -655,19 +731,6 @@
               <span id="moving-stage-pill"></span>
             </div>
           </div>
-
-          <button class="rs-gear-btn rs-game-gear" id="btn-game-pause" aria-label="Pause">
-            <svg viewBox="0 0 36 36" class="rs-gear-svg">
-              <path
-                d="M15.4 3.5h5.2l.8 3.3a11.4 11.4 0 0 1 2.7 1.6l3.2-1 2.6 4.5-2.4 2.3c.2.6.3 1.2.3 1.8s-.1 1.2-.3 1.8l2.4 2.3-2.6 4.5-3.2-1a11.4 11.4 0 0 1-2.7 1.6l-.8 3.3h-5.2l-.8-3.3a11.4 11.4 0 0 1-2.7-1.6l-3.2 1-2.6-4.5 2.4-2.3a9.8 9.8 0 0 1 0-3.6L6.1 11.9l2.6-4.5 3.2 1a11.4 11.4 0 0 1 2.7-1.6l.8-3.3z"
-                fill="#ffffff"
-                stroke="#5e0521"
-                stroke-width="1.8"
-                stroke-linejoin="round"
-              />
-              <circle cx="18" cy="16" r="4.6" fill="#b51045" stroke="#5e0521" stroke-width="1.4" />
-            </svg>
-          </button>
         </div>
 
         <!-- ADJUSTABLE LAUNCH POWER GAUGE (Touch Slider + Quick +/- Controls) -->
@@ -698,27 +761,46 @@
           ✕ أفلت هنا لإلغاء الطلقة
         </div>
 
-        <!-- 4 Corner Glossy Purple-and-Gold Power-Up Inventory Orbs -->
-        <div class="boosters-dock left rs-boosters-dock">
-          <button class="booster-btn rs-booster-orb booster-star" data-booster="star" aria-label="Star Wand">
-            <img src="./assets/icons/ico_star.png" alt="Star Blast" class="booster-art-ico" />
-            <span class="b-count rs-b-count" id="count-star">5</span>
-          </button>
-          <button class="booster-btn rs-booster-orb booster-infinity" data-booster="infinity" aria-label="Infinity Rapid Fire">
-            <img src="./assets/icons/ico_triple.png" alt="Rapid Fire" class="booster-art-ico" />
-            <span class="b-inf-glyph">∞</span>
-            <span class="b-count rs-b-count" id="count-infinity">5</span>
-          </button>
-        </div>
+        <!-- Compact Single-Row Bottom Gameplay Utility Bar (Preserves full view of Pharaoh Lion & Royal Cannon!) -->
+        <div class="egy-bottom-controls" id="egy-bottom-controls">
+          <div class="egy-bc-group">
+            <button class="egy-util-btn char-btn" id="btn-hud-char" type="button" aria-label="Character Upgrades">
+              <span class="egy-util-orb"><img src="./assets/icons/hero_young_pharaoh.png" alt="" /></span>
+              <span class="egy-util-lbl" data-i18n="btnCharUpgrade">الشخصية</span>
+              <span class="egy-util-up" aria-hidden="true">▲</span>
+            </button>
+            <button class="egy-util-btn cannon-btn" id="btn-hud-cannon" type="button" aria-label="Cannon Upgrades">
+              <span class="egy-util-orb"><img src="./assets/icons/cannon_royal_gold.png" alt="" id="hud-cannon-ico" /></span>
+              <span class="egy-util-lbl" data-i18n="btnCannonUpgrade">المدفع</span>
+              <span class="egy-util-up" aria-hidden="true">▲</span>
+            </button>
+          </div>
 
-        <div class="boosters-dock right rs-boosters-dock">
-          <button class="booster-btn rs-booster-orb booster-mega" data-booster="mega" aria-label="Mega Cannon">
-            <img src="./assets/icons/ico_mega.png" alt="Mega Ball" class="booster-art-ico" />
-            <span class="b-count rs-b-count" id="count-mega">5</span>
-          </button>
-          <button class="booster-btn rs-booster-orb booster-rocket" data-booster="rocket" aria-label="Rocket">
-            <img src="./assets/icons/ico_rocket.png" alt="Horus Rocket" class="booster-art-ico" />
-            <span class="b-count rs-b-count" id="count-rocket">5</span>
+          <div class="egy-bc-boosters">
+            <button class="booster-btn rs-booster-orb egy-b-sm booster-star" data-booster="star" aria-label="Star Wand">
+              <img src="./assets/icons/ico_star.png" alt="Star Blast" class="booster-art-ico" />
+              <span class="b-count rs-b-count" id="count-star">5</span>
+            </button>
+            <button class="booster-btn rs-booster-orb egy-b-sm booster-infinity" data-booster="infinity" aria-label="Infinity Rapid Fire">
+              <img src="./assets/icons/ico_triple.png" alt="Rapid Fire" class="booster-art-ico" />
+              <span class="b-inf-glyph">∞</span>
+              <span class="b-count rs-b-count" id="count-infinity">5</span>
+            </button>
+            <button class="booster-btn rs-booster-orb egy-b-sm booster-mega" data-booster="mega" aria-label="Mega Cannon">
+              <img src="./assets/icons/ico_mega.png" alt="Mega Ball" class="booster-art-ico" />
+              <span class="b-count rs-b-count" id="count-mega">5</span>
+            </button>
+            <button class="booster-btn rs-booster-orb egy-b-sm booster-rocket" data-booster="rocket" aria-label="Rocket">
+              <img src="./assets/icons/ico_rocket.png" alt="Horus Rocket" class="booster-art-ico" />
+              <span class="b-count rs-b-count" id="count-rocket">5</span>
+            </button>
+          </div>
+
+          <button class="egy-ball-selector-btn" id="btn-hud-balls" type="button" aria-label="Ball Selection">
+            <span class="egy-ball-sel-ring">
+              <img src="./assets/icons/ico_mega.png" alt="Active Ball" id="hud-active-ball-ico" />
+            </span>
+            <span class="egy-ball-sel-lbl" data-i18n="btnBalls">الكور</span>
           </button>
         </div>
       </section>
@@ -1031,6 +1113,64 @@
           </button>
           <button class="btn-glossy-orange full-w" id="btn-lose-retry" data-i18n="retryBtn"></button>
           <button class="btn-glossy-blue full-w" id="btn-lose-lobby" data-i18n="backLobbyBtn"></button>
+        </div>
+      </div>
+
+      <!-- Visual Evolution Prototype: Character Upgrades Modal -->
+      <div class="modal-backdrop hidden" id="modal-char-upgrade">
+        <div class="royal-modal-box egy-proto-modal">
+          <div class="sheet-header">
+            <h2 data-i18n="charUpgradeTitle">تطوير الشخصية</h2>
+            <button class="close-x-btn" id="btn-close-char-upgrade">✕</button>
+          </div>
+          <div class="egy-proto-note" data-i18n="charLionStatesLbl"></div>
+          <div class="egy-proto-list" id="char-upgrade-list"></div>
+        </div>
+      </div>
+
+      <!-- Visual Evolution Prototype: Separate Cannon Upgrades Modal -->
+      <div class="modal-backdrop hidden" id="modal-cannon-upgrade">
+        <div class="royal-modal-box egy-proto-modal">
+          <div class="sheet-header">
+            <h2 data-i18n="cannonUpgradeTitle">ترقية المدفع الملكي</h2>
+            <button class="close-x-btn" id="btn-close-cannon-upgrade">✕</button>
+          </div>
+          <div class="egy-proto-list" id="cannon-upgrade-list"></div>
+        </div>
+      </div>
+
+      <!-- Visual Evolution Prototype: Cannon Ball Collection Modal -->
+      <div class="modal-backdrop hidden" id="modal-balls">
+        <div class="royal-modal-box egy-proto-modal">
+          <div class="sheet-header">
+            <h2 data-i18n="ballsTitle">مجموعة الكور</h2>
+            <button class="close-x-btn" id="btn-close-balls">✕</button>
+          </div>
+          <div class="egy-proto-list" id="balls-catalog-list"></div>
+        </div>
+      </div>
+
+      <!-- Visual Evolution Prototype: Season 1 Eye of Horus Architecture Modal -->
+      <div class="modal-backdrop hidden" id="modal-season-pass">
+        <div class="royal-modal-box egy-proto-modal egy-season-modal">
+          <div class="sheet-header season-hdr">
+            <div>
+              <h2 data-i18n="seasonTitleHorus">السيزون 1: عين حورس</h2>
+              <small class="season-sub-days" id="season-days-sub" data-i18n="seasonDaysLeft">8 أيام متبقية</small>
+            </div>
+            <button class="close-x-btn" id="btn-close-season">✕</button>
+          </div>
+          <div class="season-xp-bar-wrap">
+            <span id="season-xp-label">XP 120 / 800</span>
+            <div class="season-xp-track"><div class="season-xp-fill" id="season-xp-fill" style="width: 15%"></div></div>
+          </div>
+          <div class="season-col-hdrs">
+            <span class="season-hdr-pill free" data-i18n="seasonFreeTrack">المسار المجاني</span>
+            <span class="season-hdr-pill tier">#</span>
+            <span class="season-hdr-pill prem" data-i18n="seasonPremiumTrack">المسار الملكي</span>
+          </div>
+          <div class="egy-proto-list season-tier-list" id="season-tier-list"></div>
+          <div class="season-preview-banner" data-i18n="seasonPreviewOnlyNote"></div>
         </div>
       </div>
     </div>

@@ -558,6 +558,78 @@ function buildSignatureLevel(lv) {
     };
   }
 
+  // LEVEL 86 — OFFICIAL VISUAL EVOLUTION PROTOTYPE (Monumental Sunset Colonnade Temple & Full Material Palette)
+  if (lv === 86) {
+    const zBase = -1.65;
+    const pieces = [
+      // === OUTER WEST WING (x = -2.28) ===
+      { kind: 'goldenCrate', motif: 'ankh', material: 'gold', isMandatory: false, x: -2.28, y: 0.342, z: zBase, w: 0.72, h: 0.68, d: 0.72, hp: 2 },
+      { kind: 'glassBlock', glassColor: 'sapphire', material: 'glass', isMandatory: true, x: -2.28, y: 1.024, z: zBase, w: 0.72, h: 0.68, d: 0.72 },
+      { kind: 'glassBlock', glassColor: 'emerald', material: 'glass', isMandatory: false, x: -2.28, y: 1.706, z: zBase, w: 0.72, h: 0.68, d: 0.72 },
+      { kind: 'templeStone', material: 'stone', isMandatory: false, x: -2.28, y: 2.178, z: zBase, w: 0.86, h: 0.26, d: 0.76, hp: 3 },
+      { kind: 'potionBottle', potionColor: 'sapphire', material: 'glass', isMandatory: true, x: -2.28, y: 2.702, z: zBase, radius: 0.29, height: 0.78 },
+
+      // === INNER WEST WING (x = -1.36) ===
+      { kind: 'glassBlock', glassColor: 'sapphire', material: 'glass', isMandatory: true, x: -1.36, y: 0.342, z: zBase, w: 0.72, h: 0.68, d: 0.72 },
+      { kind: 'goldenCrate', motif: 'question', material: 'gold', isMandatory: false, x: -1.36, y: 1.024, z: zBase, w: 0.72, h: 0.68, d: 0.72, hp: 2 },
+      { kind: 'glassBlock', glassColor: 'amethyst', material: 'glass', isMandatory: false, x: -1.36, y: 1.706, z: zBase, w: 0.72, h: 0.68, d: 0.72 },
+      { kind: 'purpleCrystal', material: 'glass', isMandatory: true, x: -1.36, y: 2.482, z: zBase, radius: 0.36, height: 0.86 },
+
+      // === CENTER GRAND SANCTUM (x = 0, Open Bay with Explosive Fire Barrel + Reinforced Stone Piers) ===
+      { kind: 'templeStone', material: 'stone', isMandatory: false, x: -0.6, y: 0.512, z: zBase, w: 0.38, h: 1.02, d: 0.68, hp: 3 },
+      { kind: 'templeStone', material: 'stone', isMandatory: false, x: 0.6, y: 0.512, z: zBase, w: 0.38, h: 1.02, d: 0.68, hp: 3 },
+      { kind: 'explosiveBarrel', material: 'explosive', isMandatory: false, x: 0, y: 0.422, z: zBase, radius: 0.34, height: 0.84, blastRadius: 1.52, blastImpulse: 10.6 },
+      { kind: 'templeStone', material: 'stone', isMandatory: false, x: 0, y: 1.164, z: zBase, w: 1.62, h: 0.28, d: 0.72, hp: 3 },
+
+      // Upper Sanctum Tier
+      { kind: 'templeStone', material: 'stone', isMandatory: false, x: -0.58, y: 1.786, z: zBase, w: 0.36, h: 0.96, d: 0.66, hp: 3 },
+      { kind: 'templeStone', material: 'stone', isMandatory: false, x: 0.58, y: 1.786, z: zBase, w: 0.36, h: 0.96, d: 0.66, hp: 3 },
+      { kind: 'potionBottle', potionColor: 'ruby', material: 'glass', isMandatory: true, x: 0, y: 1.716, z: zBase, radius: 0.31, height: 0.82 },
+      { kind: 'templeStone', material: 'stone', isMandatory: false, x: 0, y: 2.408, z: zBase, w: 1.62, h: 0.28, d: 0.72, hp: 3 },
+      { kind: 'purpleCrystal', material: 'glass', isMandatory: true, x: 0, y: 3.042, z: zBase, radius: 0.44, height: 0.98 },
+
+      // === INNER EAST WING (x = +1.36) ===
+      { kind: 'glassBlock', glassColor: 'sapphire', material: 'glass', isMandatory: true, x: 1.36, y: 0.342, z: zBase, w: 0.72, h: 0.68, d: 0.72 },
+      { kind: 'goldenCrate', motif: 'question', material: 'gold', isMandatory: false, x: 1.36, y: 1.024, z: zBase, w: 0.72, h: 0.68, d: 0.72, hp: 2 },
+      { kind: 'glassBlock', glassColor: 'ruby', material: 'glass', isMandatory: false, x: 1.36, y: 1.706, z: zBase, w: 0.72, h: 0.68, d: 0.72 },
+      { kind: 'purpleCrystal', material: 'glass', isMandatory: true, x: 1.36, y: 2.482, z: zBase, radius: 0.36, height: 0.86 },
+
+      // === OUTER EAST WING (x = +2.28) ===
+      { kind: 'goldenCrate', motif: 'ankh', material: 'gold', isMandatory: false, x: 2.28, y: 0.342, z: zBase, w: 0.72, h: 0.68, d: 0.72, hp: 2 },
+      { kind: 'glassBlock', glassColor: 'sapphire', material: 'glass', isMandatory: true, x: 2.28, y: 1.024, z: zBase, w: 0.72, h: 0.68, d: 0.72 },
+      { kind: 'glassBlock', glassColor: 'emerald', material: 'glass', isMandatory: false, x: 2.28, y: 1.706, z: zBase, w: 0.72, h: 0.68, d: 0.72 },
+      { kind: 'templeStone', material: 'stone', isMandatory: false, x: 2.28, y: 2.178, z: zBase, w: 0.86, h: 0.26, d: 0.76, hp: 3 },
+      { kind: 'potionBottle', potionColor: 'emerald', material: 'glass', isMandatory: true, x: 2.28, y: 2.702, z: zBase, radius: 0.29, height: 0.78 },
+    ];
+
+    return {
+      id: 86,
+      titleKey: 'lv86TitleGrandTemple',
+      mode: 'objectives',
+      balls: 10,
+      starThresholds: { three: 4, two: 7 },
+      tactical: { split: 2, ricochet: 1, heavy: 2 },
+      ...ch,
+      bg: './assets/egy_arena_v2_sunset.jpg',
+      worldKey: 'worldGiza',
+      theme: 'karnak',
+      cameraPreset: 'grandTemple',
+      unlock: getCycleUnlock(86),
+      difficulty: 'medium',
+      superHard: false,
+      stageWidth: 6.2,
+      hasMovingStage: false,
+      tables: [
+        { x: 0, y: 0, z: zBase, width: 5.95, depth: 1.85, doubleDeck: false, tableTheme: 'colonnade' },
+      ],
+      staticWalls: [],
+      obstacles: [],
+      portals: [],
+      seesaws: [],
+      pieces,
+    };
+  }
+
   // LEVEL 2 — Staggered Twin Pedestal Tables: Cobalt & Gold Domino Skyscrapers + Crystal Clear Glass (inspired by f_24!)
   if (lv === 2) {
     const pieces = [];

@@ -160,6 +160,11 @@ function createDefaultState() {
     },
     equippedHero: 'young_pharaoh',
     ownedHeroes: ['young_pharaoh'],
+    equippedLionCosmetic: 'pharaoh_default',
+    ownedLionCosmetics: ['pharaoh_default'],
+    equippedBall: 'royal_blue',
+    ownedBalls: ['royal_blue'],
+    seasonXp: 120,
     streak: 0,
     bestStreak: 0,
     streakPoints: 22,
@@ -817,6 +822,33 @@ export class GameStore {
     });
     list.sort((a, b) => b.score - a.score);
     return list;
+  }
+
+  buyBall(ballId, cost = 0) {
+    if (!Array.isArray(this.state.ownedBalls)) this.state.ownedBalls = ['royal_blue'];
+    if (this.state.ownedBalls.includes(ballId)) return this.equipBall(ballId);
+    if (this.state.coins < cost) return false;
+    this.state.coins -= cost;
+    this.state.ownedBalls.push(ballId);
+    this.state.equippedBall = ballId;
+    this.save();
+    return true;
+  }
+
+  equipBall(ballId) {
+    if (!Array.isArray(this.state.ownedBalls)) this.state.ownedBalls = ['royal_blue'];
+    if (!this.state.ownedBalls.includes(ballId)) return false;
+    this.state.equippedBall = ballId;
+    this.save();
+    return true;
+  }
+
+  equipLionCosmetic(cosmeticId) {
+    if (!Array.isArray(this.state.ownedLionCosmetics)) this.state.ownedLionCosmetics = ['pharaoh_default'];
+    if (!this.state.ownedLionCosmetics.includes(cosmeticId)) return false;
+    this.state.equippedLionCosmetic = cosmeticId;
+    this.save();
+    return true;
   }
 }
 
