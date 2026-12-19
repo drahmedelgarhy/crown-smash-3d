@@ -249,7 +249,31 @@ export class GameEngine {
     this.renderer.domElement.style.width = '100%';
     this.renderer.domElement.style.height = '100%';
     this.renderer.domElement.style.display = 'block';
+    this.renderer.domElement.addEventListener('webglcontextlost', (ev) => {
+      ev.preventDefault();
+      this._contextLost = true;
+    });
+    this.renderer.domElement.addEventListener('webglcontextrestored', () => {
+      this._contextLost = false;
+      this.handleResize();
+    });
     this.container.appendChild(this.renderer.domElement);
+  }
+
+  setQualityTier(quality = 'auto') {
+    if (!this.renderer) return;
+    let maxDpr = this.isLowTierGpu ? 1.0 : 1.35;
+    if (quality === 'eco') {
+      maxDpr = 1.0;
+      this.qualityTier = 'low';
+    } else if (quality === 'high') {
+      maxDpr = 2.0;
+      this.qualityTier = 'high';
+    } else {
+      this.qualityTier = this.isLowTierGpu ? 'low' : 'high';
+    }
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
+    this.handleResize();
   }
 
   initScene() {

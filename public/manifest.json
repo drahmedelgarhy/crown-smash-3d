@@ -1,0 +1,24 @@
+{
+  "name": "EGYSMASH — Egyptian 3D Physics & Kingdom",
+  "short_name": "EGYSMASH",
+  "description": "Premium 3D Egyptian Fantasy Mobile Game combining Continuous-Fire Physics Cannon Smash Arena with an Explorable Third-Person Kingdom City.",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b2569",
+  "theme_color": "#10348c",
+  "lang": "ar",
+  "dir": "rtl",
+  "icons": [
+    {
+      "src": "./assets/icons/hero_young_pharaoh.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "./assets/icons/hero_young_pharaoh.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

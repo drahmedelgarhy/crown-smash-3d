@@ -14,6 +14,11 @@ import {
   getBuildingUpgradeCost,
   getBuildingYieldRate,
 } from './city/CitySchema.js';
+import { SocialService } from './services/SocialService.js';
+import { MonetizationService } from './services/MonetizationService.js';
+
+const socialService = new SocialService(store);
+const monetizationService = new MonetizationService();
 
 const t = createTranslator(() => store.state.lang);
 
@@ -2147,6 +2152,13 @@ function refreshSettingsButtons() {
   bMusic.classList.toggle('off', !cfg.music);
   bHapt.textContent = cfg.haptics ? t('hapticsOn') : t('hapticsOff');
   bHapt.classList.toggle('off', !cfg.haptics);
+
+  const qTier = cfg.quality || 'auto';
+  document.querySelectorAll('#quality-picker-row [data-quality]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.quality === qTier);
+  });
+  if (engine && typeof engine.setQualityTier === 'function') engine.setQualityTier(qTier);
+  if (cityEngine && typeof cityEngine.setQualityTier === 'function') cityEngine.setQualityTier(qTier);
 }
 
 function openSettingsModal(inGame = false) {
@@ -3894,6 +3906,25 @@ function bindUIEvents() {
     });
   });
 
+  document.querySelectorAll('#quality-picker-row [data-quality]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      sound.playButton();
+      store.setQualitySetting(btn.dataset.quality || 'auto');
+      refreshSettingsButtons();
+    });
+  });
+
+  // Milestone 12: Battery-conscious background pause & immediate state save
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      store.save();
+      if (activeScreen === 'game' && engine) engine.setPaused(true);
+      if (activeScreen === 'city' && cityEngine) cityEngine.stop();
+    } else {
+      if (activeScreen === 'city' && cityEngine) cityEngine.start();
+    }
+  });
+
   initCityJoystick();
 
   // Expose debug helper on window for automated QA & E2E verification
@@ -3903,6 +3934,8 @@ function bindUIEvents() {
     getCityEngine: () => cityEngine,
     openCityBuildingModal,
     confirmCityPreview,
+    socialService,
+    monetizationService,
     openTab,
     setShopSubTab: (sub) => {
       shopSubTab = sub;

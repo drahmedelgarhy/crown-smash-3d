@@ -7,8 +7,10 @@
       content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
     />
     <meta name="theme-color" content="#10348c" />
+    <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="manifest" href="./manifest.json" />
     <meta
       name="description"
       content="EGYSMASH — Premium 3D Egyptian Fantasy Mobile Game combining Continuous-Fire Physics Cannon Smash Arena with an Explorable Third-Person Kingdom City."
@@ -420,6 +422,7 @@
           <header class="rs-section-header">
             <h2 class="rs-section-title" data-i18n="lbTitle">المتصدرون</h2>
           </header>
+          <div class="egy-offline-pill" data-i18n="socialOfflineNotice">معاينة محلية — التصنيفات الأونلاين الموثقة من السيرفر بانتظار التفعيل</div>
 
           <div class="rs-rankings-controls">
             <div class="rs-pill-switch">
@@ -441,6 +444,7 @@
           <header class="rs-section-header">
             <h2 class="rs-section-title" data-i18n="teamTitle">الفريق</h2>
           </header>
+          <div class="egy-offline-pill" data-i18n="socialOfflineNotice">معاينة محلية — التصنيفات الأونلاين الموثقة من السيرفر بانتظار التفعيل</div>
 
           <div class="rs-team-top-card">
             <div class="rs-team-identity">
@@ -1187,6 +1191,15 @@
             <button class="toggle-pill" id="toggle-sound"></button>
             <button class="toggle-pill" id="toggle-music"></button>
             <button class="toggle-pill" id="toggle-haptics"></button>
+          </div>
+
+          <div class="settings-lang-block" style="margin-top:8px;">
+            <div class="settings-section-lbl" data-i18n="qualityLbl">جودة الرسومات</div>
+            <div class="city-style-pills" id="quality-picker-row" style="justify-content:center;">
+              <button class="city-style-btn active" data-quality="auto" type="button" data-i18n="qualityAuto">تلقائي</button>
+              <button class="city-style-btn" data-quality="high" type="button" data-i18n="qualityHigh">فائقة</button>
+              <button class="city-style-btn" data-quality="eco" type="button" data-i18n="qualityEco">توفير البطارية</button>
+            </div>
           </div>
 
           <div class="settings-game-actions hidden" id="settings-game-actions">
