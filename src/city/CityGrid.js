@@ -268,11 +268,11 @@ export function resolvePlayerCollision(
       }
     }
 
-    // 2. Oriented building footprints
+    // 2. Oriented solid building footprints (walkable roads/plazas are traversed freely!)
     for (let i = 0; i < buildings.length; i++) {
       const b = buildings[i];
       const spec = getBuildingSpec(b.type);
-      if (!spec) continue;
+      if (!spec || spec.walkable) continue;
       const dx = px - b.x;
       const dz = pz - b.z;
       const rot = b.rotation || 0;
@@ -310,12 +310,37 @@ export function resolvePlayerCollision(
       }
     }
 
-    // 3. Clamp inside unlocked city perimeter (also handles notched East Oasis Z-bounds)
+    // 3. Clamp inside union of unlocked city zones (seamless across shared borders!)
     const pad = radius + 0.35;
-    px = Math.max(minX + pad, Math.min(maxX - pad, px));
-    pz = Math.max(minZ + pad, Math.min(maxZ - pad, pz));
-    if (px > 13.5 - pad && unlockedZones.includes('east_oasis')) {
-      pz = Math.max(-15.5 + pad, Math.min(15.5 - pad, pz));
+    const isCircleInsideUnlocked =
+      isPointInUnlockedLand(px - pad, pz, unlockedZones, 0) &&
+      isPointInUnlockedLand(px + pad, pz, unlockedZones, 0) &&
+      isPointInUnlockedLand(px, pz - pad, unlockedZones, 0) &&
+      isPointInUnlockedLand(px, pz + pad, unlockedZones, 0);
+
+    if (!isCircleInsideUnlocked) {
+      let bestX = px;
+      let bestZ = pz;
+      let bestDistSq = Infinity;
+      for (let i = 0; i < CITY_LAND_ZONES.length; i++) {
+        const zZone = CITY_LAND_ZONES[i];
+        if (!unlockedZones.includes(zZone.id)) continue;
+        // Only apply pad inset on edges that do NOT border another unlocked zone
+        const padLeft = isPointInUnlockedLand(zZone.minX - 0.5, pz, unlockedZones, 0) ? 0 : pad;
+        const padRight = isPointInUnlockedLand(zZone.maxX + 0.5, pz, unlockedZones, 0) ? 0 : pad;
+        const padTop = isPointInUnlockedLand(px, zZone.minZ - 0.5, unlockedZones, 0) ? 0 : pad;
+        const padBottom = isPointInUnlockedLand(px, zZone.maxZ + 0.5, unlockedZones, 0) ? 0 : pad;
+        const cx = Math.max(zZone.minX + padLeft, Math.min(zZone.maxX - padRight, px));
+        const cz = Math.max(zZone.minZ + padTop, Math.min(zZone.maxZ - padBottom, pz));
+        const dSq = (px - cx) * (px - cx) + (pz - cz) * (pz - cz);
+        if (dSq < bestDistSq) {
+          bestDistSq = dSq;
+          bestX = cx;
+          bestZ = cz;
+        }
+      }
+      px = bestX;
+      pz = bestZ;
     }
   }
 

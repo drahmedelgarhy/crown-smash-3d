@@ -4,11 +4,12 @@ import { GameEngine } from './game/GameEngine.js';
 import { CANNON_SKINS, HERO_CATALOG } from './game/AssetFactory.js';
 import { getLevelConfig, getChapterInfo, getCycleUnlock, MAX_LEVEL } from './game/Levels.js';
 import { LANGUAGES, createTranslator } from './i18n/Translations.js';
-import { BALL_CATALOG, LION_OUTFIT_CATALOG, SEASON_TRACK_SCHEMA, getBallSpec } from './state/SeasonSystem.js';
+import { BALL_CATALOG, LION_OUTFIT_CATALOG, SEASON_TRACK_SCHEMA, getBallSpec, getLionOutfitSpec } from './state/SeasonSystem.js';
 import { CityEngine } from './city/CityEngine.js';
 import {
   BUILD_CATALOG_ORDER,
   CITY_LAND_ZONES,
+  CITY_VISUAL_STYLES,
   getBuildingSpec,
   getBuildingUpgradeCost,
   getBuildingYieldRate,
@@ -2587,6 +2588,15 @@ function updateCityProximityUI(nearest) {
   promptEl.classList.remove('hidden');
 }
 
+let activeCityBuildCat = 'all';
+
+function updateCityTimeIcon() {
+  const btn = document.getElementById('btn-city-time');
+  if (!btn) return;
+  const mode = store.getCityState().timeOfDay || 'day';
+  btn.textContent = mode === 'night' ? '🌙' : mode === 'sunset' ? '🌅' : '☀️';
+}
+
 function updateCityBuildUI(preview, isBuildMode) {
   const buildPanel = document.getElementById('city-build-panel');
   const previewActions = document.getElementById('city-preview-actions');
@@ -2624,7 +2634,7 @@ function updateCityBuildUI(preview, isBuildMode) {
 
   const spec = getBuildingSpec(preview.type);
   let canAfford = true;
-  if (preview.mode === 'new' && spec) {
+  if (preview.mode === 'new' && !preview.fromInventory && spec) {
     const cur = spec.costCurrency === 'diamonds' ? 'diamonds' : 'coins';
     canAfford = (store.state[cur] || 0) >= (spec.cost || 0);
   }
@@ -2653,15 +2663,60 @@ function renderCityBuildCatalog() {
   const el = document.getElementById('city-build-catalog');
   if (!el) return;
   el.innerHTML = '';
+  const city = store.getCityState();
+  const invTabBtn = document.getElementById('btn-city-tab-inv');
+  if (invTabBtn) {
+    const invCount = (city.inventory || []).length;
+    invTabBtn.textContent = invCount > 0 ? `${t('cityTabInventory')} (${invCount})` : t('cityTabInventory');
+  }
+  document.querySelectorAll('#city-build-tabs .city-btab').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.bcat === activeCityBuildCat);
+  });
+
   const activePreview = cityEngine ? cityEngine.getPreviewState() : null;
+
+  if (activeCityBuildCat === 'inventory') {
+    const counts = new Map();
+    (city.inventory || []).forEach((item) => {
+      counts.set(item.type, (counts.get(item.type) || 0) + 1);
+    });
+    if (counts.size === 0) {
+      const empty = document.createElement('div');
+      empty.style.cssText = 'color:#e8f1ff;font-size:0.75rem;font-weight:700;padding:12px;text-align:center;width:100%;';
+      empty.textContent = t('cityInventoryEmpty');
+      el.appendChild(empty);
+      return;
+    }
+    counts.forEach((cnt, type) => {
+      const spec = getBuildingSpec(type);
+      if (!spec) return;
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = `city-cat-card ${activePreview && activePreview.fromInventory && activePreview.type === type ? 'selected' : ''}`;
+      card.dataset.bldtype = type;
+      card.innerHTML = `
+        <img src="${spec.icon}" alt="" />
+        <span class="city-cat-name">${t(spec.nameKey)} ×${cnt}</span>
+        <span class="city-cat-price" style="background:#12a86b;color:#fff;">${t('cityFreeFromInv')}</span>
+      `;
+      card.addEventListener('click', () => {
+        sound.playButton();
+        const ce = ensureCityEngine();
+        ce.startNewPlacement(type, { fromInventory: true });
+      });
+      el.appendChild(card);
+    });
+    return;
+  }
 
   BUILD_CATALOG_ORDER.forEach((type) => {
     const spec = getBuildingSpec(type);
     if (!spec) return;
+    if (activeCityBuildCat !== 'all' && spec.category !== activeCityBuildCat) return;
     const isGems = spec.costCurrency === 'diamonds';
     const card = document.createElement('button');
     card.type = 'button';
-    card.className = `city-cat-card ${activePreview && activePreview.mode === 'new' && activePreview.type === type ? 'selected' : ''}`;
+    card.className = `city-cat-card ${activePreview && activePreview.mode === 'new' && !activePreview.fromInventory && activePreview.type === type ? 'selected' : ''}`;
     card.dataset.bldtype = type;
     card.innerHTML = `
       <img src="${spec.icon}" alt="" />
@@ -2671,7 +2726,7 @@ function renderCityBuildCatalog() {
     card.addEventListener('click', () => {
       sound.playButton();
       const ce = ensureCityEngine();
-      ce.startNewPlacement(type);
+      ce.startNewPlacement(type, { fromInventory: false });
     });
     el.appendChild(card);
   });
@@ -2689,6 +2744,7 @@ function confirmCityPreview() {
       z: pv.z,
       rotation: pv.rotation,
       extraObstacles: pv.extraObstacles,
+      fromInventory: Boolean(pv.fromInventory),
     });
     if (!res.ok) {
       sound.playLoseJingle();
@@ -2754,18 +2810,21 @@ function renderCityBuildingModal(buildingId) {
   dynEl.innerHTML = '';
   actEl.innerHTML = '';
 
-  // 1. Gold Mine / Gem Temple Production & Collection Card
+  // 1. Gold Mine / Gem Temple / Villa / Bazaar Production & Countdown Timer Card
   const yieldRate = getBuildingYieldRate(bld.type, bld.level);
   if (yieldRate) {
     const pending = store.getPendingBuildingYield(bld.id);
     const isGems = yieldRate.currency === 'diamonds';
     const curUnit = isGems ? t('cityGemUnit') : t('cityGoldUnit');
+    const timerTxt = pending.accrued >= pending.cap
+      ? t('cityStorageFull')
+      : `⏱️ ${t('cityNextInSec', { s: pending.nextUnitSec })}`;
     const card = document.createElement('div');
     card.className = 'city-bs-card';
     card.innerHTML = `
       <div>
         <b>${isGems ? '💎' : '🪙'} ${pending.accrued} / ${pending.cap} ${curUnit}</b>
-        <small>+${pending.perMin} ${curUnit} ${t('cityRatePerMin')}</small>
+        <small>+${pending.perMin} ${curUnit} ${t('cityRatePerMin')} • ${timerTxt}</small>
       </div>
       <button class="city-bs-mini-btn ${isGems ? 'gems' : ''}" id="btn-city-collect-yield" type="button" ${pending.accrued <= 0 ? 'disabled' : ''}>
         ${pending.accrued > 0 ? t('cityCollectBtn') : t('cityNothingReadyLbl')}
@@ -2787,41 +2846,99 @@ function renderCityBuildingModal(buildingId) {
     }
   }
 
-  // 2. Royal Palace: Kingdom Stats + East Oasis Gem Land Expansion Card
+  // 2. Royal Palace: All 4 Expansion Territories + Kingdom Architectural Visual Styles!
   if (spec.actionType === 'palace') {
-    const eastZone = CITY_LAND_ZONES.find((z) => z.id === 'east_oasis');
-    const isUnlocked = city.unlockedZones.includes('east_oasis');
-    const card = document.createElement('div');
-    card.className = 'city-bs-card';
-    card.innerHTML = `
-      <div>
-        <b>${t('cityLandExpandTitle')}</b>
-        <small>${t('cityLandExpandSub')} (${t('cityBuildingsCountLbl')}: ${city.buildings.length})</small>
-      </div>
-      <button class="city-bs-mini-btn gems" id="btn-city-unlock-east" type="button" ${isUnlocked || (store.state.diamonds || 0) < eastZone.cost ? 'disabled' : ''}>
-        ${isUnlocked ? t('cityLandUnlockedLbl') : `💎 ${eastZone.cost} ${t('cityLandUnlockBtn')}`}
-      </button>
-    `;
-    dynEl.appendChild(card);
-    const unlBtn = card.querySelector('#btn-city-unlock-east');
-    if (unlBtn && !isUnlocked) {
-      unlBtn.addEventListener('click', () => {
-        const res = store.unlockCityLandZone('east_oasis');
-        if (res.ok) {
-          sound.playWinFanfare();
-          if (cityEngine) {
-            cityEngine.syncCityState(store.getCityState(), store.state.equippedLionCosmetic);
-            cityEngine.triggerBurstEffect(16.5, 0, 1.2);
+    CITY_LAND_ZONES.filter((z) => !z.unlockedByDefault).forEach((zone) => {
+      const isUnlocked = city.unlockedZones.includes(zone.id);
+      const isGems = zone.costCurrency === 'diamonds';
+      const canPrimary = (store.state[isGems ? 'diamonds' : 'coins'] || 0) >= zone.cost;
+      const card = document.createElement('div');
+      card.className = 'city-bs-card';
+      const btnId = zone.id === 'east_oasis' ? 'btn-city-unlock-east' : `btn-city-unlock-${zone.id}`;
+      card.innerHTML = `
+        <div>
+          <b>${t(zone.nameKey)}</b>
+          <small>${isUnlocked ? t('cityLandUnlockedLbl') : `${t('cityBuildingsCountLbl')}: ${city.buildings.length}`}</small>
+        </div>
+        <div style="display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end;">
+          <button class="city-bs-mini-btn ${isGems ? 'gems' : ''}" id="${btnId}" type="button" ${isUnlocked || !canPrimary ? 'disabled' : ''}>
+            ${isUnlocked ? t('cityLandUnlockedLbl') : `${isGems ? '💎' : '🪙'} ${zone.cost.toLocaleString()}`}
+          </button>
+          ${!isUnlocked && zone.altGoldCost ? `
+            <button class="city-bs-mini-btn" data-unlock-gold="${zone.id}" type="button" ${(store.state.coins || 0) < zone.altGoldCost ? 'disabled' : ''}>
+              🪙 ${zone.altGoldCost.toLocaleString()}
+            </button>
+          ` : ''}
+        </div>
+      `;
+      dynEl.appendChild(card);
+
+      const unlBtn = card.querySelector(`#${btnId}`);
+      if (unlBtn && !isUnlocked) {
+        unlBtn.addEventListener('click', () => {
+          const res = store.unlockCityLandZone(zone.id);
+          if (res.ok) {
+            sound.playWinFanfare();
+            if (cityEngine) {
+              cityEngine.syncCityState(store.getCityState(), store.state.equippedLionCosmetic);
+              cityEngine.triggerBurstEffect((zone.minX + zone.maxX) * 0.5, (zone.minZ + zone.maxZ) * 0.5, 1.2);
+            }
+            showRewardToast(t('cityLandUnlockedToast'));
+            refreshLobbyUI();
+            renderCityBuildingModal(bld.id);
           }
-          showRewardToast(t('cityLandUnlockedToast'));
+        });
+      }
+      const altBtn = card.querySelector(`[data-unlock-gold="${zone.id}"]`);
+      if (altBtn) {
+        altBtn.addEventListener('click', () => {
+          const res = store.unlockCityLandZone(zone.id, 'coins');
+          if (res.ok) {
+            sound.playWinFanfare();
+            if (cityEngine) {
+              cityEngine.syncCityState(store.getCityState(), store.state.equippedLionCosmetic);
+            }
+            showRewardToast(t('cityLandUnlockedToast'));
+            refreshLobbyUI();
+            renderCityBuildingModal(bld.id);
+          }
+        });
+      }
+    });
+
+    // Kingdom Architectural Style Switcher
+    const styleCard = document.createElement('div');
+    styleCard.className = 'city-bs-card';
+    styleCard.style.flexDirection = 'column';
+    styleCard.style.alignItems = 'stretch';
+    styleCard.innerHTML = `
+      <b>${t('cityStyleTitle')}</b>
+      <div class="city-style-pills">
+        ${CITY_VISUAL_STYLES.map((st) => {
+          const owned = (city.unlockedStyles || ['sandstone_classic']).includes(st.id);
+          const active = city.visualStyle === st.id;
+          const price = owned ? (active ? '✓' : '') : (st.costCurrency === 'diamonds' ? `💎${st.cost}` : `🪙${st.cost}`);
+          return `<button class="city-style-btn ${active ? 'active' : ''}" data-city-style="${st.id}" type="button">${t(st.nameKey)} ${price}</button>`;
+        }).join('')}
+      </div>
+    `;
+    dynEl.appendChild(styleCard);
+    styleCard.querySelectorAll('[data-city-style]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const res = store.unlockOrSelectCityStyle(btn.dataset.cityStyle);
+        if (res.ok) {
+          sound.playUnlockFanfare();
+          if (cityEngine) cityEngine.syncCityState(store.getCityState(), store.state.equippedLionCosmetic);
           refreshLobbyUI();
           renderCityBuildingModal(bld.id);
+        } else {
+          sound.playLoseJingle();
         }
       });
-    }
+    });
   }
 
-  // 3. Cannon Workshop: Direct integration with existing Cannon Upgrades, Balls & Smash Arena!
+  // 3. Cannon Workshop: Direct integration with Cannon Upgrades & Smash Arena!
   if (spec.actionType === 'cannon_workshop') {
     const card = document.createElement('div');
     card.className = 'city-bs-card';
@@ -2854,14 +2971,15 @@ function renderCityBuildingModal(buildingId) {
     });
   }
 
-  // 4. Hero Academy: Direct integration with Pharaoh Lion Cosmetics & Hero upgrades!
+  // 4. Hero Academy: Direct integration with Pharaoh Lion Level & all 5 Outfits!
   if (spec.actionType === 'hero_academy') {
+    const activeOutfit = getLionOutfitSpec(store.state.equippedLionCosmetic || 'pharaoh_default');
     const card = document.createElement('div');
     card.className = 'city-bs-card';
     card.innerHTML = `
       <div>
         <b>${t('cityOpenHeroCosmetics')}</b>
-        <small>${store.state.equippedLionCosmetic === 'scarab_emerald' ? t('cosmeticScarabEmerald') : t('cosmeticPharaohDefault')}</small>
+        <small>${t(activeOutfit.nameKey)} • Lv ${store.state.lionLevel || 1}</small>
       </div>
       <button class="city-bs-mini-btn blue" id="btn-academy-char" type="button">${t('btnCharUpgrade')}</button>
     `;
@@ -2872,7 +2990,25 @@ function renderCityBuildingModal(buildingId) {
     });
   }
 
-  // Primary Action Row: Upgrade (Gold) + Move & Rotate (Free Build Mode)
+  // 5. Festival Pavilion: Direct gateway to Season Pass & Live Events!
+  if (spec.actionType === 'festival_pavilion') {
+    const card = document.createElement('div');
+    card.className = 'city-bs-card';
+    card.innerHTML = `
+      <div>
+        <b>${t('seasonTitle')}</b>
+        <small>${store.state.seasonXp || 0} XP</small>
+      </div>
+      <button class="city-bs-mini-btn gems" id="btn-festival-season" type="button">${t('cityOpenEventsBtn')}</button>
+    `;
+    dynEl.appendChild(card);
+    card.querySelector('#btn-festival-season').addEventListener('click', () => {
+      closeCityBuildingModal();
+      openProtoModal(modalSeasonPass, renderSeasonPassModal);
+    });
+  }
+
+  // Primary Action Row: Upgrade (Gold) + Move & Rotate + Stash (for removable items)
   const upgCost = getBuildingUpgradeCost(bld.type, bld.level);
   const upgBtn = document.createElement('button');
   upgBtn.type = 'button';
@@ -2915,6 +3051,25 @@ function renderCityBuildingModal(buildingId) {
   });
   actEl.appendChild(moveBtn);
 
+  if (spec.removable) {
+    const stashBtn = document.createElement('button');
+    stashBtn.type = 'button';
+    stashBtn.id = 'btn-city-stash-bld';
+    stashBtn.className = 'city-bs-act stash';
+    stashBtn.textContent = `📦 ${t('cityStashBtn')}`;
+    stashBtn.addEventListener('click', () => {
+      const res = store.storeCityBuilding(bld.id);
+      if (res.ok) {
+        sound.playButton();
+        closeCityBuildingModal();
+        if (cityEngine) cityEngine.syncCityState(store.getCityState(), store.state.equippedLionCosmetic);
+        showRewardToast(t('cityStashedToast'));
+        renderCityBuildCatalog();
+      }
+    });
+    actEl.appendChild(stashBtn);
+  }
+
   modalCityBuilding.classList.remove('hidden');
 }
 
@@ -2938,7 +3093,9 @@ function ensureCityEngine() {
 
 function openCityScreen() {
   sound.playButton();
+  if (modalWelcome) modalWelcome.classList.add('hidden');
   closeAllPanels();
+  updateCityTimeIcon();
   showScreen('city');
 }
 
@@ -3485,6 +3642,27 @@ function bindUIEvents() {
 
   const citySettingsBtn = document.getElementById('btn-city-settings');
   if (citySettingsBtn) citySettingsBtn.addEventListener('click', () => openSettingsModal(false));
+
+  const cityTimeBtn = document.getElementById('btn-city-time');
+  if (cityTimeBtn) {
+    updateCityTimeIcon();
+    cityTimeBtn.addEventListener('click', () => {
+      sound.playButton();
+      const next = store.cycleCityTimeOfDay();
+      if (cityEngine) cityEngine.setTimeOfDay(next);
+      updateCityTimeIcon();
+      const lbl = next === 'night' ? t('cityTimeNight') : next === 'sunset' ? t('cityTimeSunset') : t('cityTimeDay');
+      showRewardToast(lbl);
+    });
+  }
+
+  document.querySelectorAll('#city-build-tabs .city-btab').forEach((tab) => {
+    tab.addEventListener('click', () => {
+      sound.playButton();
+      activeCityBuildCat = tab.dataset.bcat || 'all';
+      renderCityBuildCatalog();
+    });
+  });
 
   const cityInteractBtn = document.getElementById('btn-city-interact');
   if (cityInteractBtn) {

@@ -842,6 +842,7 @@
             </div>
           </div>
 
+          <button class="city-time-btn" id="btn-city-time" type="button" aria-label="Time of Day">☀️</button>
           <button class="city-settings-btn" id="btn-city-settings" type="button" aria-label="Settings">
             <img src="./assets/icons/ico_gear.png" alt="Settings" />
           </button>
@@ -894,6 +895,14 @@
               <span>✕</span>
               <span data-i18n="cityCancelBtn">إلغاء</span>
             </button>
+          </div>
+          <div class="city-build-tabs" id="city-build-tabs">
+            <button class="city-btab active" data-bcat="all" type="button" data-i18n="cityTabAll">الكل</button>
+            <button class="city-btab" data-bcat="roads" type="button" data-i18n="cityTabRoads">طرق</button>
+            <button class="city-btab" data-bcat="buildings" type="button" data-i18n="cityTabBuildings">مباني</button>
+            <button class="city-btab" data-bcat="decor" type="button" data-i18n="cityTabDecor">حدائق</button>
+            <button class="city-btab" data-bcat="premium" type="button" data-i18n="cityTabPremium">ملكي</button>
+            <button class="city-btab" data-bcat="inventory" type="button" id="btn-city-tab-inv" data-i18n="cityTabInventory">المخزن</button>
           </div>
           <div class="city-build-catalog" id="city-build-catalog"></div>
         </div>

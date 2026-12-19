@@ -7710,3 +7710,82 @@ body {
     transform: translate(-50%, -155%) scale(0.95);
   }
 }
+
+/* Milestones 6 & 7: Kingdom Expansion Day/Night Button, Build Category Tabs & Stash */
+.city-time-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 2px solid #ffd84d;
+  background: linear-gradient(180deg, #1b56d8 0%, #0d2b78 100%);
+  color: #fff;
+  font-size: 1rem;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 3px 8px rgba(7, 20, 62, 0.35);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.city-time-btn:active {
+  transform: scale(0.92);
+}
+
+.city-build-tabs {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  overflow-x: auto;
+  padding: 2px 2px 6px;
+  scrollbar-width: none;
+}
+.city-build-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.city-btab {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(255, 216, 77, 0.45);
+  background: rgba(13, 41, 114, 0.85);
+  color: #e8f1ff;
+  font-family: var(--font-ui);
+  font-size: 0.68rem;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.city-btab.active {
+  background: linear-gradient(180deg, #ffe266 0%, #f5a60a 100%);
+  border-color: #fff6c2;
+  color: #3a1800;
+}
+
+.city-bs-act.stash {
+  background: linear-gradient(180deg, #7b2cbf 0%, #4d138a 100%);
+  color: #fff;
+  border: 2px solid #e0aaff;
+}
+
+.city-style-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+.city-style-btn {
+  padding: 5px 10px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(255, 216, 77, 0.55);
+  background: rgba(16, 52, 140, 0.88);
+  color: #fff;
+  font-family: var(--font-ui);
+  font-size: 0.7rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.city-style-btn.active {
+  background: linear-gradient(180deg, #19c37d 0%, #0d8252 100%);
+  border-color: #b7ffdf;
+}
+

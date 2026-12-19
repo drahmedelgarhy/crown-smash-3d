@@ -5,6 +5,7 @@ import {
   CITY_FOUNTAIN_OBSTACLE,
   CITY_PLAYER_RADIUS,
   getBuildingSpec,
+  getCityVisualStyle,
 } from './CitySchema.js';
 import {
   snapToCityGrid,
@@ -141,35 +142,94 @@ export class CityEngine {
     this.renderer.domElement.style.height = '100%';
     this.renderer.domElement.style.display = 'block';
     this.renderer.domElement.style.touchAction = 'none';
+    this.renderer.domElement.addEventListener('webglcontextlost', (ev) => {
+      ev.preventDefault();
+      this._contextLost = true;
+    });
+    this.renderer.domElement.addEventListener('webglcontextrestored', () => {
+      this._contextLost = false;
+      this.resize();
+    });
     this.container.appendChild(this.renderer.domElement);
+  }
+
+  setQualityTier(quality = 'auto') {
+    if (!this.renderer) return;
+    let maxDpr = this.isLowTierGpu ? 1.25 : 1.75;
+    if (quality === 'eco') maxDpr = 1.0;
+    else if (quality === 'high') maxDpr = 2.0;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
+    this.resize();
   }
 
   _initScene() {
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x88d4ff);
-    this.scene.fog = new THREE.Fog(0xf4dba8, 36, 98);
+    this.scene.fog = new THREE.Fog(0xf4dba8, 38, 108);
 
-    this.camera = new THREE.PerspectiveCamera(48, 9 / 16, 0.25, 160);
+    this.camera = new THREE.PerspectiveCamera(48, 9 / 16, 0.25, 175);
     this.resize();
 
-    const hemi = new THREE.HemisphereLight(0xfffef8, 0xd8a862, 1.08);
-    this.scene.add(hemi);
+    this.hemiLight = new THREE.HemisphereLight(0xfffef8, 0xd8a862, 1.08);
+    this.scene.add(this.hemiLight);
 
-    const sun = new THREE.DirectionalLight(0xfff5db, 1.38);
-    sun.position.set(16, 28, 18);
-    this.scene.add(sun);
+    this.sunLight = new THREE.DirectionalLight(0xfff5db, 1.38);
+    this.sunLight.position.set(16, 28, 18);
+    this.scene.add(this.sunLight);
 
-    const rim = new THREE.DirectionalLight(0x82e6ff, 0.36);
-    rim.position.set(-18, 12, -16);
-    this.scene.add(rim);
+    this.rimLight = new THREE.DirectionalLight(0x82e6ff, 0.36);
+    this.rimLight.position.set(-18, 12, -16);
+    this.scene.add(this.rimLight);
 
+    this.timeOfDay = 'day';
     this.assets = new CityAssetFactory();
+  }
+
+  setTimeOfDay(mode = 'day') {
+    const m = ['day', 'sunset', 'night'].includes(mode) ? mode : 'day';
+    this.timeOfDay = m;
+    if (m === 'sunset') {
+      this.scene.background.setHex(0xf4976c);
+      this.scene.fog.color.setHex(0xf3a678);
+      this.hemiLight.color.setHex(0xffd2a6);
+      this.hemiLight.groundColor.setHex(0x8e4c36);
+      this.hemiLight.intensity = 0.94;
+      this.sunLight.color.setHex(0xff9b42);
+      this.sunLight.position.set(-22, 13, 14);
+      this.sunLight.intensity = 1.42;
+      this.rimLight.color.setHex(0xa864ff);
+      this.rimLight.intensity = 0.55;
+    } else if (m === 'night') {
+      this.scene.background.setHex(0x0c1b47);
+      this.scene.fog.color.setHex(0x13275e);
+      this.hemiLight.color.setHex(0x6fa8ff);
+      this.hemiLight.groundColor.setHex(0x1b274d);
+      this.hemiLight.intensity = 0.72;
+      this.sunLight.color.setHex(0x9ecaff);
+      this.sunLight.position.set(12, 24, -14);
+      this.sunLight.intensity = 0.85;
+      this.rimLight.color.setHex(0xffcc55);
+      this.rimLight.intensity = 0.65;
+    } else {
+      this.scene.background.setHex(0x88d4ff);
+      this.scene.fog.color.setHex(0xf4dba8);
+      this.hemiLight.color.setHex(0xfffef8);
+      this.hemiLight.groundColor.setHex(0xd8a862);
+      this.hemiLight.intensity = 1.08;
+      this.sunLight.color.setHex(0xfff5db);
+      this.sunLight.position.set(16, 28, 18);
+      this.sunLight.intensity = 1.38;
+      this.rimLight.color.setHex(0x82e6ff);
+      this.rimLight.intensity = 0.36;
+    }
+    if (this.assets) this.assets.setNightGlow(m);
   }
 
   _initWorld() {
     const terrain = this.assets.createWorldTerrain();
     this.terrainRoot = terrain.root;
     this.eastLockGroup = terrain.eastLockGroup;
+    this.zoneLockGroups = terrain.zoneLockGroups || { east_oasis: terrain.eastLockGroup };
     this.scene.add(this.terrainRoot);
 
     this.fountain = this.assets.createCentralFountain();
@@ -185,8 +245,8 @@ export class CityEngine {
     this.scene.add(this.buildingsGroup);
 
     // Subtle build-mode placement grid overlay (visible ONLY in Build Mode)
-    this.gridHelper = new THREE.GridHelper(44, 44, 0xffd43b, 0xffffff);
-    this.gridHelper.position.set(2, 0.04, 0);
+    this.gridHelper = new THREE.GridHelper(54, 54, 0xffd43b, 0xffffff);
+    this.gridHelper.position.set(0, 0.04, 0);
     this.gridHelper.material.transparent = true;
     this.gridHelper.material.opacity = 0.28;
     this.gridHelper.visible = false;
@@ -322,9 +382,20 @@ export class CityEngine {
       playerPos: cityState.playerPos ? { ...cityState.playerPos } : { x: 0, z: 5.5, yaw: Math.PI },
     };
 
-    // Show/hide locked East Oasis border barrier
-    if (this.eastLockGroup) {
+    // Show/hide locked territory barriers for all 4 expansion zones
+    if (this.zoneLockGroups) {
+      Object.entries(this.zoneLockGroups).forEach(([zoneId, grp]) => {
+        if (grp) grp.visible = !this.cityData.unlockedZones.includes(zoneId);
+      });
+    } else if (this.eastLockGroup) {
       this.eastLockGroup.visible = !this.cityData.unlockedZones.includes('east_oasis');
+    }
+
+    if (cityState.visualStyle && this.assets) {
+      this.assets.applyVisualStyle(getCityVisualStyle(cityState.visualStyle));
+    }
+    if (cityState.timeOfDay && cityState.timeOfDay !== this.timeOfDay) {
+      this.setTimeOfDay(cityState.timeOfDay);
     }
 
     // Reconcile 3D building meshes against persisted layout
@@ -415,7 +486,7 @@ export class CityEngine {
   /**
    * Starts a live 3D placement preview for a NEW building from the catalog (zero cost until confirmed!).
    */
-  startNewPlacement(type) {
+  startNewPlacement(type, opts = {}) {
     const spec = getBuildingSpec(type);
     if (!spec) return false;
     this.cancelPreview();
@@ -436,7 +507,6 @@ export class CityEngine {
       extraObstacles: this.staticCircles,
     });
     if (!check.valid) {
-      // Try clean open spots around the city plaza so player immediately sees a crisp green preview
       const candidates = [
         [0, 10.5],
         [4.5, 5.5],
@@ -446,6 +516,9 @@ export class CityEngine {
         [9.5, 0.5],
         [0, -6.5],
         [17.5, 0],
+        [-21.5, 0],
+        [0, -21.5],
+        [0, 21.5],
       ];
       for (const [cx, cz] of candidates) {
         const c = validateBuildingPlacement({
@@ -477,6 +550,7 @@ export class CityEngine {
     this.preview = {
       mode: 'new',
       type,
+      fromInventory: Boolean(opts.fromInventory),
       buildingId: null,
       x: check.snappedX,
       z: check.snappedZ,
@@ -591,6 +665,7 @@ export class CityEngine {
     return {
       mode: this.preview.mode,
       type: this.preview.type,
+      fromInventory: Boolean(this.preview.fromInventory),
       buildingId: this.preview.buildingId,
       x: this.preview.x,
       z: this.preview.z,

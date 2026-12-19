@@ -76,10 +76,11 @@ export class CityAssetFactory {
     const ctx = c.getContext('2d');
     const W = 1024;
     const H = 1024;
-    const toPx = (world) => ((world + 26) / 52) * W;
+    const toPx = (world) => ((world + 31) / 62) * W;
+    const toLen = (len) => (len / 62) * W;
 
     // Warm sunlit golden oasis sand base
-    const sandGrad = ctx.createRadialGradient(W * 0.48, H * 0.5, 60, W * 0.5, H * 0.5, W * 0.6);
+    const sandGrad = ctx.createRadialGradient(W * 0.48, H * 0.5, 60, W * 0.5, H * 0.5, W * 0.62);
     sandGrad.addColorStop(0, '#f7dfb0');
     sandGrad.addColorStop(0.55, '#ecc886');
     sandGrad.addColorStop(1, '#d8aa62');
@@ -106,40 +107,44 @@ export class CityAssetFactory {
     grassPads.forEach(([x, z, w, h]) => {
       const px = toPx(x);
       const pz = toPx(z);
-      const pw = (w / 52) * W;
-      const ph = (h / 52) * H;
       ctx.beginPath();
-      ctx.roundRect(px, pz, pw, ph, 18);
+      ctx.roundRect(px, pz, toLen(w), toLen(h), 14);
       ctx.fill();
       ctx.strokeStyle = '#e7c27c';
-      ctx.lineWidth = 6;
+      ctx.lineWidth = 5;
       ctx.stroke();
     });
 
-    // East Oasis Expansion Parcel [13.5..23.5, -15.5..15.5]
-    const ex0 = toPx(13.6);
+    // 4 Unlockable District Terraces (East Oasis, West Bazaar, North Gardens, South Harbor)
+    const districts = [
+      [13.6, -15.5, 9.9, 31.0, '#73be65', '#ffd43b'],
+      [-26.5, -15.5, 8.9, 31.0, '#f0d39a', '#ff922b'],
+      [-15.5, -26.5, 29.0, 8.9, '#6cc474', '#20c997'],
+      [-15.5, 17.6, 29.0, 8.9, '#e7d2a8', '#5c7cfa'],
+    ];
+    districts.forEach(([x, z, w, h, fill, stroke]) => {
+      ctx.fillStyle = fill;
+      ctx.beginPath();
+      ctx.roundRect(toPx(x), toPx(z), toLen(w), toLen(h), 16);
+      ctx.fill();
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = 4;
+      ctx.stroke();
+    });
+
     const ex1 = toPx(23.5);
-    const ez0 = toPx(-15.5);
-    const ez1 = toPx(15.5);
-    ctx.fillStyle = '#73be65';
-    ctx.beginPath();
-    ctx.roundRect(ex0, ez0, ex1 - ex0, ez1 - ez0, 20);
-    ctx.fill();
-    ctx.strokeStyle = '#ffd43b';
-    ctx.lineWidth = 5;
-    ctx.stroke();
 
     // Grand Limestone Boulevards (Cross axes + circular royal promenade)
     ctx.fillStyle = '#f6e7c7';
     // North-South grand avenue
-    ctx.fillRect(toPx(-3.2), toPx(-17.2), (6.4 / 52) * W, (34.4 / 52) * H);
+    ctx.fillRect(toPx(-3.2), toPx(-25.8), toLen(6.4), toLen(51.6));
     // East-West avenue
-    ctx.fillRect(toPx(-17.2), toPx(-3.0), (40.4 / 52) * W, (6.0 / 52) * H);
+    ctx.fillRect(toPx(-25.8), toPx(-3.0), toLen(49.0), toLen(6.0));
 
     // Subtle stone flagstone lines
     ctx.strokeStyle = 'rgba(176, 136, 76, 0.24)';
     ctx.lineWidth = 2;
-    const step = (1.6 / 52) * W;
+    const step = toLen(1.6);
     for (let x = cx0; x <= ex1; x += step) {
       ctx.beginPath();
       ctx.moveTo(x, cz0);
@@ -156,7 +161,7 @@ export class CityAssetFactory {
     // Central Royal Plaza Medallion around (0, 0)
     const midX = toPx(0);
     const midZ = toPx(0);
-    const plazaR = (6.8 / 52) * W;
+    const plazaR = toLen(6.8);
     ctx.fillStyle = '#faedd1';
     ctx.beginPath();
     ctx.arc(midX, midZ, plazaR, 0, Math.PI * 2);
@@ -164,34 +169,34 @@ export class CityAssetFactory {
 
     // Lapis blue & metallic gold mosaic rings
     ctx.strokeStyle = '#1b57d6';
-    ctx.lineWidth = 10;
+    ctx.lineWidth = 9;
     ctx.beginPath();
-    ctx.arc(midX, midZ, plazaR - 8, 0, Math.PI * 2);
+    ctx.arc(midX, midZ, plazaR - 7, 0, Math.PI * 2);
     ctx.stroke();
 
     ctx.strokeStyle = '#f5be20';
     ctx.lineWidth = 5;
     ctx.beginPath();
-    ctx.arc(midX, midZ, plazaR - 18, 0, Math.PI * 2);
+    ctx.arc(midX, midZ, plazaR - 16, 0, Math.PI * 2);
     ctx.stroke();
 
     // Radial compass rays on plaza
     ctx.strokeStyle = 'rgba(229, 173, 35, 0.45)';
-    ctx.lineWidth = 4;
+    ctx.lineWidth = 3.5;
     for (let a = 0; a < 12; a++) {
       const ang = (a / 12) * Math.PI * 2;
       ctx.beginPath();
       ctx.moveTo(midX + Math.cos(ang) * (plazaR * 0.42), midZ + Math.sin(ang) * (plazaR * 0.42));
-      ctx.lineTo(midX + Math.cos(ang) * (plazaR - 20), midZ + Math.sin(ang) * (plazaR - 20));
+      ctx.lineTo(midX + Math.cos(ang) * (plazaR - 18), midZ + Math.sin(ang) * (plazaR - 18));
       ctx.stroke();
     }
 
     // Golden Palace approach carpet leading from Plaza to Royal Palace at (0, -11.5)
     ctx.fillStyle = '#1b52c9';
-    ctx.fillRect(toPx(-1.45), toPx(-10.2), (2.9 / 52) * W, (4.2 / 52) * H);
+    ctx.fillRect(toPx(-1.45), toPx(-10.2), toLen(2.9), toLen(4.2));
     ctx.strokeStyle = '#ffd542';
-    ctx.lineWidth = 5;
-    ctx.strokeRect(toPx(-1.35), toPx(-10.1), (2.7 / 52) * W, (4.0 / 52) * H);
+    ctx.lineWidth = 4;
+    ctx.strokeRect(toPx(-1.35), toPx(-10.1), toLen(2.7), toLen(4.0));
 
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
@@ -320,7 +325,28 @@ export class CityAssetFactory {
       invalidRing: new THREE.MeshBasicMaterial({ color: 0xff3b52, transparent: true, opacity: 0.62, side: THREE.DoubleSide, depthWrite: false }),
       interactRing: new THREE.MeshBasicMaterial({ color: 0xffdf4d, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false }),
       lockedFog: new THREE.MeshBasicMaterial({ color: 0xffe49c, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false }),
+      windowGlow: new THREE.MeshPhongMaterial({ color: 0xffe896, emissive: 0xffb300, emissiveIntensity: 0.25, shininess: 90 }),
     };
+  }
+
+  applyVisualStyle(styleSpec) {
+    if (!styleSpec || !this.mats) return;
+    if (styleSpec.trimHex !== undefined) {
+      this.mats.lapis.color.setHex(styleSpec.trimHex);
+    }
+    if (styleSpec.goldEmissiveHex !== undefined) {
+      this.mats.gold.emissive.setHex(styleSpec.goldEmissiveHex);
+    }
+  }
+
+  setNightGlow(mode = 'day') {
+    if (!this.mats) return;
+    const isNight = mode === 'night';
+    const isSunset = mode === 'sunset';
+    this.mats.windowGlow.emissiveIntensity = isNight ? 1.5 : isSunset ? 0.78 : 0.22;
+    this.mats.amethystGlow.emissiveIntensity = isNight ? 1.15 : isSunset ? 0.8 : 0.55;
+    this.mats.cyanGlow.emissiveIntensity = isNight ? 1.05 : isSunset ? 0.72 : 0.45;
+    this.mats.gold.emissiveIntensity = isNight ? 0.48 : isSunset ? 0.34 : 0.22;
   }
 
   _addShadowDisc(group, rx, rz) {
@@ -332,32 +358,32 @@ export class CityAssetFactory {
   }
 
   /**
-   * Builds the sunlit Egyptian fantasy city ground, horizon pyramids, Nile oasis boundary wall,
-   * and locked East Oasis parcel barrier.
+   * Builds the sunlit Egyptian fantasy city ground, horizon pyramids, Nile river,
+   * and per-district unlockable territory barriers for all 4 expansion zones.
    */
   createWorldTerrain() {
     const root = new THREE.Group();
     root.name = 'cityTerrain';
 
-    // Walkable city ground plane
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(52, 52), this.mats.ground);
+    // Walkable city ground plane (62x62 covering all 5 districts)
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(62, 62), this.mats.ground);
     ground.rotation.x = -Math.PI / 2;
     ground.name = 'cityGroundPlane';
     root.add(ground);
 
     // Outer sunlit desert dunes apron extending to horizon
     const desertMat = new THREE.MeshLambertMaterial({ color: 0xe6b973 });
-    const outerDesert = new THREE.Mesh(new THREE.RingGeometry(25.5, 110, 32), desertMat);
+    const outerDesert = new THREE.Mesh(new THREE.RingGeometry(30.5, 120, 32), desertMat);
     outerDesert.rotation.x = -Math.PI / 2;
     outerDesert.position.y = -0.04;
     root.add(outerDesert);
 
     // Distant iconic golden pyramids along the northern skyline for unmistakable Egyptian atmosphere
     const pyrConfigs = [
-      { x: -34, z: -56, r: 16, h: 20 },
-      { x: -10, z: -64, r: 22, h: 28 },
-      { x: 24, z: -58, r: 15, h: 18 },
-      { x: 48, z: -48, r: 12, h: 14 },
+      { x: -38, z: -60, r: 16, h: 20 },
+      { x: -10, z: -68, r: 22, h: 28 },
+      { x: 26, z: -62, r: 15, h: 18 },
+      { x: 52, z: -50, r: 12, h: 14 },
     ];
     const pyrMat = new THREE.MeshLambertMaterial({ color: 0xe4b05e });
     pyrConfigs.forEach((p) => {
@@ -365,59 +391,65 @@ export class CityAssetFactory {
       m.position.set(p.x, p.h * 0.5 - 0.1, p.z);
       m.rotation.y = Math.PI * 0.25;
       root.add(m);
-      // Gleaming capstone
       const cap = new THREE.Mesh(new THREE.ConeGeometry(p.r * 0.18, p.h * 0.18, 4), this.mats.gold);
       cap.position.set(p.x, p.h * 0.91 - 0.1, p.z);
       cap.rotation.y = Math.PI * 0.25;
       root.add(cap);
     });
 
-    // Shimmering Nile River ribbon far to the west
-    const nile = new THREE.Mesh(new THREE.PlaneGeometry(18, 160), this.mats.water);
+    // Shimmering Nile River ribbon to the west
+    const nile = new THREE.Mesh(new THREE.PlaneGeometry(18, 170), this.mats.water);
     nile.rotation.x = -Math.PI / 2;
-    nile.position.set(-46, -0.01, -5);
+    nile.position.set(-48, -0.01, -5);
     root.add(nile);
 
-    // Low ornamental Egyptian city courtyard walls framing the north, west, and south edges
-    const wallGroup = new THREE.Group();
-    const addWallSegment = (x, z, w, d) => {
-      const wMesh = new THREE.Mesh(new THREE.BoxGeometry(w, 1.35, d), this.mats.sandstonePlain);
-      wMesh.position.set(x, 0.675, z);
-      wallGroup.add(wMesh);
-      const cap = new THREE.Mesh(new THREE.BoxGeometry(w + 0.12, 0.2, d + 0.12), this.mats.gold);
-      cap.position.set(x, 1.42, z);
-      wallGroup.add(cap);
+    const buildLockFence = (name, veilW, veilD, veilX, veilZ, postsAxis, borderPos, spanMin, spanMax) => {
+      const grp = new THREE.Group();
+      grp.name = name;
+      const veil = new THREE.Mesh(new THREE.PlaneGeometry(veilW, veilD), this.mats.lockedFog);
+      veil.rotation.x = -Math.PI / 2;
+      veil.position.set(veilX, 0.08, veilZ);
+      grp.add(veil);
+
+      const step = 4.6;
+      for (let tPos = spanMin; tPos <= spanMax + 0.1; tPos += step) {
+        const px = postsAxis === 'z' ? borderPos : tPos;
+        const pz = postsAxis === 'z' ? tPos : borderPos;
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 1.45, 7), this.mats.sandstoneDark);
+        post.position.set(px, 0.72, pz);
+        grp.add(post);
+        const finial = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), this.mats.gold);
+        finial.position.set(px, 1.6, pz);
+        grp.add(finial);
+      }
+      const len = spanMax - spanMin;
+      const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, len, 6), this.mats.gold);
+      if (postsAxis === 'z') {
+        rope.rotation.x = Math.PI / 2;
+        rope.position.set(borderPos, 1.02, (spanMin + spanMax) * 0.5);
+      } else {
+        rope.rotation.z = Math.PI / 2;
+        rope.position.set((spanMin + spanMax) * 0.5, 1.02, borderPos);
+      }
+      grp.add(rope);
+      batchGroupByMaterial(grp);
+      root.add(grp);
+      return grp;
     };
-    addWallSegment(-2, -18.2, 32, 0.7); // North wall
-    addWallSegment(-2, 18.2, 32, 0.7); // South wall
-    addWallSegment(-18.2, 0, 0.7, 36.4); // West wall
-    batchGroupByMaterial(wallGroup);
-    root.add(wallGroup);
 
-    // Locked East Oasis Expansion Barrier (hidden once unlocked with Gems!)
-    const eastLockGroup = new THREE.Group();
-    eastLockGroup.name = 'eastOasisLockBarrier';
-    const veil = new THREE.Mesh(new THREE.PlaneGeometry(10.0, 31.0), this.mats.lockedFog);
-    veil.rotation.x = -Math.PI / 2;
-    veil.position.set(18.5, 0.08, 0);
-    eastLockGroup.add(veil);
+    const eastLockGroup = buildLockFence('eastOasisLockBarrier', 10.0, 31.0, 18.5, 0, 'z', 13.75, -14, 14);
+    const westLockGroup = buildLockFence('westBazaarLockBarrier', 9.0, 31.0, -22.0, 0, 'z', -17.75, -14, 14);
+    const northLockGroup = buildLockFence('northGardensLockBarrier', 29.0, 9.0, -1.0, -22.0, 'x', -17.75, -14.5, 12.5);
+    const southLockGroup = buildLockFence('southHarborLockBarrier', 29.0, 9.0, -1.0, 22.0, 'x', 17.75, -14.5, 12.5);
 
-    // Golden roped bollards marking the locked border at x = 13.7
-    for (let z = -14; z <= 14; z += 4.6) {
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.3, 1.5, 8), this.mats.sandstoneDark);
-      post.position.set(13.75, 0.75, z);
-      eastLockGroup.add(post);
-      const finial = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), this.mats.gold);
-      finial.position.set(13.75, 1.65, z);
-      eastLockGroup.add(finial);
-    }
-    const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 28, 6), this.mats.gold);
-    rope.rotation.x = Math.PI / 2;
-    rope.position.set(13.75, 1.05, 0);
-    eastLockGroup.add(rope);
-    root.add(eastLockGroup);
+    const zoneLockGroups = {
+      east_oasis: eastLockGroup,
+      west_bazaar_district: westLockGroup,
+      north_royal_gardens: northLockGroup,
+      south_festival_harbor: southLockGroup,
+    };
 
-    return { root, ground, eastLockGroup };
+    return { root, ground, eastLockGroup, zoneLockGroups };
   }
 
   /**
@@ -895,6 +927,111 @@ export class CityAssetFactory {
       nemes.position.set(0.42, 1.95, 0);
       nemes.rotation.z = 0.25;
       root.add(nemes);
+    } else if (type === 'sandstone_road') {
+      const slab = new THREE.Mesh(new THREE.BoxGeometry(2.46, 0.08, 2.46), this.mats.sandstone);
+      slab.position.y = 0.04;
+      root.add(slab);
+      const curbN = new THREE.Mesh(new THREE.BoxGeometry(2.46, 0.11, 0.16), this.mats.sandstoneDark);
+      curbN.position.set(0, 0.055, -1.16);
+      const curbS = new THREE.Mesh(new THREE.BoxGeometry(2.46, 0.11, 0.16), this.mats.sandstoneDark);
+      curbS.position.set(0, 0.055, 1.16);
+      root.add(curbN, curbS);
+      const inlay = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.095, 0.85), this.mats.gold);
+      inlay.rotation.y = Math.PI * 0.25;
+      inlay.position.y = 0.048;
+      root.add(inlay);
+    } else if (type === 'royal_carpet_road') {
+      const base = new THREE.Mesh(new THREE.BoxGeometry(2.46, 0.08, 2.46), this.mats.sandstonePlain);
+      base.position.y = 0.04;
+      root.add(base);
+      const carpet = new THREE.Mesh(new THREE.BoxGeometry(2.42, 0.1, 1.65), this.mats.lapis);
+      carpet.position.y = 0.052;
+      root.add(carpet);
+      [-0.78, 0.78].forEach((bz) => {
+        const trim = new THREE.Mesh(new THREE.BoxGeometry(2.42, 0.11, 0.14), this.mats.gold);
+        trim.position.set(0, 0.056, bz);
+        root.add(trim);
+      });
+    } else if (type === 'nile_villa') {
+      this._addShadowDisc(root, 1.95, 1.75);
+      const plinth = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.36, 3.0), this.mats.sandstonePlain);
+      plinth.position.y = 0.18;
+      root.add(plinth);
+      const house = new THREE.Mesh(new THREE.BoxGeometry(2.85, 1.95 * lvScale, 2.35), this.mats.sandstone);
+      house.position.set(0, 0.36 + 0.975 * lvScale, -0.15);
+      root.add(house);
+      const roofTrim = new THREE.Mesh(new THREE.BoxGeometry(3.05, 0.22, 2.55), this.mats.lapis);
+      roofTrim.position.set(0, 0.36 + 2.02 * lvScale, -0.15);
+      root.add(roofTrim);
+      const winL = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.55, 0.1), this.mats.windowGlow);
+      winL.position.set(-0.75, 1.35, 1.05);
+      const winR = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.55, 0.1), this.mats.windowGlow);
+      winR.position.set(0.75, 1.35, 1.05);
+      root.add(winL, winR);
+      const awning = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.14, 0.9), this.mats.awningBlue);
+      awning.position.set(0, 1.85, 1.3);
+      awning.rotation.x = 0.25;
+      lodHighDetail.add(awning);
+    } else if (type === 'grand_bazaar') {
+      this._addShadowDisc(root, 2.35, 1.75);
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.35, 3.0), this.mats.sandstonePlain);
+      deck.position.y = 0.175;
+      root.add(deck);
+      [[-1.85, -1.2], [1.85, -1.2], [-1.85, 1.2], [1.85, 1.2]].forEach(([px, pz]) => {
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.17, 2.45, 8), this.mats.gold);
+        col.position.set(px, 1.55, pz);
+        root.add(col);
+      });
+      const canopy = new THREE.Mesh(new THREE.BoxGeometry(4.35, 0.24, 3.15), this.mats.awningPurple);
+      canopy.position.set(0, 2.85, 0);
+      root.add(canopy);
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(1.15, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), this.mats.gold);
+      dome.position.set(0, 2.95, 0);
+      root.add(dome);
+      const lantern = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), this.mats.windowGlow);
+      lantern.position.set(0, 2.15, 0.65);
+      lodHighDetail.add(lantern);
+      animated.push({ mesh: lantern, kind: 'floatSpin', baseY: 2.15, amp: 0.08, speed: 2.0 });
+    } else if (type === 'festival_pavilion') {
+      this._addShadowDisc(root, 2.45, 2.05);
+      const stage = new THREE.Mesh(new THREE.CylinderGeometry(2.05, 2.25, 0.48, 8), this.mats.sandstonePlain);
+      stage.position.y = 0.24;
+      root.add(stage);
+      const carpet = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.75, 0.08, 8), this.mats.purple);
+      carpet.position.y = 0.51;
+      root.add(carpet);
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        const p = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 2.9, 7), this.mats.gold);
+        p.position.set(Math.cos(a) * 1.65, 1.9, Math.sin(a) * 1.65);
+        root.add(p);
+      }
+      const tent = new THREE.Mesh(new THREE.ConeGeometry(2.35, 1.45, 8), this.mats.lapis);
+      tent.position.y = 3.9;
+      root.add(tent);
+      const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.45 * lvScale, 0), this.mats.cyanGlow);
+      orb.position.y = 5.05;
+      lodHighDetail.add(orb);
+      animated.push({ mesh: orb, kind: 'floatSpin', baseY: 5.05, amp: 0.16, speed: 2.5 });
+    } else if (type === 'royal_manor') {
+      this._addShadowDisc(root, 2.25, 1.95);
+      const base = new THREE.Mesh(new THREE.BoxGeometry(4.0, 0.44, 3.4), this.mats.sandstonePlain);
+      base.position.y = 0.22;
+      root.add(base);
+      const wing = new THREE.Mesh(new THREE.BoxGeometry(3.45, 2.25 * lvScale, 2.6), this.mats.sandstone);
+      wing.position.set(0, 0.44 + 1.125 * lvScale, -0.18);
+      root.add(wing);
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(3.7, 0.26, 2.85), this.mats.gold);
+      roof.position.set(0, 0.44 + 2.34 * lvScale, -0.18);
+      root.add(roof);
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(0.95, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), this.mats.lapis);
+      dome.position.set(0, 0.44 + 2.46 * lvScale, -0.18);
+      root.add(dome);
+      [-1.0, 0, 1.0].forEach((wx) => {
+        const w = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.65, 0.1), this.mats.windowGlow);
+        w.position.set(wx, 1.55, 1.14);
+        root.add(w);
+      });
     }
 
     root.add(lodHighDetail);

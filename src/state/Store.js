@@ -3,6 +3,8 @@ import { CANNON_SKINS, HERO_CATALOG } from '../game/AssetFactory.js';
 import { SEASON_TRACK_SCHEMA, getBallSpec, getLionOutfitSpec } from './SeasonSystem.js';
 import {
   CITY_LAND_ZONES,
+  CITY_VISUAL_STYLES,
+  CITY_TIME_MODES,
   createInitialCityState,
   getBuildingSpec,
   getBuildingUpgradeCost,
@@ -322,9 +324,23 @@ export class GameStore {
                 yaw: Number.isFinite(Number(rawCity.playerPos.yaw)) ? Number(rawCity.playerPos.yaw) : Math.PI,
               }
             : defCity.playerPos;
+        const inventory = Array.isArray(rawCity.inventory)
+          ? rawCity.inventory
+              .filter((it) => it && getBuildingSpec(it.type))
+              .map((it) => ({ type: it.type, level: Math.max(1, Math.floor(Number(it.level) || 1)) }))
+          : [];
+        const unlockedStyles = Array.isArray(rawCity.unlockedStyles)
+          ? [...new Set(['sandstone_classic', ...rawCity.unlockedStyles.filter((s) => CITY_VISUAL_STYLES.some((vs) => vs.id === s))])]
+          : ['sandstone_classic'];
+        const visualStyle = unlockedStyles.includes(rawCity.visualStyle) ? rawCity.visualStyle : 'sandstone_classic';
+        const timeOfDay = CITY_TIME_MODES.includes(rawCity.timeOfDay) ? rawCity.timeOfDay : 'day';
         mergedCity = {
-          version: 1,
+          version: 2,
           unlockedZones,
+          visualStyle,
+          unlockedStyles,
+          timeOfDay,
+          inventory,
           nextBuildingSeq: Math.max(buildings.length + 2, Math.floor(Number(rawCity.nextBuildingSeq) || 12)),
           buildings: buildings.length > 0 ? buildings : defCity.buildings,
           playerPos,
@@ -1055,6 +1071,12 @@ export class GameStore {
     if (!this.state.city || !Array.isArray(this.state.city.buildings)) {
       this.state.city = createInitialCityState(Date.now() - 45000);
     }
+    if (!Array.isArray(this.state.city.inventory)) this.state.city.inventory = [];
+    if (!Array.isArray(this.state.city.unlockedStyles) || !this.state.city.unlockedStyles.length) {
+      this.state.city.unlockedStyles = ['sandstone_classic'];
+    }
+    if (!this.state.city.visualStyle) this.state.city.visualStyle = 'sandstone_classic';
+    if (!CITY_TIME_MODES.includes(this.state.city.timeOfDay)) this.state.city.timeOfDay = 'day';
     return this.state.city;
   }
 
@@ -1068,7 +1090,58 @@ export class GameStore {
     this.save();
   }
 
-  placeCityBuilding({ type, x, z, rotation = 0, extraObstacles = [] }) {
+  setCityTimeOfDay(mode = 'day') {
+    const city = this.getCityState();
+    const next = CITY_TIME_MODES.includes(mode) ? mode : 'day';
+    city.timeOfDay = next;
+    this.save();
+    return next;
+  }
+
+  cycleCityTimeOfDay() {
+    const city = this.getCityState();
+    const idx = CITY_TIME_MODES.indexOf(city.timeOfDay || 'day');
+    const next = CITY_TIME_MODES[(idx + 1) % CITY_TIME_MODES.length];
+    return this.setCityTimeOfDay(next);
+  }
+
+  unlockOrSelectCityStyle(styleId) {
+    const city = this.getCityState();
+    const spec = CITY_VISUAL_STYLES.find((s) => s.id === styleId);
+    if (!spec) return { ok: false, reason: 'unknown_style' };
+    if (city.unlockedStyles.includes(styleId)) {
+      city.visualStyle = styleId;
+      this.save();
+      return { ok: true, style: spec, cost: 0 };
+    }
+    const cur = spec.costCurrency === 'diamonds' ? 'diamonds' : 'coins';
+    const cost = Math.max(0, Math.floor(spec.cost || 0));
+    if ((this.state[cur] || 0) < cost) {
+      return { ok: false, reason: 'insufficient_funds', currency: cur, cost };
+    }
+    this.state[cur] -= cost;
+    city.unlockedStyles.push(styleId);
+    city.visualStyle = styleId;
+    this.save();
+    return { ok: true, style: spec, currency: cur, cost };
+  }
+
+  storeCityBuilding(id) {
+    const city = this.getCityState();
+    const idx = city.buildings.findIndex((b) => b.id === id);
+    if (idx === -1) return { ok: false, reason: 'not_found' };
+    const bld = city.buildings[idx];
+    const spec = getBuildingSpec(bld.type);
+    if (!spec || spec.removable === false || spec.category === 'core') {
+      return { ok: false, reason: 'not_removable' };
+    }
+    city.buildings.splice(idx, 1);
+    city.inventory.push({ type: bld.type, level: bld.level || 1 });
+    this.save();
+    return { ok: true, type: bld.type, level: bld.level || 1, inventoryCount: city.inventory.length };
+  }
+
+  placeCityBuilding({ type, x, z, rotation = 0, extraObstacles = [], fromInventory = false }) {
     const city = this.getCityState();
     const spec = getBuildingSpec(type);
     if (!spec || !spec.buildable) {
@@ -1092,14 +1165,26 @@ export class GameStore {
       return { ok: false, reason: check.reason };
     }
 
-    const currency = spec.costCurrency === 'diamonds' ? 'diamonds' : 'coins';
-    const cost = Math.max(0, Math.floor(spec.cost || 0));
-    if ((this.state[currency] || 0) < cost) {
-      return { ok: false, reason: 'insufficient_funds', currency, cost };
+    let currency = spec.costCurrency === 'diamonds' ? 'diamonds' : 'coins';
+    let cost = Math.max(0, Math.floor(spec.cost || 0));
+    let placedLevel = 1;
+
+    if (fromInventory) {
+      const invIdx = city.inventory.findIndex((item) => item.type === type);
+      if (invIdx === -1) {
+        return { ok: false, reason: 'not_in_inventory' };
+      }
+      const popped = city.inventory.splice(invIdx, 1)[0];
+      placedLevel = popped.level || 1;
+      cost = 0;
+    } else {
+      if ((this.state[currency] || 0) < cost) {
+        return { ok: false, reason: 'insufficient_funds', currency, cost };
+      }
+      // Atomic deduction ONLY upon valid confirmed placement!
+      this.state[currency] -= cost;
     }
 
-    // Atomic deduction ONLY upon valid confirmed placement!
-    this.state[currency] -= cost;
     const seq = (city.nextBuildingSeq || city.buildings.length + 1) + 1;
     city.nextBuildingSeq = seq;
     const building = {
@@ -1108,12 +1193,12 @@ export class GameStore {
       x: check.snappedX,
       z: check.snappedZ,
       rotation: Number(rotation) || 0,
-      level: 1,
+      level: placedLevel,
       lastCollectedAt: Date.now(),
     };
     city.buildings.push(building);
     this.save();
-    return { ok: true, building, currency, cost };
+    return { ok: true, building, currency, cost, fromInventory: Boolean(fromInventory) };
   }
 
   moveCityBuilding({ id, x, z, rotation = 0, extraObstacles = [] }) {
@@ -1169,13 +1254,19 @@ export class GameStore {
     if (!target) return null;
     const rate = getBuildingYieldRate(target.type, target.level);
     if (!rate) return null;
-    const elapsedMin = Math.max(0, (nowMs - (target.lastCollectedAt || nowMs)) / 60000);
+    const elapsedSec = Math.max(0, (nowMs - (target.lastCollectedAt || nowMs)) / 1000);
+    const elapsedMin = elapsedSec / 60;
     const accrued = Math.min(rate.cap, Math.floor(elapsedMin * rate.perMin));
+    const secPerUnit = 60 / Math.max(1, rate.perMin);
+    const nextUnitSec = accrued >= rate.cap ? 0 : Math.max(1, Math.ceil(secPerUnit - (elapsedSec % secPerUnit)));
+    const fullInSec = accrued >= rate.cap ? 0 : Math.max(0, Math.ceil(((rate.cap - accrued) / Math.max(1, rate.perMin)) * 60));
     return {
       currency: rate.currency,
       accrued,
       perMin: rate.perMin,
       cap: rate.cap,
+      nextUnitSec,
+      fullInSec,
     };
   }
 
@@ -1193,13 +1284,19 @@ export class GameStore {
     return { ok: true, currency: cur, amount: info.accrued };
   }
 
-  unlockCityLandZone(zoneId) {
+  unlockCityLandZone(zoneId, payWithCurrency = null) {
     const city = this.getCityState();
     const zone = CITY_LAND_ZONES.find((z) => z.id === zoneId);
     if (!zone) return { ok: false, reason: 'unknown_zone' };
     if (city.unlockedZones.includes(zoneId)) return { ok: false, reason: 'already_unlocked' };
-    const cur = zone.costCurrency === 'diamonds' ? 'diamonds' : 'coins';
-    const cost = Math.max(0, Math.floor(zone.cost || 0));
+
+    let cur = zone.costCurrency === 'diamonds' ? 'diamonds' : 'coins';
+    let cost = Math.max(0, Math.floor(zone.cost || 0));
+    if (payWithCurrency === 'coins' && zone.altGoldCost) {
+      cur = 'coins';
+      cost = Math.max(0, Math.floor(zone.altGoldCost));
+    }
+
     if ((this.state[cur] || 0) < cost) {
       return { ok: false, reason: 'insufficient_funds', currency: cur, cost };
     }
