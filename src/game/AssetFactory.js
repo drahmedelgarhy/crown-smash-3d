@@ -1971,6 +1971,158 @@ export class AssetFactory {
     return new THREE.Mesh(geo, mat);
   }
 
+  getAcaciaWoodTexture(cracked = false) {
+    const key = cracked ? 'acacia_wood_cracked_m1' : 'acacia_wood_clean_m1';
+    if (this.texCache.has(key)) return this.texCache.get(key);
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+
+    const grad = ctx.createLinearGradient(0, 0, 0, 256);
+    grad.addColorStop(0, '#d87d32');
+    grad.addColorStop(0.5, '#ba5e18');
+    grad.addColorStop(1, '#8c3f0a');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 256, 256);
+
+    // Warm Egyptian Acacia wood grain lines
+    ctx.strokeStyle = 'rgba(64, 24, 4, 0.34)';
+    ctx.lineWidth = 4;
+    for (let y = 18; y < 248; y += 26) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.bezierCurveTo(84, y + 6, 172, y - 6, 256, y + 2);
+      ctx.stroke();
+    }
+
+    // Bronze-gold corner brackets & rivets
+    ctx.strokeStyle = '#ffcb47';
+    ctx.lineWidth = 12;
+    ctx.strokeRect(8, 8, 240, 240);
+    ctx.strokeStyle = '#5c2400';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(14, 14, 228, 228);
+
+    if (cracked) {
+      ctx.strokeStyle = '#2d0e00';
+      ctx.lineWidth = 6;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(36, 40);
+      ctx.lineTo(104, 112);
+      ctx.lineTo(86, 146);
+      ctx.lineTo(164, 214);
+      ctx.moveTo(205, 56);
+      ctx.lineTo(138, 122);
+      ctx.stroke();
+    }
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    this.texCache.set(key, tex);
+    return tex;
+  }
+
+  createWoodBeamMesh(w, h, d) {
+    const geoKey = `woodbeam_m1_${w.toFixed(2)}_${h.toFixed(2)}_${d.toFixed(2)}`;
+    let geo = this.geoCache.get(geoKey);
+    if (!geo) {
+      const bevel = Math.min(0.05, Math.min(w, h, d) * 0.1);
+      const shape = makeRoundedRectShape(w - bevel * 2, h - bevel * 2, bevel * 1.15);
+      geo = new THREE.ExtrudeGeometry(shape, {
+        depth: d - bevel * 2,
+        bevelEnabled: true,
+        bevelSegments: 1,
+        bevelSize: bevel,
+        bevelThickness: bevel,
+      });
+      geo.center();
+      const pos = geo.attributes.position;
+      const uv = geo.attributes.uv;
+      for (let i = 0; i < pos.count; i++) {
+        uv.setXY(i, pos.getX(i) / w + 0.5, pos.getY(i) / h + 0.5);
+      }
+      uv.needsUpdate = true;
+      this.geoCache.set(geoKey, geo);
+    }
+
+    let cleanMat = this.matCache.get('acacia_clean_mat_m1');
+    if (!cleanMat) {
+      cleanMat = new THREE.MeshPhongMaterial({
+        map: this.getAcaciaWoodTexture(false),
+        specular: 0xffe0b2,
+        shininess: 52,
+      });
+      this.matCache.set('acacia_clean_mat_m1', cleanMat);
+    }
+    let crackedMat = this.matCache.get('acacia_cracked_mat_m1');
+    if (!crackedMat) {
+      crackedMat = new THREE.MeshPhongMaterial({
+        map: this.getAcaciaWoodTexture(true),
+        specular: 0xd7a86e,
+        shininess: 32,
+      });
+      this.matCache.set('acacia_cracked_mat_m1', crackedMat);
+    }
+
+    const mesh = new THREE.Mesh(geo, cleanMat);
+    mesh.userData.cleanMat = cleanMat;
+    mesh.userData.crackedMat = crackedMat;
+    return mesh;
+  }
+
+  createGoldenTargetMesh(w = 0.66, h = 0.66, d = 0.66) {
+    const group = new THREE.Group();
+    const core = this.createGoldBlockMesh(w, h, d);
+    group.add(core);
+
+    // Royal Blue & Emerald Pharaoh Medallion Inlay on front & back faces
+    const inlayR = Math.min(w, h) * 0.23;
+    const royalBlueMat = this.matCache.get('target_royal_blue_m1') || new THREE.MeshPhongMaterial({
+      color: 0x1055e8,
+      specular: 0xd6eeff,
+      shininess: 110,
+      emissive: 0x062066,
+      emissiveIntensity: 0.3,
+    });
+    this.matCache.set('target_royal_blue_m1', royalBlueMat);
+
+    [-1, 1].forEach((dirZ) => {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(inlayR, inlayR * 0.24, 8, 18), royalBlueMat);
+      ring.position.set(0, 0, dirZ * (d * 0.5 + 0.01));
+      group.add(ring);
+
+      const gem = new THREE.Mesh(new THREE.SphereGeometry(inlayR * 0.56, 12, 10), this.emeraldGemMat);
+      gem.scale.set(1, 1, 0.45);
+      gem.position.set(0, 0, dirZ * (d * 0.5 + 0.02));
+      group.add(gem);
+    });
+
+    // Sculpted Pharaoh Crown Crest + Glowing Target Halo on top so Mandatory Objectives stand out immediately!
+    const crownBase = new THREE.Mesh(new THREE.CylinderGeometry(w * 0.28, w * 0.34, 0.11, 14), this.goldMat);
+    crownBase.position.y = h * 0.5 + 0.05;
+    group.add(crownBase);
+
+    const crownOrb = new THREE.Mesh(new THREE.OctahedronGeometry(w * 0.19, 0), this.emeraldGemMat);
+    crownOrb.position.y = h * 0.5 + 0.2;
+    crownOrb.name = 'targetCrest';
+    group.add(crownOrb);
+
+    const haloMat = this.matCache.get('target_halo_m1') || new THREE.MeshBasicMaterial({
+      color: 0xffe44d,
+      transparent: true,
+      opacity: 0.85,
+    });
+    this.matCache.set('target_halo_m1', haloMat);
+    const halo = new THREE.Mesh(new THREE.TorusGeometry(w * 0.42, 0.032, 8, 22), haloMat);
+    halo.rotation.x = Math.PI / 2;
+    halo.position.y = h * 0.5 + 0.03;
+    group.add(halo);
+
+    return group;
+  }
+
   createCrystalPrismMesh(radius, height) {
     const group = new THREE.Group();
     const r = radius;

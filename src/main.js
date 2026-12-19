@@ -255,8 +255,15 @@ function ensureEngine() {
     syncEngineLoadout();
     return engine;
   }
+  const cancelStripEl = document.getElementById('aim-cancel-strip');
   engine = new GameEngine(webglContainer, {
     onHudUpdate: (hud) => updateGameHud(hud),
+    onAimStateChange: ({ aiming, inCancelZone }) => {
+      if (cancelStripEl) {
+        cancelStripEl.classList.toggle('hidden', !aiming);
+        cancelStripEl.classList.toggle('armed', Boolean(aiming && inCancelZone));
+      }
+    },
     onConsumeBooster: (type) => {
       const ok = store.consumeBooster(type);
       refreshBoosterBadges();
@@ -266,22 +273,28 @@ function ensureEngine() {
     onSplitPrompt: (show) => {
       splitAirPrompt.classList.toggle('hidden', !show);
     },
-    onGiftBoxSmashed: (screenPos, bonus) => {
-      store.addCoins(bonus);
+    onGiftBoxSmashed: (screenPos) => {
+      // Visual celebration only; actual bonus coins are settled once via skillBonusCoins in idempotent recordLevelWin!
       spawnFlyingCoins(screenPos.x, screenPos.y, 9);
     },
     onLevelWin: (res) => {
-      const reward = store.recordLevelWin(
-        res.levelId,
-        res.piecesSmashed,
-        res.ballsLeft,
-        res.isSuperHard,
-        res.stars,
-        res.skillBonusCoins
-      );
+      if (cancelStripEl) cancelStripEl.classList.add('hidden');
+      const reward = store.recordLevelWin({
+        runId: res.runId,
+        levelNum: res.levelId,
+        piecesSmashed: res.piecesSmashed,
+        ballsLeft: res.ballsLeft,
+        shotsUsed: res.shotsUsed,
+        mandatoryCleared: res.mandatoryCleared,
+        mandatoryTotal: res.mandatoryTotal,
+        isSuperHard: res.isSuperHard,
+        stars: res.stars,
+        skillBonusCoins: res.skillBonusCoins,
+      });
       openWinModal(reward);
     },
     onLevelFail: (res) => {
+      if (cancelStripEl) cancelStripEl.classList.add('hidden');
       store.recordLevelFail(res.piecesSmashed);
       openLoseModal(res);
     },
@@ -325,7 +338,20 @@ function openPreLevelModal(rawLevelNum, silent = false) {
 
   document.getElementById('prelevel-world-line').textContent = t(cfg.worldKey);
   document.getElementById('prelevel-balls-val').textContent = String(cfg.balls + (loadout.bonusBalls || 0));
-  document.getElementById('prelevel-pieces-val').textContent = String(cfg.pieces ? cfg.pieces.length : 10);
+
+  let mandatoryCount = cfg.pieces ? cfg.pieces.length : 4;
+  if (cfg.mode === 'objectives' && Array.isArray(cfg.pieces)) {
+    mandatoryCount = cfg.pieces.filter(
+      (p) => p.isMandatory === true || (p.isMandatory === undefined && (p.kind === 'goldTarget' || p.kind === 'goldBlock' || p.kind === 'scarabTarget'))
+    ).length;
+  } else if (cfg.mode === 'hunt' && Array.isArray(cfg.pieces)) {
+    mandatoryCount = cfg.pieces.filter((p) => p.kind === 'scarabTarget').length;
+  } else if (cfg.mode === 'protect' && Array.isArray(cfg.pieces)) {
+    mandatoryCount = cfg.pieces.filter((p) => p.kind !== 'sacredCat').length;
+  } else if (cfg.mode === 'boss' && cfg.boss && Array.isArray(cfg.boss.weakpoints)) {
+    mandatoryCount = cfg.boss.weakpoints.length;
+  }
+  document.getElementById('prelevel-pieces-val').textContent = String(mandatoryCount);
 
   const unlockStrip = document.getElementById('prelevel-unlock-strip');
   const unlockIco = document.getElementById('prelevel-unlock-ico');
@@ -357,10 +383,12 @@ function startLevel(rawLevelNum, startBooster = null) {
   sound.unlock();
   sound.playButton();
   closeAllPanels();
-  [modalPrelevel, modalWin, modalLose, modalSettings, modalBoatRace, modalTowerTrap, modalStreakWheel].forEach((m) =>
-    m && m.classList.add('hidden')
+  [modalPrelevel, modalWin, modalLose, modalSettings, modalBoatRace, modalTowerTrap, modalStreakWheel].forEach(
+    (m) => m && m.classList.add('hidden')
   );
   splitAirPrompt.classList.add('hidden');
+  const cancelStripEl = document.getElementById('aim-cancel-strip');
+  if (cancelStripEl) cancelStripEl.classList.add('hidden');
   stopFireworks();
 
   activeLevelId = levelNum;
@@ -382,7 +410,34 @@ function startLevel(rawLevelNum, startBooster = null) {
   });
 }
 
-// ==================== CLEAN VIDEO-GRADE GAMEPLAY HUD ====================
+// ==================== READABLE GAMEPLAY HUD & ADJUSTABLE POWER SYNC ====================
+function updatePowerHudUI(powerRatio) {
+  const pct = Math.round((powerRatio || 0.78) * 100);
+  const pctEl = document.getElementById('power-pct-val');
+  const fillEl = document.getElementById('power-fill-bar');
+  const sliderEl = document.getElementById('launch-power-slider');
+  const tagEl = document.getElementById('power-mode-tag');
+
+  if (pctEl) pctEl.textContent = `${pct}%`;
+  if (sliderEl && Number(sliderEl.value) !== pct) sliderEl.value = String(pct);
+  if (fillEl) {
+    const norm = Math.max(0, Math.min(100, ((pct - 35) / 65) * 100));
+    fillEl.style.height = `${Math.max(8, Math.round(norm))}%`;
+  }
+  if (tagEl) {
+    tagEl.classList.remove('mode-mid', 'mode-max');
+    if (pct < 60) {
+      tagEl.textContent = t('powerLobTag');
+    } else if (pct >= 86) {
+      tagEl.textContent = t('powerMaxTag');
+      tagEl.classList.add('mode-max');
+    } else {
+      tagEl.textContent = t('powerMidTag');
+      tagEl.classList.add('mode-mid');
+    }
+  }
+}
+
 function updateGameHud(hud) {
   lastHud = hud;
 
@@ -395,14 +450,48 @@ function updateGameHud(hud) {
     ballsCounterCard.classList.add('pop');
   }
   ballsCounterCard.classList.toggle('rapid-active', isRapid);
-  ballsCounterCard.classList.toggle('low', !isRapid && hud.balls <= 3 && hud.balls > 0);
+  ballsCounterCard.classList.toggle('low', !isRapid && hud.balls <= 2 && hud.balls > 0);
 
   gameLevelBadge.textContent = `${t('levelLabel')} ${hud.levelId.toLocaleString()}`;
   gameLeftBadge.textContent = `${hud.remaining} ${t('leftLbl')}`;
   gameWorldSub.textContent = t(hud.worldKey);
 
-  const pct = hud.total > 0 ? ((hud.total - hud.remaining) / hud.total) * 100 : 0;
+  // Live 3-Star Progress Meter
+  const projStars = hud.projectedStars || 3;
+  for (let s = 1; s <= 3; s++) {
+    const starEl = document.getElementById(`hud-star-${s}`);
+    if (starEl) starEl.classList.toggle('lit', s <= projStars);
+  }
+
+  // Mandatory Objectives Counter & Progress Bar
+  const cleared = hud.mandatoryCleared !== undefined ? hud.mandatoryCleared : Math.max(0, hud.total - hud.remaining);
+  const objCountEl = document.getElementById('hud-objectives-count');
+  if (objCountEl) {
+    objCountEl.textContent = `${cleared} / ${hud.total}`;
+  }
+  const pct = hud.total > 0 ? (cleared / hud.total) * 100 : 0;
   gameProgressFill.style.width = `${Math.min(100, Math.round(pct))}%`;
+
+  // Deterministic Level-State Pill (READY / IN_FLIGHT / SETTLING)
+  const statePillEl = document.getElementById('hud-state-pill');
+  if (statePillEl) {
+    statePillEl.classList.remove('state-ready', 'state-flight', 'state-settling');
+    if (hud.state === 'SETTLING' || hud.state === 'EVALUATING') {
+      statePillEl.classList.add('state-settling');
+      statePillEl.textContent = t('stateSettlingLbl');
+    } else if (hud.state === 'IN_FLIGHT') {
+      statePillEl.classList.add('state-flight');
+      statePillEl.textContent = t('stateFlightLbl');
+    } else {
+      statePillEl.classList.add('state-ready');
+      statePillEl.textContent = t('stateReadyLbl');
+    }
+  }
+
+  // Sync Launch Power Gauge
+  if (hud.launchPower !== undefined) {
+    updatePowerHudUI(hud.launchPower);
+  }
 
   const counts = hud.tacticalCounts || { split: 0, heavy: 0 };
   ['split', 'heavy'].forEach((orb) => {
@@ -1815,14 +1904,28 @@ function openWinModal(reward) {
   document.getElementById('win-star-2').classList.toggle('dimmed', stars < 2);
   document.getElementById('win-star-3').classList.toggle('dimmed', stars < 3);
 
-  const total = reward.totalEarned + reward.chestBonus;
+  const total = (reward.totalEarned || 0) + (reward.chestBonus || 0);
   document.getElementById('win-coins-num').textContent = `+${total}`;
   const diamEl = document.getElementById('win-diamonds-num');
-  if (diamEl) diamEl.textContent = `+${reward.diamondsEarned || 3}`;
+  if (diamEl) diamEl.textContent = `+${reward.diamondsEarned !== undefined ? reward.diamondsEarned : 0}`;
 
-  const parts = [`${t('arenaRewardLbl')} +${reward.baseCoins}`, `${t('orbsBonusLbl')} +${reward.bonusBalls}`];
-  if (reward.skillBonus > 0) parts.push(`${t('skillBonusLbl')} +${reward.skillBonus}`);
-  if (reward.chestBonus > 0) parts.push(`+${reward.chestBonus}`);
+  const parts = [];
+  if (reward.shotsUsed) {
+    parts.push(`${t('shotsUsedLbl')}: ${reward.shotsUsed}`);
+  }
+  if (reward.mandatoryTotal) {
+    parts.push(`👑 ${reward.mandatoryCleared}/${reward.mandatoryTotal}`);
+  }
+  if (reward.isFirstClear) {
+    parts.push(`${t('arenaRewardLbl')} +${reward.baseCoins}`);
+    parts.push(`${t('orbsBonusLbl')} +${reward.bonusBalls}`);
+    if (reward.skillBonus > 0) parts.push(`${t('skillBonusLbl')} +${reward.skillBonus}`);
+    if (reward.chestBonus > 0) parts.push(`+${reward.chestBonus}`);
+  } else if (reward.starUpgradeDelta > 0) {
+    parts.push(`${t('starUpgradeBonusLbl')} (+${reward.starUpgradeDelta}★): +${reward.baseCoins}`);
+  } else {
+    parts.push(t('replayNoDuplicateNote'));
+  }
   document.getElementById('win-breakdown').textContent = parts.join(' • ');
 
   const compPill = document.getElementById('win-comp-pill');
@@ -1842,10 +1945,14 @@ function openWinModal(reward) {
 
 function openLoseModal(res) {
   const remaining = res ? res.remaining : 0;
-  document.getElementById('lose-title').textContent = t('loseTitle');
-  document.getElementById('lose-sub').textContent =
-    remaining === 1 ? t('loseOneLeft') : t('loseManyLeft', { n: remaining });
-  document.getElementById('btn-buy-extra-balls').classList.remove('hidden');
+  const isRelic = res && res.reason === 'relic';
+  document.getElementById('lose-title').textContent = isRelic ? t('loseRelicTitle') : t('loseTitle');
+  document.getElementById('lose-sub').textContent = isRelic
+    ? t('loseRelicSub')
+    : remaining === 1
+    ? t('loseOneLeft')
+    : t('loseManyLeft', { n: remaining });
+  document.getElementById('btn-buy-extra-balls').classList.toggle('hidden', Boolean(isRelic));
   modalLose.classList.remove('hidden');
 }
 
@@ -2256,6 +2363,65 @@ function bindUIEvents() {
     });
   });
 
+  // Launch Power Gauge Events (Touch Slider, Track Drag & Quick +/- Buttons)
+  const powerSliderEl = document.getElementById('launch-power-slider');
+  const powerUpBtn = document.getElementById('btn-power-up');
+  const powerDownBtn = document.getElementById('btn-power-down');
+  const powerTrackWrap = document.getElementById('power-track-wrap');
+
+  const applyPowerRatio = (ratio, showArc = true) => {
+    const clamped = Math.max(0.35, Math.min(1.0, ratio));
+    updatePowerHudUI(clamped);
+    if (engine) {
+      engine.setLaunchPower(clamped);
+      if (showArc) engine.aimGroup.visible = true;
+    }
+  };
+
+  if (powerSliderEl) {
+    powerSliderEl.addEventListener('input', (e) => {
+      e.stopPropagation();
+      applyPowerRatio(Number(e.target.value) / 100, true);
+    });
+  }
+  if (powerUpBtn) {
+    powerUpBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      sound.playButton();
+      const cur = engine ? engine.getLaunchPower() : 0.78;
+      applyPowerRatio(cur + 0.08, true);
+    });
+  }
+  if (powerDownBtn) {
+    powerDownBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      sound.playButton();
+      const cur = engine ? engine.getLaunchPower() : 0.78;
+      applyPowerRatio(cur - 0.08, true);
+    });
+  }
+  if (powerTrackWrap) {
+    let draggingPower = false;
+    const setFromTrackY = (clientY) => {
+      const r = powerTrackWrap.getBoundingClientRect();
+      if (r.height <= 0) return;
+      const u = 1 - Math.max(0, Math.min(1, (clientY - r.top) / r.height));
+      applyPowerRatio(0.35 + u * 0.65, true);
+    };
+    powerTrackWrap.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      draggingPower = true;
+      setFromTrackY(e.clientY);
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (!draggingPower) return;
+      setFromTrackY(e.clientY);
+    });
+    window.addEventListener('pointerup', () => {
+      draggingPower = false;
+    });
+  }
+
   document.getElementById('btn-win-next').addEventListener('click', () => {
     const nextLv = Math.min(MAX_LEVEL, activeLevelId + 1);
     const unlock = getCycleUnlock(nextLv);
@@ -2267,6 +2433,12 @@ function bindUIEvents() {
       startLevel(nextLv);
     }
   });
+  const winReplayBtn = document.getElementById('btn-win-replay');
+  if (winReplayBtn) {
+    winReplayBtn.addEventListener('click', () => {
+      startLevel(activeLevelId);
+    });
+  }
   document.getElementById('btn-win-home').addEventListener('click', () => {
     sound.playButton();
     modalWin.classList.add('hidden');
@@ -2277,7 +2449,7 @@ function bindUIEvents() {
     if (store.spendCoins(200)) {
       sound.playCoin();
       modalLose.classList.add('hidden');
-      if (engine) engine.addBonusBalls(5);
+      if (engine) engine.addBonusBalls(3);
     } else {
       sound.playLoseJingle();
     }
@@ -2289,7 +2461,7 @@ function bindUIEvents() {
     showScreen('lobby');
   });
 
-  // Expose debug helper on window for visual & performance verification only (zero side effects)
+  // Expose debug helper on window for automated QA & E2E verification
   window.__egyDebug = {
     startLevel,
     openTab,
@@ -2312,6 +2484,10 @@ function bindUIEvents() {
     renderScenicMap,
     store,
     getEngine: () => engine,
+    setLaunchPower: (ratio) => {
+      applyPowerRatio(ratio, true);
+      return engine ? engine.getLaunchPower() : ratio;
+    },
     setCannonLevelForDebug: (lv, skinId = null) => {
       if (!engine) return;
       engine.buildCannonMesh(skinId || engine.cannonSkin, lv);
@@ -2323,10 +2499,29 @@ function bindUIEvents() {
       engine.aimGroup.visible = true;
     },
     fireAtNorm: (nx, ny) => {
-      if (!engine) return;
+      if (!engine) return false;
       const rect = engine.renderer.domElement.getBoundingClientRect();
       engine.updateAimFromClient(rect.left + rect.width * nx, rect.top + rect.height * ny);
-      engine.tryShoot();
+      return engine.tryShoot();
+    },
+    aimAtWorld: (x, y, z, power = null) => {
+      if (!engine) return null;
+      if (power !== null) applyPowerRatio(power, true);
+      engine.aimLocked = true;
+      engine.aimTarget.set(x, y, z);
+      engine.updateCannonOrientation();
+      engine.updateAimArc();
+      engine.aimGroup.visible = true;
+      return engine.predictedImpact.clone();
+    },
+    fireAtWorld: (x, y, z, power = null) => {
+      if (!engine) return false;
+      if (power !== null) applyPowerRatio(power, false);
+      engine.aimLocked = true;
+      engine.aimTarget.set(x, y, z);
+      engine.updateCannonOrientation();
+      engine.updateAimArc();
+      return engine.tryShoot();
     },
   };
 }

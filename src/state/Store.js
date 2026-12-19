@@ -185,6 +185,7 @@ function createDefaultState() {
     },
     dailyGiftDate: null,
     claimedMapChests: [],
+    claimedRunIds: [],
     missions: JSON.parse(JSON.stringify(DEFAULT_MISSIONS)),
     settings: {
       sound: true,
@@ -201,29 +202,44 @@ function migrateCannonId(id) {
   return CANNON_SKINS.some((c) => c.id === id) ? id : 'giza';
 }
 
-class GameStore {
-  constructor() {
+function createMemoryStorage() {
+  const map = new Map();
+  return {
+    getItem: (k) => (map.has(k) ? map.get(k) : null),
+    setItem: (k, v) => map.set(k, String(v)),
+    removeItem: (k) => map.delete(k),
+  };
+}
+
+export class GameStore {
+  constructor(customStorage = null) {
+    this.storage =
+      customStorage ||
+      (typeof globalThis !== 'undefined' && globalThis.localStorage ? globalThis.localStorage : createMemoryStorage());
+    this._runRewardCache = new Map();
     this.state = this.load();
     this.listeners = new Set();
   }
 
   load() {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_KEY);
+      const raw = this.storage.getItem(STORAGE_KEY) || this.storage.getItem(LEGACY_KEY);
       if (!raw) return createDefaultState();
       const parsed = JSON.parse(raw);
       const def = createDefaultState();
 
-      const ownedCannons = Array.isArray(parsed.ownedCannons) && parsed.ownedCannons.length > 0
-        ? [...new Set(parsed.ownedCannons.map(migrateCannonId))]
-        : def.ownedCannons;
+      const ownedCannons =
+        Array.isArray(parsed.ownedCannons) && parsed.ownedCannons.length > 0
+          ? [...new Set(parsed.ownedCannons.map(migrateCannonId))]
+          : def.ownedCannons;
 
       const equippedCannon = migrateCannonId(parsed.equippedCannon || 'giza');
       if (!ownedCannons.includes(equippedCannon)) ownedCannons.push(equippedCannon);
 
-      const ownedHeroes = Array.isArray(parsed.ownedHeroes) && parsed.ownedHeroes.length > 0
-        ? parsed.ownedHeroes.filter((id) => HERO_CATALOG.some((h) => h.id === id))
-        : def.ownedHeroes;
+      const ownedHeroes =
+        Array.isArray(parsed.ownedHeroes) && parsed.ownedHeroes.length > 0
+          ? parsed.ownedHeroes.filter((id) => HERO_CATALOG.some((h) => h.id === id))
+          : def.ownedHeroes;
       if (ownedHeroes.length === 0) ownedHeroes.push('young_pharaoh');
 
       const equippedHero = HERO_CATALOG.some((h) => h.id === parsed.equippedHero) ? parsed.equippedHero : 'young_pharaoh';
@@ -252,6 +268,7 @@ class GameStore {
         completedLevels: Array.isArray(parsed.completedLevels) ? parsed.completedLevels : [],
         claimedMapChests: Array.isArray(parsed.claimedMapChests) ? parsed.claimedMapChests : [],
         claimedMilestones: Array.isArray(parsed.claimedMilestones) ? parsed.claimedMilestones : [],
+        claimedRunIds: Array.isArray(parsed.claimedRunIds) ? parsed.claimedRunIds.slice(-32) : [],
         boatRace: parsed.boatRace && Array.isArray(parsed.boatRace.rivals) ? parsed.boatRace : def.boatRace,
         towerTrap: parsed.towerTrap ? { ...def.towerTrap, ...parsed.towerTrap } : def.towerTrap,
         missions: mergedMissions,
@@ -263,7 +280,7 @@ class GameStore {
 
   save() {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(this.state));
+      this.storage.setItem(STORAGE_KEY, JSON.stringify(this.state));
     } catch {
       // Ignore restricted storage mode
     }
@@ -568,78 +585,155 @@ class GameStore {
     return { coins, diamonds, booster, boosterQty };
   }
 
-  // ==================== LEVEL OUTCOMES ====================
-  recordLevelWin(levelNum, piecesSmashed, ballsLeft, isSuperHard, stars = 3, skillBonusCoins = 0) {
-    const loadout = this.getActiveLoadout();
-    const baseCoins = Math.round((isSuperHard ? 180 : 80) * loadout.goldMult);
-    const bonusBalls = Math.max(0, ballsLeft) * 15;
-    const skillBonus = Math.max(0, skillBonusCoins || 0);
-    const totalEarned = baseCoins + bonusBalls + skillBonus;
-
-    // Earn Nile Diamonds on EVERY win (more for 3 stars & Boss Citadels!)
-    const diamondsEarned = (isSuperHard ? 8 : 3) + (stars === 3 ? 2 : 0);
-
-    if (!this.state.completedLevels.includes(levelNum)) {
-      this.state.completedLevels.push(levelNum);
-      this.state.firstTryWins += 1;
-    }
-    const prevStars = this.state.levelStars[levelNum] || 0;
-    this.state.levelStars[levelNum] = Math.max(prevStars, stars);
-
-    if (levelNum >= this.state.currentLevel && levelNum < MAX_LEVEL) {
-      this.state.currentLevel = levelNum + 1;
+  // ==================== IDEMPOTENT LEVEL OUTCOMES ====================
+  recordLevelWin(levelNumOrOpts, piecesSmashed = 0, ballsLeft = 0, isSuperHard = false, stars = 3, skillBonusCoins = 0, runId = null) {
+    let opts;
+    if (typeof levelNumOrOpts === 'object' && levelNumOrOpts !== null) {
+      opts = levelNumOrOpts;
+    } else {
+      opts = {
+        levelNum: levelNumOrOpts,
+        piecesSmashed,
+        ballsLeft,
+        isSuperHard,
+        stars,
+        skillBonusCoins,
+        runId,
+      };
     }
 
-    this.state.coins += totalEarned;
-    this.state.diamonds += diamondsEarned;
-    this.state.streak += 1;
-    this.state.bestStreak = Math.max(this.state.bestStreak, this.state.streak);
-    const mult = this.getStreakMultiplier();
-    this.state.streakPoints = (this.state.streakPoints || 0) + 15 * mult;
-    this.state.totalSmashed += piecesSmashed;
+    const levelNum = Math.max(1, Math.floor(opts.levelNum || opts.levelId || 1));
+    const earnedStars = Math.max(1, Math.min(3, Math.floor(opts.stars || 1)));
+    const effectiveRunId = opts.runId || null;
 
-    // Advance Boat Race & Tower Trap!
-    if (this.state.boatRace && this.state.boatRace.playerWins < this.state.boatRace.targetWins) {
-      this.state.boatRace.playerWins = Math.min(this.state.boatRace.targetWins, this.state.boatRace.playerWins + 1);
-      // Randomly nudge 1 rival slightly so the race feels alive
-      const rIdx = levelNum % this.state.boatRace.rivals.length;
-      const rv = this.state.boatRace.rivals[rIdx];
-      if (rv && rv.wins < this.state.boatRace.targetWins - 1 && Math.random() < 0.45) {
-        rv.wins += 1;
+    if (!Array.isArray(this.state.claimedRunIds)) {
+      this.state.claimedRunIds = [];
+    }
+
+    // 1. Strict Per-Run Idempotency Guard: duplicate invocation for the same runId grants ZERO duplicate currency!
+    if (effectiveRunId && this.state.claimedRunIds.includes(effectiveRunId)) {
+      const cached = this._runRewardCache.get(effectiveRunId);
+      return (
+        cached || {
+          runId: effectiveRunId,
+          levelId: levelNum,
+          baseCoins: 0,
+          bonusBalls: 0,
+          skillBonus: 0,
+          totalEarned: 0,
+          diamondsEarned: 0,
+          chestBonus: 0,
+          stars: earnedStars,
+          isFirstClear: false,
+          starUpgradeDelta: 0,
+          duplicateRunRejected: true,
+          streakMult: this.getStreakMultiplier(),
+          boatWins: this.state.boatRace ? this.state.boatRace.playerWins : 0,
+          towerStep: this.state.towerTrap ? this.state.towerTrap.step : 0,
+        }
+      );
+    }
+
+    if (effectiveRunId) {
+      this.state.claimedRunIds.push(effectiveRunId);
+      if (this.state.claimedRunIds.length > 32) {
+        this.state.claimedRunIds.shift();
       }
     }
-    if (this.state.towerTrap && this.state.towerTrap.step < this.state.towerTrap.maxSteps) {
-      this.state.towerTrap.step += 1;
-      this.state.towerTrap.playersLeft = Math.max(12, Math.round(100 * Math.pow(0.76, this.state.towerTrap.step)));
-    }
 
-    this.addDailyGainPoints(45 + stars * 10);
+    // 2. First-Clear vs Star-Improvement vs Repeat-Replay Guard:
+    // Restarting, refreshing, or replaying an already-completed level can NEVER duplicate first-clear rewards!
+    const isFirstClear = !this.state.completedLevels.includes(levelNum);
+    const prevStars = this.state.levelStars[levelNum] || 0;
+    const starUpgradeDelta = Math.max(0, earnedStars - prevStars);
+    this.state.levelStars[levelNum] = Math.max(prevStars, earnedStars);
 
-    this.state.chestProgress += 1;
+    const loadout = this.getActiveLoadout();
+    let baseCoins = 0;
+    let bonusBalls = 0;
+    let skillBonus = 0;
+    let diamondsEarned = 0;
     let chestBonus = 0;
-    if (this.state.chestProgress >= 5) {
-      this.state.chestProgress = 0;
-      chestBonus = 300;
-      this.state.coins += chestBonus;
-      this.state.diamonds += 6;
+
+    if (isFirstClear) {
+      this.state.completedLevels.push(levelNum);
+      this.state.firstTryWins += 1;
+      if (levelNum >= this.state.currentLevel && levelNum < MAX_LEVEL) {
+        this.state.currentLevel = levelNum + 1;
+      }
+
+      baseCoins = Math.round((opts.isSuperHard ? 180 : 80) * loadout.goldMult);
+      bonusBalls = Math.max(0, opts.ballsLeft || 0) * 15;
+      skillBonus = Math.max(0, opts.skillBonusCoins || 0);
+      diamondsEarned = (opts.isSuperHard ? 8 : 3) + (earnedStars === 3 ? 2 : earnedStars === 2 ? 1 : 0);
+
+      this.state.streak += 1;
+      this.state.bestStreak = Math.max(this.state.bestStreak, this.state.streak);
+      const mult = this.getStreakMultiplier();
+      this.state.streakPoints = (this.state.streakPoints || 0) + 15 * mult;
+
+      if (this.state.boatRace && this.state.boatRace.playerWins < this.state.boatRace.targetWins) {
+        this.state.boatRace.playerWins = Math.min(this.state.boatRace.targetWins, this.state.boatRace.playerWins + 1);
+        const rIdx = levelNum % this.state.boatRace.rivals.length;
+        const rv = this.state.boatRace.rivals[rIdx];
+        if (rv && rv.wins < this.state.boatRace.targetWins - 1 && Math.random() < 0.45) {
+          rv.wins += 1;
+        }
+      }
+      if (this.state.towerTrap && this.state.towerTrap.step < this.state.towerTrap.maxSteps) {
+        this.state.towerTrap.step += 1;
+        this.state.towerTrap.playersLeft = Math.max(12, Math.round(100 * Math.pow(0.76, this.state.towerTrap.step)));
+      }
+
+      this.addDailyGainPoints(45 + earnedStars * 10);
+
+      this.state.chestProgress += 1;
+      if (this.state.chestProgress >= 5) {
+        this.state.chestProgress = 0;
+        chestBonus = 300;
+        this.state.coins += chestBonus;
+        this.state.diamonds += 6;
+      }
+
+      this.incrementMission('levels', 1);
+      this.incrementMission('smash', Math.max(0, opts.piecesSmashed || 0));
+    } else if (starUpgradeDelta > 0) {
+      // Replay improved star rating: award ONLY the newly earned star delta!
+      baseCoins = starUpgradeDelta * 30;
+      diamondsEarned = starUpgradeDelta;
     }
 
-    this.incrementMission('levels', 1);
-    this.incrementMission('smash', piecesSmashed);
+    const totalEarned = baseCoins + bonusBalls + skillBonus;
+    this.state.coins += totalEarned;
+    this.state.diamonds += diamondsEarned;
+    this.state.totalSmashed += Math.max(0, opts.piecesSmashed || 0);
     this.save();
 
-    return {
+    const summary = {
+      runId: effectiveRunId,
+      levelId: levelNum,
       baseCoins,
       bonusBalls,
       skillBonus,
       totalEarned,
       diamondsEarned,
       chestBonus,
-      stars,
-      streakMult: mult,
-      boatWins: this.state.boatRace.playerWins,
-      towerStep: this.state.towerTrap.step,
+      stars: earnedStars,
+      shotsUsed: opts.shotsUsed || 1,
+      mandatoryCleared: opts.mandatoryCleared || 0,
+      mandatoryTotal: opts.mandatoryTotal || 0,
+      isFirstClear,
+      starUpgradeDelta,
+      duplicateRunRejected: false,
+      streakMult: this.getStreakMultiplier(),
+      boatWins: this.state.boatRace ? this.state.boatRace.playerWins : 0,
+      towerStep: this.state.towerTrap ? this.state.towerTrap.step : 0,
     };
+
+    if (effectiveRunId) {
+      this._runRewardCache.set(effectiveRunId, summary);
+    }
+    return summary;
   }
 
   recordLevelFail(piecesSmashed) {

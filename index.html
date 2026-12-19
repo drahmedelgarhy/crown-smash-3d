@@ -617,23 +617,41 @@
         />
         <div id="webgl-container"></div>
 
-        <!-- ULTRA-CLEAN 2-ELEMENT ROYAL SMASH TOP HUD (ONLY Balls Plaque Top-Left & Crimson-Gold Gear Top-Right!) -->
+        <!-- EGYSMASH READABLE GAMEPLAY HUD (Level, Live 3-Star Meter, Mandatory Objectives, Shots & Pause) -->
         <div class="game-topbar rs-game-topbar">
           <div class="balls-counter-card rs-balls-plaque" id="balls-counter-card">
             <div class="rs-balls-pill"><span class="balls-lbl" data-i18n="orbsLbl">الكرات</span></div>
-            <div class="balls-well rs-balls-well"><span class="balls-num" id="game-balls-num">22</span></div>
+            <div class="balls-well rs-balls-well"><span class="balls-num" id="game-balls-num">6</span></div>
           </div>
 
-          <!-- Hidden legacy progress nodes kept for JS state sync without cluttering the open sky! -->
+          <div class="egy-hud-center-card" id="egysmash-hud-center">
+            <div class="egy-hud-top-row">
+              <span class="egy-hud-level" id="game-level-badge">الدور 1</span>
+              <div class="egy-hud-stars" id="egy-hud-stars" aria-label="Projected Star Rating">
+                <span class="egy-hud-star lit" id="hud-star-1">★</span>
+                <span class="egy-hud-star lit" id="hud-star-2">★</span>
+                <span class="egy-hud-star lit" id="hud-star-3">★</span>
+              </div>
+            </div>
+            <div class="egy-hud-obj-row">
+              <span class="egy-obj-crown">👑</span>
+              <span class="egy-obj-lbl" data-i18n="objectivesHudLbl">الأهداف الذهبية</span>
+              <strong class="egy-obj-count" id="hud-objectives-count">0 / 4</strong>
+            </div>
+            <div class="egy-hud-prog-track">
+              <div class="egy-hud-prog-fill" id="game-progress-fill" style="width: 0%"></div>
+            </div>
+            <div class="egy-hud-state-pill state-ready" id="hud-state-pill" data-i18n="stateReadyLbl">صوّب وأطلق</div>
+          </div>
+
+          <!-- Hidden legacy hooks preserved for backward compatibility -->
           <div class="hidden" aria-hidden="true">
-            <span id="game-level-badge"></span>
             <span id="game-left-badge"></span>
-            <div id="game-progress-fill"></div>
             <div id="game-world-sub"></div>
             <div id="tactical-orb-bar">
               <button class="tactical-chip active" data-orb="sniper"><span id="tqty-sniper">∞</span></button>
-              <button class="tactical-chip" data-orb="split"><span id="tqty-split">2</span></button>
-              <button class="tactical-chip" data-orb="heavy"><span id="tqty-heavy">2</span></button>
+              <button class="tactical-chip" data-orb="split"><span id="tqty-split">1</span></button>
+              <button class="tactical-chip" data-orb="heavy"><span id="tqty-heavy">1</span></button>
               <span id="moving-stage-pill"></span>
             </div>
           </div>
@@ -652,10 +670,35 @@
           </button>
         </div>
 
+        <!-- ADJUSTABLE LAUNCH POWER GAUGE (Touch Slider + Quick +/- Controls) -->
+        <div class="egy-power-dock" id="power-control-dock">
+          <div class="egy-power-hdr" data-i18n="powerLbl">القوة</div>
+          <div class="egy-power-pct" id="power-pct-val">78%</div>
+          <button class="egy-power-step" id="btn-power-up" type="button" aria-label="Increase launch power">+</button>
+          <div class="egy-power-track-wrap" id="power-track-wrap">
+            <div class="egy-power-fill-bar" id="power-fill-bar" style="height: 66%"></div>
+            <input
+              type="range"
+              id="launch-power-slider"
+              class="egy-power-range"
+              min="35"
+              max="100"
+              step="1"
+              value="78"
+              aria-label="Launch Power"
+            />
+          </div>
+          <button class="egy-power-step" id="btn-power-down" type="button" aria-label="Decrease launch power">−</button>
+          <div class="egy-power-tag" id="power-mode-tag" data-i18n="powerMidTag">متوازن</div>
+        </div>
+
         <div class="split-air-prompt hidden" id="split-air-prompt" data-i18n="tapToSplit"></div>
         <div class="booster-active-banner hidden" id="booster-active-banner"></div>
+        <div class="egy-cancel-aim-strip hidden" id="aim-cancel-strip" data-i18n="cancelAimStrip">
+          ✕ أفلت هنا لإلغاء الطلقة
+        </div>
 
-        <!-- 4 Corner Glossy Purple-and-Gold Booster Circles (Exact Royal Smash f_21 & f_24 Framing!) -->
+        <!-- 4 Corner Glossy Purple-and-Gold Power-Up Inventory Orbs -->
         <div class="boosters-dock left rs-boosters-dock">
           <button class="booster-btn rs-booster-orb booster-star" data-booster="star" aria-label="Star Wand">
             <img src="./assets/icons/ico_star.png" alt="Star Blast" class="booster-art-ico" />
@@ -971,6 +1014,7 @@
           </div>
           <div class="win-btn-row">
             <button class="btn-glossy-green btn-win-next" id="btn-win-next" data-i18n="nextLevelBtn"></button>
+            <button class="btn-glossy-orange btn-win-replay" id="btn-win-replay" data-i18n="replayLevelBtn"></button>
             <button class="btn-glossy-blue btn-win-home" id="btn-win-home" data-i18n="backLobbyBtn"></button>
           </div>
         </div>

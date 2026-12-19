@@ -1,0 +1,316 @@
+// Deterministic Level Lifecycle & Settle-Before-Evaluate State Machine for EGYSMASH
+
+export const LEVEL_STATES = Object.freeze({
+  LOADING: 'LOADING',
+  READY: 'READY',
+  AIMING: 'AIMING',
+  IN_FLIGHT: 'IN_FLIGHT',
+  SETTLING: 'SETTLING',
+  EVALUATING: 'EVALUATING',
+  WON: 'WON',
+  LOST: 'LOST',
+  PAUSED: 'PAUSED',
+});
+
+let globalRunSeq = 0;
+
+export function computeStarRating(shotsUsed, totalInitialShots, thresholds = null) {
+  const used = Math.max(1, Math.floor(shotsUsed || 1));
+  const total = Math.max(1, Math.floor(totalInitialShots || 1));
+  const threeMax =
+    thresholds && Number.isFinite(thresholds.three)
+      ? thresholds.three
+      : Math.max(1, Math.ceil(total * 0.5));
+  const twoMax =
+    thresholds && Number.isFinite(thresholds.two)
+      ? Math.max(threeMax, thresholds.two)
+      : Math.max(threeMax + 1, Math.ceil(total * 0.75));
+
+  if (used <= threeMax) return 3;
+  if (used <= twoMax) return 2;
+  return 1;
+}
+
+export class LevelStateMachine {
+  constructor(options = {}) {
+    this.settleHoldSec = options.settleHoldSec ?? 0.45;
+    this.maxSettleSec = options.maxSettleSec ?? 4.2;
+    this.minFlightSec = options.minFlightSec ?? 0.18;
+    this.onStateChange = options.onStateChange || null;
+    this.onWin = options.onWin || null;
+    this.onLose = options.onLose || null;
+
+    this.reset({
+      levelId: 1,
+      totalShots: 6,
+      mandatoryTotal: 1,
+      starThresholds: null,
+    });
+  }
+
+  reset({ levelId = 1, totalShots = 6, mandatoryTotal = 1, starThresholds = null } = {}) {
+    globalRunSeq += 1;
+    this.runId = `egysmash_L${levelId}_R${globalRunSeq}_${Date.now().toString(36)}`;
+    this.levelId = levelId;
+    this.initialShots = Math.max(1, Math.floor(totalShots));
+    this.shotsRemaining = this.initialShots;
+    this.shotsUsed = 0;
+    this.continueCount = 0;
+
+    this.mandatoryTotal = Math.max(1, Math.floor(mandatoryTotal));
+    this.mandatoryCleared = 0;
+    this.optionalCleared = 0;
+    this.starThresholds = starThresholds;
+
+    this.pendingDetonations = 0;
+    this.failReason = null;
+    this.outcomeEmitted = false;
+    this.starsEarned = 0;
+
+    this.state = LEVEL_STATES.LOADING;
+    this.resumeState = LEVEL_STATES.READY;
+    this.flightElapsed = 0;
+    this.settleQuietElapsed = 0;
+    this.settleTotalElapsed = 0;
+  }
+
+  markLoaded() {
+    this._transition(LEVEL_STATES.READY);
+  }
+
+  canAimOrShoot() {
+    return (
+      !this.outcomeEmitted &&
+      this.shotsRemaining > 0 &&
+      (this.state === LEVEL_STATES.READY || this.state === LEVEL_STATES.AIMING)
+    );
+  }
+
+  beginAiming() {
+    if (!this.canAimOrShoot()) return false;
+    if (this.state !== LEVEL_STATES.AIMING) {
+      this._transition(LEVEL_STATES.AIMING);
+    }
+    return true;
+  }
+
+  cancelAiming() {
+    if (this.state === LEVEL_STATES.AIMING) {
+      this._transition(LEVEL_STATES.READY);
+      return true;
+    }
+    return false;
+  }
+
+  recordShotFired({ consumeAmmo = true } = {}) {
+    if (this.outcomeEmitted || this.state === LEVEL_STATES.PAUSED) return false;
+    if (consumeAmmo) {
+      if (this.shotsRemaining <= 0) return false;
+      this.shotsRemaining -= 1;
+      this.shotsUsed += 1;
+    } else if (this.shotsUsed === 0) {
+      // Booster shots still count as at least 1 action taken so 0-shot victory is impossible
+      this.shotsUsed += 1;
+    }
+
+    this.flightElapsed = 0;
+    this.settleQuietElapsed = 0;
+    this.settleTotalElapsed = 0;
+    this._transition(LEVEL_STATES.IN_FLIGHT);
+    return true;
+  }
+
+  registerObjectiveCleared({ isMandatory = true } = {}) {
+    if (this.outcomeEmitted) return;
+    if (isMandatory) {
+      this.mandatoryCleared = Math.min(this.mandatoryTotal, this.mandatoryCleared + 1);
+    } else {
+      this.optionalCleared += 1;
+    }
+    // If an external hazard/collapse clears an objective while READY, wait for settle before evaluating
+    if (this.state === LEVEL_STATES.READY && this.shotsUsed > 0) {
+      this.settleQuietElapsed = 0;
+      this.settleTotalElapsed = 0;
+      this._transition(LEVEL_STATES.SETTLING);
+    }
+  }
+
+  registerPendingDetonation(delta) {
+    this.pendingDetonations = Math.max(0, this.pendingDetonations + delta);
+    if (this.pendingDetonations > 0 && this.state === LEVEL_STATES.SETTLING) {
+      this.settleQuietElapsed = 0;
+    }
+  }
+
+  registerFailCondition(reason = 'relic') {
+    if (this.outcomeEmitted || this.failReason) return;
+    this.failReason = reason;
+    if (this.state === LEVEL_STATES.READY || this.state === LEVEL_STATES.AIMING) {
+      this._transition(LEVEL_STATES.SETTLING);
+    }
+  }
+
+  setPaused(paused) {
+    if (this.outcomeEmitted) return;
+    if (paused && this.state !== LEVEL_STATES.PAUSED) {
+      this.resumeState = this.state === LEVEL_STATES.AIMING ? LEVEL_STATES.READY : this.state;
+      this._transition(LEVEL_STATES.PAUSED);
+    } else if (!paused && this.state === LEVEL_STATES.PAUSED) {
+      this._transition(this.resumeState || LEVEL_STATES.READY);
+    }
+  }
+
+  grantContinueShots(extraShots = 3) {
+    if (this.state !== LEVEL_STATES.LOST || this.failReason === 'relic') return false;
+    const add = Math.max(1, Math.floor(extraShots));
+    this.shotsRemaining += add;
+    this.continueCount += 1;
+    this.outcomeEmitted = false;
+    this.failReason = null;
+    this.settleQuietElapsed = 0;
+    this.settleTotalElapsed = 0;
+    this._transition(LEVEL_STATES.READY);
+    return true;
+  }
+
+  getProjectedStars() {
+    // Project stars assuming player finishes on current or next shot
+    const effectiveShots = Math.max(1, this.shotsUsed + (this.state === LEVEL_STATES.READY || this.state === LEVEL_STATES.AIMING ? 1 : 0));
+    const stars = computeStarRating(effectiveShots, this.initialShots, this.starThresholds);
+    return this.continueCount > 0 ? Math.min(2, stars) : stars;
+  }
+
+  /**
+   * Step the deterministic state machine every simulation frame.
+   * @param {number} dt Frame delta in seconds
+   * @param {object} simStatus
+   * @param {number} simStatus.activeProjectiles Count of projectiles still flying or rolling actively
+   * @param {boolean} simStatus.anyBodyMoving True if any un-cleared dynamic target body exceeds settle velocity thresholds
+   * @param {boolean} simStatus.rapidFireActive True if timed rapid-fire booster window is still active
+   */
+  step(dt, { activeProjectiles = 0, anyBodyMoving = false, rapidFireActive = false } = {}) {
+    if (
+      dt <= 0 ||
+      this.state === LEVEL_STATES.PAUSED ||
+      this.state === LEVEL_STATES.LOADING ||
+      this.state === LEVEL_STATES.WON ||
+      this.state === LEVEL_STATES.LOST
+    ) {
+      return this.state;
+    }
+
+    if (this.state === LEVEL_STATES.IN_FLIGHT) {
+      this.flightElapsed += dt;
+      const projectilesDone = activeProjectiles === 0 && !rapidFireActive;
+      if (this.flightElapsed >= this.minFlightSec && projectilesDone && this.pendingDetonations === 0) {
+        this.settleQuietElapsed = 0;
+        this.settleTotalElapsed = 0;
+        this._transition(LEVEL_STATES.SETTLING);
+      }
+      return this.state;
+    }
+
+    if (this.state === LEVEL_STATES.SETTLING) {
+      // If a delayed multi-shot or rapid-fire projectile launched during settle, return to IN_FLIGHT
+      if (activeProjectiles > 0 || rapidFireActive) {
+        this._transition(LEVEL_STATES.IN_FLIGHT);
+        return this.state;
+      }
+
+      this.settleTotalElapsed += dt;
+
+      if (!anyBodyMoving && this.pendingDetonations === 0) {
+        this.settleQuietElapsed += dt;
+      } else {
+        this.settleQuietElapsed = 0;
+      }
+
+      const settledCleanly = this.settleQuietElapsed >= this.settleHoldSec;
+      const hitWatchdog = this.settleTotalElapsed >= this.maxSettleSec && this.pendingDetonations === 0;
+
+      if (settledCleanly || hitWatchdog) {
+        this._evaluateOutcome();
+      }
+    }
+
+    return this.state;
+  }
+
+  _evaluateOutcome() {
+    if (this.outcomeEmitted) return;
+    this._transition(LEVEL_STATES.EVALUATING);
+
+    // 1. Fail conditions take highest priority (e.g. Sacred Relic dropped in Protect mode)
+    if (this.failReason) {
+      this.outcomeEmitted = true;
+      this._transition(LEVEL_STATES.LOST);
+      if (this.onLose) {
+        this.onLose({
+          runId: this.runId,
+          levelId: this.levelId,
+          reason: this.failReason,
+          shotsUsed: this.shotsUsed,
+          shotsRemaining: this.shotsRemaining,
+          mandatoryCleared: this.mandatoryCleared,
+          mandatoryTotal: this.mandatoryTotal,
+          remaining: Math.max(0, this.mandatoryTotal - this.mandatoryCleared),
+        });
+      }
+      return;
+    }
+
+    // 2. Victory requires at least 1 shot fired AND 100% of mandatory objectives completed after settle
+    if (this.shotsUsed >= 1 && this.mandatoryCleared >= this.mandatoryTotal) {
+      this.outcomeEmitted = true;
+      const rawStars = computeStarRating(this.shotsUsed, this.initialShots, this.starThresholds);
+      this.starsEarned = this.continueCount > 0 ? Math.min(2, rawStars) : rawStars;
+      this._transition(LEVEL_STATES.WON);
+      if (this.onWin) {
+        this.onWin({
+          runId: this.runId,
+          levelId: this.levelId,
+          stars: this.starsEarned,
+          shotsUsed: this.shotsUsed,
+          shotsRemaining: this.shotsRemaining,
+          mandatoryCleared: this.mandatoryCleared,
+          mandatoryTotal: this.mandatoryTotal,
+          optionalCleared: this.optionalCleared,
+          continueCount: this.continueCount,
+        });
+      }
+      return;
+    }
+
+    // 3. Defeat if all shots exhausted and mandatory objectives remain incomplete
+    if (this.shotsRemaining <= 0) {
+      this.outcomeEmitted = true;
+      this.failReason = 'orbs';
+      this._transition(LEVEL_STATES.LOST);
+      if (this.onLose) {
+        this.onLose({
+          runId: this.runId,
+          levelId: this.levelId,
+          reason: 'orbs',
+          shotsUsed: this.shotsUsed,
+          shotsRemaining: 0,
+          mandatoryCleared: this.mandatoryCleared,
+          mandatoryTotal: this.mandatoryTotal,
+          remaining: Math.max(0, this.mandatoryTotal - this.mandatoryCleared),
+        });
+      }
+      return;
+    }
+
+    // 4. Otherwise return cleanly to READY for the player's next shot
+    this._transition(LEVEL_STATES.READY);
+  }
+
+  _transition(nextState) {
+    if (this.state === nextState) return;
+    const prev = this.state;
+    this.state = nextState;
+    if (this.onStateChange) {
+      this.onStateChange(nextState, prev);
+    }
+  }
+}

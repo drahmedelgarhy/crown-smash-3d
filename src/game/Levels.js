@@ -289,11 +289,10 @@ function buildMegaCitadel(lv, ch, prof) {
     pieces.push({ kind: 'canister', x: 0.78, y: 3.57 + 0.34, z: -0.48, radius: 0.31, height: 0.66, color: 'yellow' });
   }
 
-  // Hidden Inner TNT shielded by front candy jars!
-  pieces.push({ kind: 'tnt', x: 0, y: 0.44, z: -0.02, radius: 0.36, height: 0.84 });
-  pieces.push({ kind: 'canister', x: -0.36, y: 0.34, z: 0.62, radius: 0.31, height: 0.66, color: 'orange' });
-  pieces.push({ kind: 'canister', x: 0.36, y: 0.34, z: 0.62, radius: 0.31, height: 0.66, color: 'orange' });
-  pieces.push({ kind: 'canister', x: 0, y: 1.02, z: 0.62, radius: 0.31, height: 0.66, color: 'red' });
+  // Hidden Inner TNT shielded by heavy Pharaoh Stone guard wall (prevents 1-shot center auto-wipe!)
+  pieces.push({ kind: 'tnt', x: 0, y: 0.44, z: -0.18, radius: 0.36, height: 0.84 });
+  addCobaltStone(pieces, 0, 0, 0.62, 1.38, 0.96, 0.58, stoneHp);
+  pieces.push({ kind: 'canister', x: 0, y: 1.32, z: 0.62, radius: 0.31, height: 0.66, color: 'red' });
 
   // Front Staggered Wing Towers (Yellow/Blue/Red/Magenta + Rubber Bumpers on Lv 21+!)
   const wingXs = wide ? [-2.55, -1.85, 1.85, 2.55] : [-2.1, -1.42, 1.42, 2.1];
@@ -355,34 +354,206 @@ function buildSignatureLevel(lv) {
   const prof = computeDifficultyProfile(lv);
   const rng = makeRng(lv * 313);
 
-  // LEVEL 1 — Dense 7-Column Frosted Ice, Royal Purple Drum & Honey Jar Candy Wall (inspired by f_21!)
+  // LEVEL 1 — MILESTONE 1 BENCHMARK PUZZLE: "Giza Courtyard — Twin Pharaoh Shrines"
+  // Multi-structure, multi-material physics destruction puzzle (Wood, Stone, Gold, Glass, Explosive):
+  // - West Shrine: Brittle Nile Glass pillar + Heavy Stone pillar supporting Acacia Wood lintel & 2 Mandatory Golden Targets.
+  // - East Shrine (separated by 3.30m center gap): Front Heavy Stone cover wall shielding a Pharaoh Explosive Barrel
+  //   beneath an Acacia Wood vault holding 2 Mandatory Golden Targets + 1 Optional Bonus Gift Chest.
+  // Cannot be cleared in 1 normal shot; rewards aiming precision, adjustable launch power (lobbing over stone cover),
+  // structural collapse, and controlled chain reactions!
   if (lv === 1) {
-    const pieces = [];
-    const xs = [-2.22, -1.48, -0.74, 0, 0.74, 1.48, 2.22];
-    // Row 0: Glowing Frosted Cyan Ice Base (1 shot triggers a huge avalanche!)
-    xs.forEach((x) => addIceBlock(pieces, x, 0, 0, 0.72, 0.68, 0.72));
-    // Row 1: Vibrant Royal Purple Ankh/Fleur Drums with Gold Trim
-    xs.forEach((x) => addRoyalDrum(pieces, x, 0.69, 0, 0.34, 0.66, 'purpleFleur'));
-    // Row 2: Glossy Honey-Gold Striped-Lid Candy Jars + Center Royal Purple Drums
-    xs.forEach((x, i) => {
-      if (i === 3) addRoyalDrum(pieces, x, 1.36, 0, 0.34, 0.66, 'purpleFleur');
-      else pieces.push({ kind: 'canister', x, y: 1.36 + 0.33, z: 0, radius: 0.33, height: 0.66, color: i % 2 === 0 ? 'yellow' : 'orange' });
-    });
-    // Row 3: Asymmetric Stepped Royal Towers (Blue Crown Drums + Honey Jars)
-    [-2.22, -1.48, -0.74, 0.74, 1.48, 2.22].forEach((x, i) => {
-      if (i === 1 || i === 4) addRoyalDrum(pieces, x, 2.03, 0, 0.34, 0.66, 'blueCrown');
-      else if (i === 2 || i === 3) addRoyalDrum(pieces, x, 2.03, 0, 0.34, 0.66, 'purpleFleur');
-      else pieces.push({ kind: 'canister', x, y: 2.03 + 0.33, z: 0, radius: 0.33, height: 0.66, color: 'yellow' });
-    });
-    // Row 4: Crown Summit + Interactive Golden Gift Box!
-    addRoyalDrum(pieces, -1.48, 2.7, 0, 0.34, 0.66, 'blueCrown');
-    addRoyalDrum(pieces, -0.74, 2.7, 0, 0.34, 0.66, 'blueCrown');
-    addGiftBox(pieces, 1.48, 2.7, 0, 0.68);
+    const pieces = [
+      // === WEST SHRINE (x = -1.68): Cantilevered Structural Instability (Glass vs Stone + Wood Lintel) ===
+      {
+        kind: 'glassBlock',
+        material: 'glass',
+        isMandatory: false,
+        x: -2.22,
+        y: 0.482,
+        z: 0,
+        w: 0.62,
+        h: 0.96,
+        d: 0.68,
+        glassColor: 'sapphire',
+      },
+      {
+        kind: 'pharaohStone',
+        material: 'stone',
+        isMandatory: false,
+        x: -1.04,
+        y: 0.482,
+        z: 0,
+        w: 0.64,
+        h: 0.96,
+        d: 0.68,
+        hp: 3,
+      },
+      {
+        kind: 'woodBeam',
+        material: 'wood',
+        isMandatory: false,
+        x: -1.68,
+        y: 1.124,
+        z: 0,
+        w: 1.88,
+        h: 0.32,
+        d: 0.72,
+        hp: 2,
+      },
+      // Mandatory Golden Target #1 (perched on outer cantilever over glass leg -> slides off west ledge when glass shatters!)
+      {
+        kind: 'goldTarget',
+        material: 'gold',
+        isMandatory: true,
+        x: -2.24,
+        y: 1.606,
+        z: 0,
+        w: 0.6,
+        h: 0.64,
+        d: 0.6,
+      },
+      // Upper Acacia wood column + Mandatory Golden Scarab Target #2 (left of stone fulcrum so collapse hurls & shatters it!)
+      {
+        kind: 'woodBeam',
+        material: 'wood',
+        isMandatory: false,
+        x: -1.62,
+        y: 1.646,
+        z: 0,
+        w: 0.52,
+        h: 0.72,
+        d: 0.56,
+        hp: 2,
+      },
+      {
+        kind: 'scarabTarget',
+        material: 'gold',
+        isMandatory: true,
+        x: -1.64,
+        y: 2.37,
+        z: 0,
+        radius: 0.36,
+      },
+
+      // === EAST SHRINE (x = +1.65): Adjustable Power Lobbing Over Heavy Stone Cover + Explosive Chain Reaction ===
+      // Heavy Front Carved Stone Kneewall (absorbs flat 75-100% shots; 35-47% mortar lob arcs cleanly over it!)
+      {
+        kind: 'pharaohStone',
+        material: 'stone',
+        isMandatory: false,
+        mass: 14.0,
+        x: 1.65,
+        y: 0.232,
+        z: 0.74,
+        w: 1.54,
+        h: 0.46,
+        d: 0.56,
+        hp: 3,
+      },
+      // Protected Pharaoh Explosive Barrel tucked behind the stone kneewall
+      {
+        kind: 'tnt',
+        material: 'explosive',
+        isMandatory: false,
+        x: 1.65,
+        y: 0.462,
+        z: -0.14,
+        radius: 0.36,
+        height: 0.92,
+      },
+      // Twin Acacia Wood Vault Columns & Upper Lintel behind the barrel
+      {
+        kind: 'woodBeam',
+        material: 'wood',
+        isMandatory: false,
+        x: 0.98,
+        y: 0.582,
+        z: -0.44,
+        w: 0.52,
+        h: 1.16,
+        d: 0.62,
+        hp: 2,
+      },
+      {
+        kind: 'woodBeam',
+        material: 'wood',
+        isMandatory: false,
+        x: 2.32,
+        y: 0.582,
+        z: -0.44,
+        w: 0.52,
+        h: 1.16,
+        d: 0.62,
+        hp: 2,
+      },
+      {
+        kind: 'woodBeam',
+        material: 'wood',
+        isMandatory: false,
+        x: 1.65,
+        y: 1.324,
+        z: -0.44,
+        w: 1.94,
+        h: 0.32,
+        d: 0.66,
+        hp: 2,
+      },
+      // Mandatory Golden Targets #3 & #4 + Optional Bonus Treasure Chest on East Vault Roof
+      {
+        kind: 'goldTarget',
+        material: 'gold',
+        isMandatory: true,
+        x: 1.08,
+        y: 1.806,
+        z: -0.44,
+        w: 0.6,
+        h: 0.64,
+        d: 0.6,
+      },
+      {
+        kind: 'giftBox',
+        material: 'wood',
+        isMandatory: false,
+        x: 1.65,
+        y: 1.796,
+        z: -0.44,
+        size: 0.58,
+      },
+      {
+        kind: 'goldTarget',
+        material: 'gold',
+        isMandatory: true,
+        x: 2.22,
+        y: 1.806,
+        z: -0.44,
+        w: 0.6,
+        h: 0.64,
+        d: 0.6,
+      },
+    ];
+
     return {
-      id: 1, mode: 'clear', balls: 12, tactical: { split: 2, ricochet: 1, heavy: 2 },
-      ...ch, unlock: getCycleUnlock(1), difficulty: 'easy', superHard: false, stageWidth: 5.5, hasMovingStage: false,
-      tables: [{ x: 0, y: 0, z: 0, width: 5.5, depth: 2.35, doubleDeck: false, tableTheme: 'wood' }],
-      staticWalls: [], obstacles: [], portals: [], seesaws: [], pieces,
+      id: 1,
+      titleKey: 'lv1TitleGizaShrines',
+      mode: 'objectives',
+      balls: 6,
+      starThresholds: { three: 3, two: 4 },
+      tactical: { split: 1, ricochet: 0, heavy: 1 },
+      ...ch,
+      unlock: getCycleUnlock(1),
+      difficulty: 'easy',
+      superHard: false,
+      stageWidth: 5.8,
+      hasMovingStage: false,
+      tables: [
+        { x: -1.62, y: 0, z: 0, width: 2.16, depth: 1.95, doubleDeck: false, tableTheme: 'wood' },
+        { x: 1.65, y: 0, z: 0.08, width: 2.34, depth: 2.25, doubleDeck: false, tableTheme: 'wood' },
+      ],
+      staticWalls: [],
+      obstacles: [],
+      portals: [],
+      seesaws: [],
+      pieces,
     };
   }
 
@@ -498,11 +669,11 @@ function buildSignatureLevel(lv) {
     };
   }
 
-  // LEVEL 5 (HARD — Swinging Royal Hammer + Hidden TNT & Embossed Crown Fortress!)
+  // LEVEL 5 (HARD — Swinging Royal Hammer + Shielded Inner TNT & Embossed Crown Fortress!)
   if (lv === 5) {
     const pieces = [];
     [-1.48, -0.74, 0, 0.74, 1.48].forEach((x, idx) => {
-      if (idx === 2) pieces.push({ kind: 'tnt', x: 0, y: 0.44, z: 0.46, radius: 0.38, height: 0.84 });
+      if (idx === 2) addCobaltStone(pieces, 0, 0, 0.46, 0.74, 0.74, 0.7, 2);
       else addCrownCube(pieces, x, 0, 0.46, 0.72, 0.72, 0.7, idx % 2 === 0 ? 'orange' : 'blue', 2);
     });
     [-1.48, -0.74, 0.74, 1.48].forEach((x) => {
