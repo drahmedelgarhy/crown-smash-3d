@@ -10,6 +10,7 @@
 //                                           and automated logarithmic difficulty AI up to Level 1,000,000!
 
 import { getEnvironmentForLevel } from './ArenaEnvironments.js';
+import { getHandcraftedLevel } from './HandcraftedLevels.js';
 
 export const MAX_LEVEL = 1000000;
 
@@ -538,9 +539,13 @@ function buildSignatureLevel(lv) {
     return {
       id: 1,
       titleKey: 'lv1TitleGizaShrines',
+      environmentId: 'giza_courtyard',
+      difficultyCategory: 'NORMAL',
+      objectiveType: 'destroy',
       mode: 'objectives',
       balls: 6,
       starThresholds: { three: 3, two: 4 },
+      rewards: { coins: 150, diamonds: 0, xp: 40 },
       tactical: { split: 1, ricochet: 0, heavy: 1 },
       ...ch,
       unlock: getCycleUnlock(1),
@@ -557,6 +562,10 @@ function buildSignatureLevel(lv) {
       portals: [],
       seesaws: [],
       pieces,
+      intendedSolution: [
+        { x: -2.22, y: 0.48, z: 0, power: 0.92 },
+        { x: 1.65, y: 0.46, z: -0.14, power: 0.4 },
+      ],
     };
   }
 
@@ -607,13 +616,17 @@ function buildSignatureLevel(lv) {
     return {
       id: 86,
       titleKey: 'lv86TitleGrandTemple',
+      environmentId: 'grand_temple',
+      difficultyCategory: 'HARD',
+      objectiveType: 'destroy',
       mode: 'objectives',
       balls: 10,
       starThresholds: { three: 4, two: 7 },
+      rewards: { coins: 420, diamonds: 3, xp: 110 },
       tactical: { split: 2, ricochet: 1, heavy: 2 },
       ...ch,
       bg: './assets/egy_arena_v2_sunset.jpg',
-      worldKey: 'worldGiza',
+      worldKey: 'arenaGrandTemple',
       theme: 'karnak',
       cameraPreset: 'grandTemple',
       unlock: getCycleUnlock(86),
@@ -629,7 +642,27 @@ function buildSignatureLevel(lv) {
       portals: [],
       seesaws: [],
       pieces,
+      intendedSolution: [
+        { x: -2.28, y: 1.02, z: zBase, power: 0.94 },
+        { x: -2.28, y: 2.7, z: zBase, power: 0.94 },
+        { x: -1.36, y: 0.36, z: zBase, power: 0.94 },
+        { x: -1.36, y: 2.48, z: zBase, power: 0.94 },
+        { x: 0, y: 0.42, z: zBase, power: 0.94 },
+        { x: 0, y: 1.72, z: zBase, power: 0.94 },
+        { x: 0, y: 3.04, z: zBase, power: 0.94 },
+        { x: 1.36, y: 0.36, z: zBase, power: 0.94 },
+        { x: 1.36, y: 2.48, z: zBase, power: 0.94 },
+        { x: 2.28, y: 1.02, z: zBase, power: 0.94 },
+      ],
     };
+  }
+
+  // MILESTONE 4: Handcrafted, physics-validated Levels 2–20 spanning all 7 Egyptian arenas & 7 objective types!
+  if (lv >= 2 && lv <= 20) {
+    const hc = getHandcraftedLevel(lv);
+    if (hc) {
+      return { ...hc, unlock: getCycleUnlock(lv) };
+    }
   }
 
   // LEVEL 2 — Staggered Twin Pedestal Tables: Cobalt & Gold Domino Skyscrapers + Crystal Clear Glass (inspired by f_24!)
