@@ -1456,6 +1456,134 @@ export class GameStore {
     this.save();
     return { ok: true, zone, currency: cur, cost };
   }
+
+  // ==================== UNIFIED HEARTS & REGENERATION SYSTEM ====================
+  syncHeartRegen(nowMs = Date.now()) {
+    const maxHearts = 5;
+    const regenMs = 30 * 60 * 1000; // 30 minutes per heart
+    let lives = Number.isFinite(Number(this.state.lives)) ? Math.max(0, Math.min(maxHearts, Math.floor(this.state.lives))) : maxHearts;
+    let updatedAt = Number.isFinite(Number(this.state.livesUpdatedAt)) ? Number(this.state.livesUpdatedAt) : nowMs;
+    let changed = false;
+
+    if (lives < maxHearts && nowMs > updatedAt) {
+      const gained = Math.floor((nowMs - updatedAt) / regenMs);
+      if (gained > 0) {
+        lives = Math.min(maxHearts, lives + gained);
+        updatedAt = lives >= maxHearts ? nowMs : updatedAt + gained * regenMs;
+        this.state.lives = lives;
+        this.state.livesUpdatedAt = updatedAt;
+        changed = true;
+      }
+    } else if (lives >= maxHearts && this.state.livesUpdatedAt !== nowMs) {
+      this.state.lives = maxHearts;
+      this.state.livesUpdatedAt = nowMs;
+    }
+    if (changed) this.save();
+    return lives;
+  }
+
+  getHeartStatus(nowMs = Date.now()) {
+    const max = 5;
+    const regenSec = 30 * 60;
+    const current = this.syncHeartRegen(nowMs);
+    const infUntil = Number(this.state.infiniteLivesUntil) || 0;
+    const infiniteRemainingSec = Math.max(0, Math.ceil((infUntil - nowMs) / 1000));
+    const isInfinite = infiniteRemainingSec > 0;
+    const isFull = current >= max;
+    let nextRegenSec = 0;
+    if (!isFull && !isInfinite) {
+      const updatedAt = Number(this.state.livesUpdatedAt) || nowMs;
+      const elapsedSec = Math.max(0, Math.floor((nowMs - updatedAt) / 1000));
+      nextRegenSec = Math.max(1, regenSec - (elapsedSec % regenSec));
+    }
+
+    const fmtMMSS = (sec) => {
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    };
+    const fmtDuration = (sec) => {
+      if (sec >= 3600) {
+        const h = Math.floor(sec / 3600);
+        const m = Math.floor((sec % 3600) / 60);
+        return `${h}h ${String(m).padStart(2, '0')}m`;
+      }
+      return fmtMMSS(sec);
+    };
+
+    return {
+      current,
+      max,
+      isFull,
+      isInfinite,
+      infiniteRemainingSec,
+      nextRegenSec,
+      formattedTimer: isInfinite ? fmtDuration(infiniteRemainingSec) : !isFull ? fmtMMSS(nextRegenSec) : '',
+    };
+  }
+
+  grantInfiniteHearts(minutes = 60, nowMs = Date.now()) {
+    const addMs = Math.max(1, Number(minutes) || 60) * 60 * 1000;
+    const base = Math.max(nowMs, Number(this.state.infiniteLivesUntil) || 0);
+    this.state.infiniteLivesUntil = base + addMs;
+    this.state.lives = 5;
+    this.state.livesUpdatedAt = nowMs;
+    this.save();
+    return this.getHeartStatus(nowMs);
+  }
+
+  refillHeartsWithGold(cost = 250, nowMs = Date.now()) {
+    const status = this.getHeartStatus(nowMs);
+    if (status.isFull || status.isInfinite) {
+      return { ok: false, reason: 'already_full', status };
+    }
+    if (!this.spendCoins(cost)) {
+      return { ok: false, reason: 'insufficient_gold', cost, status };
+    }
+    this.state.lives = 5;
+    this.state.livesUpdatedAt = nowMs;
+    this._recordLedger('hearts_refill', -cost, 0);
+    this.save();
+    return { ok: true, status: this.getHeartStatus(nowMs) };
+  }
+
+  // ==================== INTERACTIVE GOLDEN STREAK WHEEL SPIN ====================
+  canFreeWheelSpin() {
+    const today = new Date().toISOString().slice(0, 10);
+    return this.state.wheelSpinDate !== today;
+  }
+
+  claimWheelSpinReward(prize, goldCost = 0) {
+    if (!prize) return { ok: false, reason: 'invalid_prize' };
+    const isFree = this.canFreeWheelSpin();
+    if (!isFree && goldCost > 0) {
+      if (!this.spendCoins(goldCost)) {
+        return { ok: false, reason: 'insufficient_gold', cost: goldCost };
+      }
+      this._recordLedger('wheel_spin_fee', -goldCost, 0);
+    }
+    if (isFree) {
+      this.state.wheelSpinDate = new Date().toISOString().slice(0, 10);
+    }
+    let coinsAward = 0;
+    let diamondsAward = 0;
+    if (prize.kind === 'coins') {
+      coinsAward = Math.max(0, Math.floor(prize.amount || 0));
+      this.state.coins += coinsAward;
+    } else if (prize.kind === 'diamonds') {
+      diamondsAward = Math.max(0, Math.floor(prize.amount || 0));
+      this.state.diamonds += diamondsAward;
+    } else if (prize.kind === 'booster' && prize.booster) {
+      this.state.boosters[prize.booster] = (this.state.boosters[prize.booster] || 0) + (prize.amount || 1);
+    } else if (prize.kind === 'points') {
+      this.state.streakPoints = (this.state.streakPoints || 0) + (prize.amount || 50);
+    }
+    if (coinsAward || diamondsAward) {
+      this._recordLedger('golden_wheel_win', coinsAward, diamondsAward);
+    }
+    this.save();
+    return { ok: true, isFree, coinsAward, diamondsAward, prize };
+  }
 }
 
 export const store = new GameStore();

@@ -64,10 +64,62 @@ export class CityAssetFactory {
     // 1. Sunlit Egyptian City Ground (1024x1024 world map covering [-26..+26] x [-26..+26])
     this.groundTex = this._makeGroundTexture();
     this.sandstoneTex = this._makeSandstoneTexture();
+    this.palaceDoorTex = this._makePalaceDoorTexture();
     this.awningBlueTex = this._makeStripedTexture('#1855d6', '#ffd644');
     this.awningPurpleTex = this._makeStripedTexture('#7928ca', '#fff4df');
     this.waterTex = this._makeWaterTexture();
     this.shadowDiscTex = this._makeShadowDiscTexture();
+  }
+
+  _makePalaceDoorTexture() {
+    const c = makeCanvas(256, 256);
+    if (!c) return null;
+    const ctx = c.getContext('2d');
+    // Royal Lapis arch surround
+    ctx.fillStyle = '#123ea8';
+    ctx.fillRect(0, 0, 256, 256);
+    // Warm carved gold arch frame
+    ctx.fillStyle = '#ffd542';
+    ctx.beginPath();
+    ctx.arc(128, 92, 92, Math.PI, 0);
+    ctx.lineTo(220, 256);
+    ctx.lineTo(36, 256);
+    ctx.closePath();
+    ctx.fill();
+    // Rich inlaid cedar/mahogany double doors
+    const dg = ctx.createLinearGradient(48, 0, 208, 256);
+    dg.addColorStop(0, '#7c3f18');
+    dg.addColorStop(0.5, '#59290d');
+    dg.addColorStop(1, '#3e1a07');
+    ctx.fillStyle = dg;
+    ctx.beginPath();
+    ctx.arc(128, 96, 78, Math.PI, 0);
+    ctx.lineTo(206, 256);
+    ctx.lineTo(50, 256);
+    ctx.closePath();
+    ctx.fill();
+    // Center seam + gilded panels + lion ring knockers
+    ctx.strokeStyle = '#ffd542';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(128, 20);
+    ctx.lineTo(128, 256);
+    ctx.stroke();
+    ctx.strokeRect(64, 108, 50, 128);
+    ctx.strokeRect(142, 108, 50, 128);
+    [104, 152].forEach((kx) => {
+      ctx.beginPath();
+      ctx.arc(kx, 166, 10, 0, Math.PI * 2);
+      ctx.stroke();
+    });
+    // Winged sun emblem in arch tympanum
+    ctx.fillStyle = '#ffe066';
+    ctx.beginPath();
+    ctx.arc(128, 66, 16, 0, Math.PI * 2);
+    ctx.fill();
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
   }
 
   _makeGroundTexture() {
@@ -325,7 +377,73 @@ export class CityAssetFactory {
       invalidRing: new THREE.MeshBasicMaterial({ color: 0xff3b52, transparent: true, opacity: 0.62, side: THREE.DoubleSide, depthWrite: false }),
       interactRing: new THREE.MeshBasicMaterial({ color: 0xffdf4d, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false }),
       lockedFog: new THREE.MeshBasicMaterial({ color: 0xffe49c, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false }),
-      windowGlow: new THREE.MeshPhongMaterial({ color: 0xffe896, emissive: 0xffb300, emissiveIntensity: 0.25, shininess: 90 }),
+      windowGlow: new THREE.MeshPhongMaterial({ color: 0xffe896, emissive: 0xffb300, emissiveIntensity: 0.35, shininess: 90 }),
+      palaceDoor: new THREE.MeshPhongMaterial({ map: this.palaceDoorTex, color: 0xffffff, specular: 0xffe29c, shininess: 48 }),
+      marble: new THREE.MeshPhongMaterial({ color: 0xfff7e6, specular: 0xffffff, shininess: 72 }),
+      terracotta: new THREE.MeshPhongMaterial({ color: 0xc95e36, specular: 0xffc6a8, shininess: 22 }),
+    };
+  }
+
+  createSkyDome() {
+    const grp = new THREE.Group();
+    grp.name = 'citySkyDome';
+
+    const makeSkyTex = (topHex, midHex, botHex, stars = false) => {
+      const c = makeCanvas(64, 256);
+      if (!c) return null;
+      const ctx = c.getContext('2d');
+      const g = ctx.createLinearGradient(0, 0, 0, 256);
+      g.addColorStop(0, topHex);
+      g.addColorStop(0.55, midHex);
+      g.addColorStop(1, botHex);
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 64, 256);
+      if (stars) {
+        ctx.fillStyle = '#fff9d6';
+        for (let i = 0; i < 42; i++) {
+          const sx = (i * 29) % 62 + 1;
+          const sy = (i * 19) % 128 + 8;
+          ctx.fillRect(sx, sy, (i % 3 === 0) ? 2 : 1, (i % 3 === 0) ? 2 : 1);
+        }
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    };
+
+    const skyTexDay = makeSkyTex('#1d7bf2', '#70c8ff', '#fff0c8', false);
+    const skyTexSunset = makeSkyTex('#2c1d6b', '#d95d57', '#ffcb77', false);
+    const skyTexNight = makeSkyTex('#050b24', '#0e225c', '#203c7a', true);
+
+    const skyMat = new THREE.MeshBasicMaterial({ map: skyTexDay, side: THREE.BackSide, depthWrite: false, fog: false });
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(118, 20, 14), skyMat);
+    grp.add(dome);
+
+    // Stylized floating sunlit clouds along the distant skyline
+    const cloudMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.84, fog: false });
+    const clouds = new THREE.Group();
+    const cloudAngles = [0.2, 0.95, 1.75, 2.55, 3.4, 4.3, 5.2, 5.95];
+    cloudAngles.forEach((ang, i) => {
+      const cl = new THREE.Group();
+      const dist = 76 + (i % 3) * 10;
+      cl.position.set(Math.cos(ang) * dist, 22 + (i % 3) * 6.5, Math.sin(ang) * dist);
+      cl.lookAt(0, 22, 0);
+      [[-3.2, -0.4, 2.6], [0, 0.8, 3.6], [3.5, -0.3, 2.7]].forEach(([px, py, r]) => {
+        const puff = new THREE.Mesh(new THREE.SphereGeometry(r, 9, 7), cloudMat);
+        puff.scale.set(1.45, 0.72, 0.85);
+        puff.position.set(px, py, 0);
+        cl.add(puff);
+      });
+      clouds.add(cl);
+    });
+    grp.add(clouds);
+
+    return {
+      group: grp,
+      clouds,
+      skyMat,
+      cloudMat,
+      textures: { day: skyTexDay, sunset: skyTexSunset, night: skyTexNight },
     };
   }
 
@@ -458,51 +576,90 @@ export class CityAssetFactory {
   createCentralFountain() {
     const grp = new THREE.Group();
     grp.name = 'centralLotusFountain';
-    this._addShadowDisc(grp, 2.75, 2.75);
+    this._addShadowDisc(grp, 2.95, 2.95);
 
-    const baseRim = new THREE.Mesh(new THREE.CylinderGeometry(2.45, 2.65, 0.55, 8), this.mats.sandstonePlain);
-    baseRim.position.y = 0.275;
+    // Tiered octagonal marble & carved sandstone basin
+    const lowerStep = new THREE.Mesh(new THREE.CylinderGeometry(2.75, 2.92, 0.22, 8), this.mats.marble);
+    lowerStep.position.y = 0.11;
+    grp.add(lowerStep);
+
+    const baseRim = new THREE.Mesh(new THREE.CylinderGeometry(2.48, 2.65, 0.56, 8), this.mats.sandstone);
+    baseRim.position.y = 0.42;
     grp.add(baseRim);
 
-    const blueTrim = new THREE.Mesh(new THREE.TorusGeometry(2.45, 0.12, 8, 24), this.mats.lapis);
+    const goldLip = new THREE.Mesh(new THREE.TorusGeometry(2.46, 0.11, 8, 24), this.mats.gold);
+    goldLip.rotation.x = Math.PI / 2;
+    goldLip.position.y = 0.72;
+    grp.add(goldLip);
+
+    const blueTrim = new THREE.Mesh(new THREE.TorusGeometry(2.3, 0.08, 8, 24), this.mats.lapis);
     blueTrim.rotation.x = Math.PI / 2;
-    blueTrim.position.y = 0.54;
+    blueTrim.position.y = 0.71;
     grp.add(blueTrim);
 
-    const waterDisc = new THREE.Mesh(new THREE.CylinderGeometry(2.32, 2.32, 0.06, 20), this.mats.water);
-    waterDisc.position.y = 0.565;
-    grp.add(waterDisc);
-
-    const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.85, 1.45, 10), this.mats.sandstonePlain);
-    pedestal.position.y = 0.95;
-    grp.add(pedestal);
-
-    const bowl = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 0.45, 0.45, 12), this.mats.gold);
-    bowl.position.y = 1.65;
-    grp.add(bowl);
-
-    // Blooming golden lotus petals
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2;
-      const petal = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.65, 5), this.mats.lotusPink);
-      petal.position.set(Math.cos(a) * 0.55, 1.95, Math.sin(a) * 0.55);
-      petal.rotation.z = -Math.cos(a) * 0.55;
-      petal.rotation.x = Math.sin(a) * 0.55;
-      grp.add(petal);
+    // Four carved golden lotus corner spouts around the basin
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+      const bollard = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 0.65, 8), this.mats.marble);
+      bollard.position.set(Math.cos(a) * 2.48, 0.54, Math.sin(a) * 2.48);
+      grp.add(bollard);
+      const orb = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 8), this.mats.gold);
+      orb.position.set(Math.cos(a) * 2.48, 0.94, Math.sin(a) * 2.48);
+      grp.add(orb);
     }
 
-    const jetCore = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.22, 1.5, 8), this.mats.cyanGlow);
-    jetCore.position.y = 2.45;
+    const waterDisc = new THREE.Mesh(new THREE.CylinderGeometry(2.28, 2.28, 0.06, 24), this.mats.water);
+    waterDisc.position.y = 0.68;
+    grp.add(waterDisc);
+
+    // Fluted central marble pillar + gilded double-tier chalice
+    const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.78, 1.48, 12), this.mats.marble);
+    pedestal.position.y = 1.05;
+    grp.add(pedestal);
+
+    const midBowl = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 0.52, 0.42, 16), this.mats.gold);
+    midBowl.position.y = 1.72;
+    grp.add(midBowl);
+
+    const midWater = new THREE.Mesh(new THREE.CylinderGeometry(1.12, 1.12, 0.05, 16), this.mats.water);
+    midWater.position.y = 1.94;
+    grp.add(midWater);
+
+    // Sculpted layered blooming lotus petals (inner gold + outer coral pink)
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const petal = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 6), this.mats.lotusPink);
+      petal.scale.set(0.65, 1.35, 0.32);
+      petal.position.set(Math.cos(a) * 0.68, 2.12, Math.sin(a) * 0.68);
+      petal.rotation.y = -a;
+      petal.rotation.z = -0.58;
+      grp.add(petal);
+
+      const gPetal = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), this.mats.gold);
+      gPetal.scale.set(0.55, 1.25, 0.28);
+      gPetal.position.set(Math.cos(a + 0.39) * 0.45, 2.24, Math.sin(a + 0.39) * 0.45);
+      gPetal.rotation.y = -(a + 0.39);
+      gPetal.rotation.z = -0.35;
+      grp.add(gPetal);
+    }
+
+    // Glowing enchanted sapphire fountain crystal & translucent jet spire
+    const jetCore = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.24, 1.48, 10), this.mats.cyanGlow);
+    jetCore.position.y = 2.62;
     grp.add(jetCore);
 
-    batchGroupByMaterial(grp, new Set([waterDisc, jetCore]));
-    return { group: grp, waterDisc, jetCore };
+    const finialCrystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), this.mats.cyanGlow);
+    finialCrystal.scale.set(0.85, 1.45, 0.85);
+    finialCrystal.position.y = 3.55;
+    grp.add(finialCrystal);
+
+    batchGroupByMaterial(grp, new Set([waterDisc, midWater, jetCore, finialCrystal]));
+    return { group: grp, waterDisc, jetCore, finialCrystal };
   }
 
   /**
-   * Builds GPU-instanced palm trees, courtyard lanterns, and oasis shrubs
-   * (cuts dozens of props down to just 5 InstancedMesh draw calls!).
-   * Also exports static circular collider positions for player collision!
+   * Builds GPU-instanced palm trees (with wind-sway frond mesh), warm glowing boulevard lanterns,
+   * terracotta planters, and lush oasis flowering shrubs.
    */
   createInstancedEnvironment() {
     const envGroup = new THREE.Group();
@@ -514,34 +671,35 @@ export class CityAssetFactory {
       [-16.2, -10.2], [-16.2, -1.5], [-16.2, 10.5], [-15.8, 15.8],
       [-10.8, 16.0], [-5.2, 16.0], [5.2, 16.0], [11.0, 16.0],
       [15.8, -13.5], [21.5, -13.5], [21.8, -6.5], [21.8, 6.5], [21.5, 13.5], [15.8, 13.5],
+      [-22.0, -10.5], [-22.0, 10.5], [-8.5, -22.0], [8.5, -22.0], [-8.5, 22.0], [8.5, 22.0],
     ];
 
-    const trunkGeo = new THREE.CylinderGeometry(0.16, 0.28, 3.8, 7);
-    trunkGeo.translate(0, 1.9, 0);
+    const trunkGeo = new THREE.CylinderGeometry(0.15, 0.30, 4.1, 8);
+    trunkGeo.translate(0, 2.05, 0);
     const trunkInst = new THREE.InstancedMesh(trunkGeo, this.mats.palmTrunk, palmCoords.length);
 
-    const frondGeo = new THREE.ConeGeometry(0.45, 2.35, 4);
-    frondGeo.scale(1.0, 1.0, 0.22);
-    frondGeo.rotateX(Math.PI * 0.42);
-    frondGeo.translate(0, 0, 1.05);
-    const frondsPerPalm = 6;
+    const frondGeo = new THREE.ConeGeometry(0.48, 2.55, 5);
+    frondGeo.scale(1.0, 1.0, 0.2);
+    frondGeo.rotateX(Math.PI * 0.44);
+    frondGeo.translate(0, 0, 1.15);
+    const frondsPerPalm = 7;
     const frondInst = new THREE.InstancedMesh(frondGeo, this.mats.palmLeaf, palmCoords.length * frondsPerPalm);
 
     const dummy = new THREE.Object3D();
     let fIdx = 0;
     palmCoords.forEach(([x, z], idx) => {
-      const scale = 0.88 + ((idx * 17) % 10) * 0.032;
-      const lean = ((idx % 2 === 0 ? 1 : -1) * 0.06);
+      const scale = 0.9 + ((idx * 17) % 10) * 0.032;
+      const lean = ((idx % 2 === 0 ? 1 : -1) * 0.065);
       dummy.position.set(x, 0, z);
-      dummy.rotation.set(lean, idx * 1.1, lean * 0.6);
+      dummy.rotation.set(lean, idx * 1.1, lean * 0.55);
       dummy.scale.setScalar(scale);
       dummy.updateMatrix();
       trunkInst.setMatrixAt(idx, dummy.matrix);
 
       for (let f = 0; f < frondsPerPalm; f++) {
         const ang = (f / frondsPerPalm) * Math.PI * 2 + idx * 0.4;
-        dummy.position.set(x + lean * 2.2, 3.7 * scale, z + lean * 1.4);
-        dummy.rotation.set(0.24, ang, 0);
+        dummy.position.set(x + lean * 2.3, 3.95 * scale, z + lean * 1.4);
+        dummy.rotation.set(0.24 + (f % 2) * 0.14, ang, 0);
         dummy.scale.setScalar(scale);
         dummy.updateMatrix();
         frondInst.setMatrixAt(fIdx++, dummy.matrix);
@@ -552,18 +710,21 @@ export class CityAssetFactory {
     frondInst.instanceMatrix.needsUpdate = true;
     envGroup.add(trunkInst, frondInst);
 
-    // Instanced golden boulevard lantern posts along main avenues
+    // Ornate Egyptian Boulevard Lantern Columns with glowing amber glass orbs
     const lanternCoords = [
       [-3.5, -7.2], [3.5, -7.2], [-3.5, 7.2], [3.5, 7.2],
       [-7.2, -3.3], [-7.2, 3.3], [7.2, -3.3], [7.2, 3.3],
       [-13.5, -3.3], [-13.5, 3.3], [12.5, -3.3], [12.5, 3.3],
     ];
-    const postGeo = new THREE.CylinderGeometry(0.11, 0.16, 2.2, 7);
-    postGeo.translate(0, 1.1, 0);
+    const postGeo = new THREE.CylinderGeometry(0.11, 0.19, 2.35, 8);
+    postGeo.translate(0, 1.175, 0);
     const postInst = new THREE.InstancedMesh(postGeo, this.mats.sandstoneDark, lanternCoords.length);
 
-    const lampGeo = new THREE.OctahedronGeometry(0.24, 0);
-    const lampInst = new THREE.InstancedMesh(lampGeo, this.mats.gold, lanternCoords.length);
+    const capGeo = new THREE.ConeGeometry(0.32, 0.34, 6);
+    const capInst = new THREE.InstancedMesh(capGeo, this.mats.gold, lanternCoords.length);
+
+    const lampGeo = new THREE.SphereGeometry(0.21, 10, 8);
+    const lampInst = new THREE.InstancedMesh(lampGeo, this.mats.windowGlow, lanternCoords.length);
 
     lanternCoords.forEach(([x, z], i) => {
       dummy.position.set(x, 0, z);
@@ -572,35 +733,51 @@ export class CityAssetFactory {
       dummy.updateMatrix();
       postInst.setMatrixAt(i, dummy.matrix);
 
-      dummy.position.set(x, 2.35, z);
+      dummy.position.set(x, 2.48, z);
       dummy.updateMatrix();
       lampInst.setMatrixAt(i, dummy.matrix);
+
+      dummy.position.set(x, 2.78, z);
+      dummy.updateMatrix();
+      capInst.setMatrixAt(i, dummy.matrix);
+
       staticCircles.push({ x, z, radius: 0.34 });
     });
     postInst.instanceMatrix.needsUpdate = true;
     lampInst.instanceMatrix.needsUpdate = true;
-    envGroup.add(postInst, lampInst);
+    capInst.instanceMatrix.needsUpdate = true;
+    envGroup.add(postInst, lampInst, capInst);
 
-    // Instanced lush garden shrubs framing perimeter walls
+    // Lush blooming garden shrubs + terracotta planters framing streets
     const shrubCoords = [
       [-14.5, -14.0], [-8.8, -16.8], [8.8, -16.8], [12.4, -14.0],
       [-16.8, -6.2], [-16.8, 6.2], [-14.0, 14.8], [-7.5, 16.8],
       [7.5, 16.8], [12.4, 14.5], [16.5, -11.5], [22.2, -2.5], [22.2, 2.5], [16.5, 11.5],
+      [-5.6, -4.4], [5.6, -4.4], [-5.6, 4.4], [5.6, 4.4],
     ];
     const shrubGeo = new THREE.DodecahedronGeometry(0.62, 1);
     shrubGeo.scale(1.15, 0.72, 1.15);
     const shrubInst = new THREE.InstancedMesh(shrubGeo, this.mats.bushLeaf, shrubCoords.length);
+    const bloomGeo = new THREE.SphereGeometry(0.16, 6, 6);
+    const bloomInst = new THREE.InstancedMesh(bloomGeo, this.mats.lotusPink, shrubCoords.length);
     shrubCoords.forEach(([x, z], i) => {
+      const sc = 0.85 + (i % 3) * 0.16;
       dummy.position.set(x, 0.36, z);
       dummy.rotation.set(0, i * 0.9, 0);
-      dummy.scale.setScalar(0.85 + (i % 3) * 0.16);
+      dummy.scale.setScalar(sc);
       dummy.updateMatrix();
       shrubInst.setMatrixAt(i, dummy.matrix);
+
+      dummy.position.set(x + 0.15, 0.72 * sc, z + 0.12);
+      dummy.scale.setScalar(1);
+      dummy.updateMatrix();
+      bloomInst.setMatrixAt(i, dummy.matrix);
     });
     shrubInst.instanceMatrix.needsUpdate = true;
-    envGroup.add(shrubInst);
+    bloomInst.instanceMatrix.needsUpdate = true;
+    envGroup.add(shrubInst, bloomInst);
 
-    return { group: envGroup, staticCircles };
+    return { group: envGroup, staticCircles, frondInst };
   }
 
   /**
@@ -617,53 +794,104 @@ export class CityAssetFactory {
     const lvScale = 1 + Math.min(4, Math.max(0, level - 1)) * 0.04;
 
     if (type === 'royal_palace') {
-      this._addShadowDisc(root, 3.6, 2.8);
-      // Stepped golden plinth
-      const plinth = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.6, 4.6), this.mats.sandstonePlain);
-      plinth.position.y = 0.3;
-      root.add(plinth);
-      // Main grand hall
-      const hall = new THREE.Mesh(new THREE.BoxGeometry(4.4, 2.9, 3.4), this.mats.sandstone);
-      hall.position.set(0, 2.05, -0.2);
+      this._addShadowDisc(root, 3.7, 2.9);
+      // Two-tier sculpted marble & sandstone foundation terrace
+      const plinthBase = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.42, 4.8), this.mats.marble);
+      plinthBase.position.y = 0.21;
+      root.add(plinthBase);
+      const plinthTop = new THREE.Mesh(new THREE.BoxGeometry(5.9, 0.32, 4.3), this.mats.sandstonePlain);
+      plinthTop.position.y = 0.58;
+      root.add(plinthTop);
+
+      // Main grand sandstone palace pavilion + royal blue & gold cornice frieze
+      const hall = new THREE.Mesh(new THREE.BoxGeometry(4.5, 3.1, 3.4), this.mats.sandstone);
+      hall.position.set(0, 2.28, -0.2);
       root.add(hall);
-      // Twin iconic Egyptian Pylon Towers flanking the front
-      [-2.2, 2.2].forEach((tx) => {
-        const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 1.15, 3.8, 4), this.mats.sandstone);
-        tower.rotation.y = Math.PI * 0.25;
-        tower.position.set(tx, 2.5, 0.85);
-        root.add(tower);
-        const cap = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.32, 1.55), this.mats.lapis);
-        cap.position.set(tx, 4.48, 0.85);
-        root.add(cap);
-        const spire = new THREE.Mesh(new THREE.ConeGeometry(0.62, 1.4, 6), this.mats.purple);
-        spire.position.set(tx, 5.25, 0.85);
-        root.add(spire);
-        const orb = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), this.mats.gold);
-        orb.position.set(tx, 6.02, 0.85);
-        lodHighDetail.add(orb);
-      });
-      // Central royal dome & golden pinnacle
-      const dome = new THREE.Mesh(new THREE.SphereGeometry(1.35, 14, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), this.mats.lapis);
-      dome.position.set(0, 3.45, -0.2);
+      const cornice = new THREE.Mesh(new THREE.BoxGeometry(4.85, 0.34, 3.75), this.mats.gold);
+      cornice.position.set(0, 3.92, -0.2);
+      root.add(cornice);
+
+      // Upper royal pavilion gallery supporting the grand dome
+      const upperGallery = new THREE.Mesh(new THREE.CylinderGeometry(1.58, 1.72, 1.1, 8), this.mats.marble);
+      upperGallery.position.set(0, 4.55, -0.2);
+      root.add(upperGallery);
+
+      // Ribbed grand royal lapis-blue dome + sculpted golden lotus spire
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(1.52, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.58), this.mats.lapis);
+      dome.position.set(0, 5.02, -0.2);
       root.add(dome);
-      const centralSpire = new THREE.Mesh(new THREE.ConeGeometry(0.42, 1.75 * lvScale, 6), this.mats.gold);
-      centralSpire.position.set(0, 5.4, -0.2);
+      const domeCollar = new THREE.Mesh(new THREE.TorusGeometry(1.48, 0.11, 8, 24), this.mats.gold);
+      domeCollar.rotation.x = Math.PI / 2;
+      domeCollar.position.set(0, 5.08, -0.2);
+      root.add(domeCollar);
+      const centralSpire = new THREE.Mesh(new THREE.ConeGeometry(0.32, 1.65 * lvScale, 8), this.mats.gold);
+      centralSpire.position.set(0, 6.75, -0.2);
       root.add(centralSpire);
-      // Arched lapis palace doorway + golden staircase
-      const door = new THREE.Mesh(new THREE.BoxGeometry(1.4, 2.0, 0.3), this.mats.lapis);
-      door.position.set(0, 1.6, 1.52);
+
+      // Twin Sculpted Egyptian Pylon Towers flanking the front with golden lanterns & lapis domes
+      [-2.35, 2.35].forEach((tx) => {
+        const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.82, 1.08, 4.0, 8), this.mats.sandstone);
+        tower.position.set(tx, 2.7, 0.85);
+        root.add(tower);
+        const trimBand = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 0.24, 8), this.mats.lapis);
+        trimBand.position.set(tx, 4.65, 0.85);
+        root.add(trimBand);
+        const towerBalcony = new THREE.Mesh(new THREE.CylinderGeometry(1.06, 0.94, 0.2, 8), this.mats.gold);
+        towerBalcony.position.set(tx, 4.82, 0.85);
+        root.add(towerBalcony);
+        const sideDome = new THREE.Mesh(new THREE.SphereGeometry(0.76, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.58), this.mats.lapis);
+        sideDome.position.set(tx, 4.92, 0.85);
+        root.add(sideDome);
+        const orb = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.65, 6), this.mats.gold);
+        orb.position.set(tx, 5.88, 0.85);
+        lodHighDetail.add(orb);
+
+        // Glowing arched tower window + fluttering royal lapis banner
+        const win = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.72, 0.14), this.mats.windowGlow);
+        win.position.set(tx, 3.2, 1.72);
+        root.add(win);
+        const banner = new THREE.Mesh(new THREE.BoxGeometry(0.46, 1.35, 0.06), this.mats.lapis);
+        banner.position.set(tx, 1.9, 1.82);
+        root.add(banner);
+        const bannerGold = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.12, 0.08), this.mats.gold);
+        bannerGold.position.set(tx, 2.55, 1.83);
+        root.add(bannerGold);
+      });
+
+      // Ornate Grand Arched Mahogany & Gold Palace Portal + Twin Lotus Columns + Balcony
+      const door = new THREE.Mesh(new THREE.BoxGeometry(1.72, 2.18, 0.24), this.mats.palaceDoor);
+      door.position.set(0, 1.82, 1.54);
       root.add(door);
-      const sunDisc = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), this.mats.gold);
-      sunDisc.position.set(0, 2.85, 1.64);
-      lodHighDetail.add(sunDisc);
-      const steps = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.35, 0.9), this.mats.gold);
-      steps.position.set(0, 0.18, 2.25);
-      root.add(steps);
+
+      [-1.08, 1.08].forEach((cx) => {
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 2.6, 10), this.mats.marble);
+        col.position.set(cx, 2.02, 1.76);
+        root.add(col);
+        const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.16, 0.34, 8), this.mats.gold);
+        cap.position.set(cx, 3.36, 1.76);
+        root.add(cap);
+        // Warm glowing entrance brazier lantern
+        const brazier = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), this.mats.windowGlow);
+        brazier.position.set(cx * 1.15, 1.35, 2.18);
+        lodHighDetail.add(brazier);
+      });
+
+      const porchRoof = new THREE.Mesh(new THREE.BoxGeometry(2.75, 0.26, 0.85), this.mats.gold);
+      porchRoof.position.set(0, 3.6, 1.72);
+      root.add(porchRoof);
+
+      // Stepped royal marble & gold approach staircase
+      const step1 = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.22, 0.95), this.mats.marble);
+      step1.position.set(0, 0.11, 2.38);
+      const step2 = new THREE.Mesh(new THREE.BoxGeometry(2.25, 0.26, 0.62), this.mats.gold);
+      step2.position.set(0, 0.35, 2.15);
+      root.add(step1, step2);
+
       // Floating level crown ring for Lv 2+
       if (level >= 2) {
-        const halo = new THREE.Mesh(new THREE.TorusGeometry(0.85, 0.09, 8, 20), this.mats.gold);
+        const halo = new THREE.Mesh(new THREE.TorusGeometry(0.92, 0.09, 8, 22), this.mats.gold);
         halo.rotation.x = Math.PI / 2;
-        halo.position.set(0, 5.85, -0.2);
+        halo.position.set(0, 6.75, -0.2);
         lodHighDetail.add(halo);
         animated.push({ mesh: halo, kind: 'spin', speed: 1.2 });
       }

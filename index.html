@@ -24,7 +24,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Alexandria:wght@700;800;900&family=Baloo+Bhaijaan+2:wght@700;800&family=Cairo:wght@600;700;800;900&family=Fredoka:wght@600;700&family=Rubik:wght@700;800;900&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="./src/styles.css" />
@@ -35,7 +35,7 @@
       <div id="flying-coins-layer" aria-hidden="true"></div>
       <div class="reward-toast hidden" id="reward-toast"></div>
 
-      <!-- ==================== 1. ROYAL SMASH SPLASH / LOADING SCREEN (IMG_5959) ==================== -->
+      <!-- ==================== 1. EGYSMASH SPLASH / LOADING SCREEN ==================== -->
       <section id="screen-loading" class="screen active">
         <img src="./assets/egy_loading_mascot.jpg" alt="EGY SMASH Royal Cubs" class="full-bg-img" />
         <div class="splash-scrim"></div>
@@ -50,154 +50,118 @@
         </div>
       </section>
 
-      <!-- ==================== 2. ROYAL SMASH HOME / LOBBY SCREEN (IMG_5962) ==================== -->
+      <!-- ==================== 2. EGYSMASH HOME / LOBBY SCREEN ==================== -->
       <section id="screen-lobby" class="screen">
-        <img src="./assets/egy_lobby_hero.jpg" alt="EGY SMASH Royal Palace Podium" class="full-bg-img lobby-bg-zoom" />
+        <img src="./assets/egy_lobby_hero.jpg" alt="EGY SMASH Pharaoh Lion Royal Palace" class="full-bg-img lobby-bg-zoom egy-living-hero" />
+        <div class="egy-lobby-sunbeams" aria-hidden="true"></div>
         <div class="lobby-vignette rs-lobby-vignette"></div>
 
-        <!-- Clean 4-Item Top Status Bar (Avatar | Coin Pill | Heart FULL Pill | Crimson-Gold Gear) -->
-        <header class="lobby-topbar rs-topbar">
-          <button class="rs-avatar-btn" id="btn-open-profile" aria-label="Profile">
+        <!-- Unified Global Resource Bar (Profile | Gold | Gems | Hearts 5/5 + Timer + '+' | Settings) -->
+        <header class="lobby-topbar egy-unified-topbar">
+          <button class="rs-avatar-btn egy-avatar-btn" id="btn-open-profile" aria-label="Profile">
             <img src="./assets/icons/hero_young_pharaoh.png" alt="Hero Avatar" class="avatar-face" id="lobby-hero-avatar" />
             <span class="hidden" id="hud-streak-num">0</span>
           </button>
 
-          <button class="rs-stat-pill rs-coins-pill" id="btn-coins-quick">
-            <span class="rs-coin-orb">
-              <svg viewBox="0 0 44 44" class="rs-svg-ico">
-                <defs>
-                  <linearGradient id="coinG" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stop-color="#fff59e" />
-                    <stop offset="45%" stop-color="#ffc91e" />
-                    <stop offset="100%" stop-color="#d47600" />
-                  </linearGradient>
-                </defs>
-                <circle cx="22" cy="23.5" r="18" fill="#8f4600" />
-                <circle cx="22" cy="21" r="18" fill="url(#coinG)" stroke="#fff7bf" stroke-width="1.6" />
-                <circle cx="22" cy="21" r="12.8" fill="#e89205" stroke="#ffe780" stroke-width="1.5" />
-                <path d="M15 24 L16.5 16.5 L20 19.5 L22 14.5 L24 19.5 L27.5 16.5 L29 24 Z" fill="#fff3a1" />
-              </svg>
-              <span class="rs-plus-dot">+</span>
-            </span>
-            <span class="rs-pill-val" id="lobby-coins">12,500</span>
-          </button>
+          <div class="egy-res-strip">
+            <button class="egy-res-pill gold-pill" id="btn-coins-quick" type="button" aria-label="Gold">
+              <img src="./assets/icons/ico_coin.png" alt="Gold" class="egy-res-ico" />
+              <span class="egy-res-val" id="lobby-coins">2,500</span>
+              <span class="egy-res-plus" aria-hidden="true">+</span>
+            </button>
 
-          <button class="rs-stat-pill rs-lives-pill" id="btn-lives-quick">
-            <span class="rs-heart-orb">
-              <svg viewBox="0 0 48 44" class="rs-svg-ico">
-                <defs>
-                  <radialGradient id="heartG" cx="35%" cy="28%" r="70%">
-                    <stop offset="0%" stop-color="#ff8fa0" />
-                    <stop offset="45%" stop-color="#f01637" />
-                    <stop offset="100%" stop-color="#8f0419" />
-                  </radialGradient>
-                </defs>
-                <path d="M24 41 C24 41 4 28.5 4 14.5 C4 7.2 9.8 2.5 16.2 2.5 C20.2 2.5 22.8 4.6 24 7.2 C25.2 4.6 27.8 2.5 31.8 2.5 C38.2 2.5 44 7.2 44 14.5 C44 28.5 24 41 24 41 Z" fill="#630210" transform="translate(0,2.2)" />
-                <path d="M24 41 C24 41 4 28.5 4 14.5 C4 7.2 9.8 2.5 16.2 2.5 C20.2 2.5 22.8 4.6 24 7.2 C25.2 4.6 27.8 2.5 31.8 2.5 C38.2 2.5 44 7.2 44 14.5 C44 28.5 24 41 24 41 Z" fill="url(#heartG)" stroke="#ffb5c0" stroke-width="1.2" />
-                <ellipse cx="14.5" cy="11" rx="4.5" ry="2.6" transform="rotate(-28 14.5 11)" fill="#ffffff" opacity="0.55" />
-              </svg>
-              <span class="rs-heart-num" id="lobby-lives-num">5</span>
-            </span>
-            <span class="rs-pill-val rs-full-txt" data-i18n="livesFull">كامل</span>
-            <span class="rs-corner-count" id="lobby-lives-badge">5</span>
-          </button>
+            <button class="egy-res-pill gems-pill" id="btn-diamonds-quick" type="button" aria-label="Gems">
+              <img src="./assets/icons/icon_diamond.png" alt="Gems" class="egy-res-ico" />
+              <span class="egy-res-val" id="lobby-diamonds">45</span>
+            </button>
 
-          <button class="rs-stat-pill rs-gems-pill" id="btn-diamonds-quick" type="button" aria-label="Gems">
-            <img src="./assets/icons/icon_diamond.png" alt="Gems" class="rs-gem-mini-ico" />
-            <span class="rs-pill-val" id="lobby-diamonds">45</span>
-          </button>
+            <button class="egy-res-pill hearts-pill" id="btn-lives-quick" type="button" aria-label="Hearts">
+              <img src="./assets/icons/ico_heart.png" alt="Hearts" class="egy-res-ico heart-ico" />
+              <span class="egy-hearts-stack">
+                <span class="egy-res-val" id="lobby-lives-num">5/5</span>
+                <span class="egy-heart-timer hidden" id="lobby-lives-timer">29:59</span>
+              </span>
+              <span class="egy-res-plus heart-plus" id="btn-hearts-plus" aria-hidden="true">+</span>
+              <span class="hidden" id="lobby-lives-badge">5</span>
+            </button>
+          </div>
 
-          <button class="rs-gear-btn" id="btn-lobby-settings" aria-label="Settings">
-            <svg viewBox="0 0 36 36" class="rs-gear-svg">
-              <path
-                d="M15.4 3.5h5.2l.8 3.3a11.4 11.4 0 0 1 2.7 1.6l3.2-1 2.6 4.5-2.4 2.3c.2.6.3 1.2.3 1.8s-.1 1.2-.3 1.8l2.4 2.3-2.6 4.5-3.2-1a11.4 11.4 0 0 1-2.7 1.6l-.8 3.3h-5.2l-.8-3.3a11.4 11.4 0 0 1-2.7-1.6l-3.2 1-2.6-4.5 2.4-2.3a9.8 9.8 0 0 1 0-3.6L6.1 11.9l2.6-4.5 3.2 1a11.4 11.4 0 0 1 2.7-1.6l.8-3.3z"
-                fill="#fff6cf"
-                stroke="#0b286b"
-                stroke-width="1.8"
-                stroke-linejoin="round"
-              />
-              <circle cx="18" cy="16" r="4.6" fill="#1448bd" stroke="#0b286b" stroke-width="1.4" />
-            </svg>
+          <button class="rs-gear-btn egy-gear-btn" id="btn-lobby-settings" aria-label="Settings">
+            <img src="./assets/icons/ico_gear.png" alt="Settings" class="egy-gear-img" />
           </button>
         </header>
 
-        <!-- Left Floating Competition Medallions (Royal Smash Circular Gold-Rimmed Orbs + Pill Tags) -->
-        <aside class="lobby-side-col left rs-side-col">
-          <button class="event-badge-btn rs-event-btn" id="btn-open-missions">
-            <span class="eb-icon blue-orb rs-orb">
-              <img src="./assets/icons/ico_missions.png" alt="Daily Gains" />
+        <!-- Left Floating Activity Medallions (Balanced, unobstructed Pharaoh Lion centerpiece) -->
+        <aside class="lobby-side-col left rs-side-col egy-side-col">
+          <button class="event-badge-btn rs-event-btn egy-activity-btn" id="btn-open-missions">
+            <span class="eb-icon blue-orb rs-orb egy-orb">
+              <img src="./assets/icons/ico_chest.png" alt="Missions" />
             </span>
-            <span class="eb-tag rs-eb-tag" data-i18n="missions"></span>
+            <span class="eb-tag rs-eb-tag egy-eb-tag" data-i18n="missions">المهام</span>
             <span class="notif-dot hidden" id="dot-missions">!</span>
           </button>
 
-          <button class="event-badge-btn rs-event-btn" id="btn-open-boatrace">
-            <span class="eb-icon teal-orb rs-orb">
-              <img src="./assets/icons/ico_chest.png" alt="Boat Race" />
+          <button class="event-badge-btn rs-event-btn egy-activity-btn" id="btn-open-boatrace">
+            <span class="eb-icon teal-orb rs-orb egy-orb">
+              <img src="./assets/icons/ico_nile_boat.png" alt="Boat Race" />
             </span>
-            <span class="eb-tag rs-eb-tag" data-i18n="boatRaceTag"></span>
+            <span class="eb-tag rs-eb-tag egy-eb-tag" data-i18n="boatRaceTag">سباق المراكب</span>
             <span class="notif-dot hidden" id="dot-boatrace">!</span>
           </button>
 
-          <button class="event-badge-btn rs-event-btn" id="btn-open-towertrap">
-            <span class="eb-icon purple-orb rs-orb">
-              <img src="./assets/icons/ico_pyramid.png" alt="Tower Trap" />
+          <button class="event-badge-btn rs-event-btn egy-activity-btn" id="btn-open-towertrap">
+            <span class="eb-icon purple-orb rs-orb egy-orb">
+              <img src="./assets/icons/ico_pyramid.png" alt="Pharaoh Tower" />
             </span>
-            <span class="eb-tag rs-eb-tag purple-tag" data-i18n="towerTrapTag"></span>
+            <span class="eb-tag rs-eb-tag egy-eb-tag purple-tag" data-i18n="towerTrapTag">برج الفراعنة</span>
             <span class="notif-dot hidden" id="dot-towertrap">!</span>
           </button>
         </aside>
 
         <!-- Right Floating Progression Medallions -->
-        <aside class="lobby-side-col right rs-side-col">
-          <button class="event-badge-btn rs-event-btn" id="btn-open-daily">
-            <span class="eb-icon crimson-orb rs-orb">
-              <img src="./assets/icons/ico_gift.png" alt="Daily Gift" />
+        <aside class="lobby-side-col right rs-side-col egy-side-col">
+          <button class="event-badge-btn rs-event-btn egy-activity-btn" id="btn-open-daily">
+            <span class="eb-icon crimson-orb rs-orb egy-orb">
+              <img src="./assets/icons/nav_rewards.png" alt="Daily Gift" />
             </span>
-            <span class="eb-tag rs-eb-tag" data-i18n="dailyGift"></span>
+            <span class="eb-tag rs-eb-tag egy-eb-tag" data-i18n="dailyGift">هدية يومية</span>
             <span class="notif-dot" id="dot-daily">!</span>
           </button>
 
-          <button class="event-badge-btn rs-event-btn" id="btn-open-streakwheel">
-            <span class="eb-icon gold-orb rs-orb">
+          <button class="event-badge-btn rs-event-btn egy-activity-btn" id="btn-open-streakwheel">
+            <span class="eb-icon gold-orb rs-orb egy-orb">
               <img src="./assets/icons/ico_flame.png" alt="Streak Wheel" />
             </span>
-            <span class="eb-tag rs-eb-tag gold-tag" id="lobby-streak-mult-tag">x1</span>
+            <span class="eb-tag rs-eb-tag egy-eb-tag gold-tag" id="lobby-streak-mult-tag">x1</span>
           </button>
 
-          <button class="event-badge-btn rs-event-btn" id="btn-open-arsenal">
-            <span class="eb-icon emerald-orb rs-orb">
+          <button class="event-badge-btn rs-event-btn egy-activity-btn" id="btn-open-arsenal">
+            <span class="eb-icon emerald-orb rs-orb egy-orb">
               <img src="./assets/icons/cannon_royal_gold.png" alt="Arsenal" id="lobby-cannon-mini" />
             </span>
-            <span class="eb-tag rs-eb-tag green-tag" id="lobby-cannon-lv-tag">Lv 1</span>
+            <span class="eb-tag rs-eb-tag egy-eb-tag green-tag" id="lobby-cannon-lv-tag">Lv 1</span>
           </button>
 
-          <button class="event-badge-btn rs-event-btn" id="btn-open-season">
-            <span class="eb-icon gold-orb rs-orb season-eye-orb">
-              <svg viewBox="0 0 48 48" class="season-eye-svg" aria-hidden="true">
-                <circle cx="24" cy="24" r="20" fill="#10348c" stroke="#ffd83b" stroke-width="2.5" />
-                <path d="M8 24 Q24 10 40 24 Q24 38 8 24 Z" fill="#fff3b0" stroke="#7d3b00" stroke-width="2" />
-                <circle cx="24" cy="24" r="6.5" fill="#1b6bff" stroke="#082061" stroke-width="1.8" />
-                <circle cx="24" cy="24" r="3" fill="#091538" />
-                <path d="M16 32 Q20 39 24 37 Q29 35 32 39" fill="none" stroke="#ffd83b" stroke-width="2.6" stroke-linecap="round" />
-              </svg>
+          <button class="event-badge-btn rs-event-btn egy-activity-btn" id="btn-open-season">
+            <span class="eb-icon gold-orb rs-orb egy-orb">
+              <img src="./assets/icons/ico_eye_horus.png" alt="Season 1" />
             </span>
-            <span class="eb-tag rs-eb-tag season-tag" data-i18n="btnSeason">السيزون</span>
+            <span class="eb-tag rs-eb-tag egy-eb-tag season-tag" data-i18n="btnSeason">السيزون</span>
           </button>
         </aside>
 
-        <!-- Center Bottom Primary Royal Smash Play Button (IMG_5962 Gold-Bezelled 3D Green Pillow!) -->
-        <div class="lobby-play-area rs-play-area">
-          <div class="lobby-entry-pills">
-            <button class="kingdom-entry-pill" id="btn-open-kingdom" type="button">
-              <span class="kingdom-entry-ico">🏛️</span>
+        <!-- Center Bottom Primary EGYSMASH Play Area (Compact 3D Entry Pills + Heroic Emerald Play CTA) -->
+        <div class="lobby-play-area rs-play-area egy-play-area">
+          <div class="lobby-entry-pills egy-entry-pills">
+            <button class="kingdom-entry-pill egy-entry-chip" id="btn-open-kingdom" type="button">
+              <img src="./assets/icons/nav_kingdom.png" alt="" class="egy-entry-ico" />
               <span class="proto-lv86-texts">
                 <b data-i18n="kingdomEntryBtn">مملكة إيجي سماش 3D</b>
                 <small data-i18n="kingdomEntrySub">استكشف المدينة وابنِ مملكتك</small>
               </span>
             </button>
-            <button class="proto-lv86-pill" id="btn-proto-lv86" type="button">
-              <span class="proto-lv86-crown">👑</span>
+            <button class="proto-lv86-pill egy-entry-chip featured-chip" id="btn-proto-lv86" type="button">
+              <img src="./assets/icons/ico_star.png" alt="" class="egy-entry-ico" />
               <span class="proto-lv86-texts">
                 <b data-i18n="protoLv86Btn">تجربة الدور 86</b>
                 <small data-i18n="protoLv86Sub">الأسد 3D + المدفع الملكي</small>
@@ -205,223 +169,127 @@
             </button>
           </div>
           <div class="super-hard-ribbon hidden" id="lobby-super-hard" data-i18n="superHard"></div>
-          <button class="rs-play-btn" id="btn-play-current">
-            <span class="rs-play-inner">
-              <span class="rs-play-label" id="lobby-play-label">الدور 1</span>
+          <button class="rs-play-btn egy-hero-play-btn" id="btn-play-current">
+            <span class="rs-play-inner egy-play-inner">
+              <span class="rs-play-label egy-play-label" id="lobby-play-label">الدور 1</span>
               <span class="rs-play-sub hidden" id="lobby-play-sub"></span>
             </span>
           </button>
         </div>
 
-        <!-- ==================== 5-TAB ROYAL SMASH BOTTOM NAVBAR (Shop | Rankings | Home | Team | Collection) ==================== -->
-        <nav class="bottom-nav rs-bottom-nav">
-          <!-- 1. SHOP (Striped Purple-White Awning Golden Market Stall + Green '!' Badge) -->
-          <button class="nav-tab" data-tab="shop" aria-label="Shop">
-            <span class="rs-nav-ico-wrap">
-              <svg viewBox="0 0 64 64" class="rs-nav-svg">
-                <defs>
-                  <linearGradient id="nvGold1" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stop-color="#fff4a3" />
-                    <stop offset="45%" stop-color="#ffc71f" />
-                    <stop offset="100%" stop-color="#c96b00" />
-                  </linearGradient>
-                  <linearGradient id="nvPurp1" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stop-color="#b469ff" />
-                    <stop offset="55%" stop-color="#7520e0" />
-                    <stop offset="100%" stop-color="#4a0c9e" />
-                  </linearGradient>
-                </defs>
-                <!-- Golden Top Handle & Roof Bar -->
-                <rect x="23" y="8" width="18" height="7" rx="3.5" fill="none" stroke="url(#nvGold1)" stroke-width="4" />
-                <rect x="12" y="13" width="40" height="6" rx="3" fill="url(#nvGold1)" stroke="#7a3700" stroke-width="1.5" />
-                <!-- Golden Base & Pillars -->
-                <rect x="13" y="33" width="38" height="19" rx="3" fill="#46188c" stroke="#2a0a5e" stroke-width="1.5" />
-                <rect x="13" y="34" width="7" height="18" rx="2" fill="url(#nvGold1)" />
-                <rect x="44" y="34" width="7" height="18" rx="2" fill="url(#nvGold1)" />
-                <rect x="9" y="50" width="46" height="7" rx="3.5" fill="url(#nvGold1)" stroke="#7a3700" stroke-width="1.5" />
-                <!-- 5 Scalloped Awning Stripes (Purple / Cream / Purple / Cream / Purple) -->
-                <path d="M8 18 L17 18 L16 33 A4.5 4.5 0 0 1 7 33 Z" fill="url(#nvPurp1)" />
-                <path d="M17 18 L25 18 L25 33 A4 4 0 0 1 16 33 Z" fill="#fff7eb" />
-                <path d="M25 18 L39 18 L39 33 A7 4.5 0 0 1 25 33 Z" fill="url(#nvPurp1)" />
-                <path d="M39 18 L47 18 L48 33 A4 4 0 0 1 39 33 Z" fill="#fff7eb" />
-                <path d="M47 18 L56 18 L57 33 A4.5 4.5 0 0 1 48 33 Z" fill="url(#nvPurp1)" />
-              </svg>
+        <!-- ==================== EXACT 5-ITEM EGYSMASH BOTTOM NAVIGATION (المكافآت | البطولات | الرئيسية | مملكتي | مجموعتي) ==================== -->
+        <nav class="bottom-nav rs-bottom-nav egy-bottom-nav" aria-label="Main Navigation">
+          <!-- 1. المكافآت (Rewards & Royal Store) -->
+          <button class="nav-tab" data-tab="shop" aria-label="Rewards">
+            <span class="egy-nav-ico-wrap">
+              <img src="./assets/icons/nav_rewards.png" alt="" class="egy-nav-3d-ico" />
               <span class="rs-nav-badge green-bang" id="dot-shop-free">!</span>
             </span>
-            <span class="nav-lbl" data-i18n="navShop">المتجر</span>
+            <span class="nav-lbl" data-i18n="navRewards">المكافآت</span>
           </button>
 
-          <!-- 2. RANKINGS (3D Golden Trophy Cup with Purple Circle & Golden Star) -->
-          <button class="nav-tab" data-tab="leaderboard" aria-label="Rankings">
-            <span class="rs-nav-ico-wrap">
-              <svg viewBox="0 0 64 64" class="rs-nav-svg">
-                <defs>
-                  <linearGradient id="nvCupG" x1="0" y1="0" x2="1" y2="1">
-                    <stop offset="0%" stop-color="#fff6ab" />
-                    <stop offset="45%" stop-color="#ffc419" />
-                    <stop offset="100%" stop-color="#c46200" />
-                  </linearGradient>
-                </defs>
-                <!-- Twin Curved Handles -->
-                <path d="M16 18 C7 18 6 31 16 34 L19 30 C12 28 12 22 17 22 Z" fill="url(#nvCupG)" stroke="#7a3700" stroke-width="1.4" />
-                <path d="M48 18 C57 18 58 31 48 34 L45 30 C52 28 52 22 47 22 Z" fill="url(#nvCupG)" stroke="#7a3700" stroke-width="1.4" />
-                <!-- Pedestal Stem & Stepped Base -->
-                <rect x="28" y="39" width="8" height="11" rx="2" fill="url(#nvCupG)" stroke="#7a3700" stroke-width="1.4" />
-                <rect x="19" y="49" width="26" height="7" rx="3.5" fill="url(#nvCupG)" stroke="#7a3700" stroke-width="1.5" />
-                <!-- Main Golden Cup Bowl -->
-                <path d="M15 12 H49 L46 31 C45 38 39 42 32 42 C25 42 19 38 18 31 Z" fill="url(#nvCupG)" stroke="#7a3700" stroke-width="1.6" />
-                <rect x="13" y="10" width="38" height="5" rx="2.5" fill="#fff39e" stroke="#8a4000" stroke-width="1.3" />
-                <!-- Royal Purple Emblem + Star -->
-                <circle cx="32" cy="26" r="8.5" fill="#6818c9" stroke="#ffe57a" stroke-width="1.6" />
-                <polygon points="32,19.8 33.9,23.8 38.2,24.4 35.1,27.4 35.8,31.6 32,29.5 28.2,31.6 28.9,27.4 25.8,24.4 30.1,23.8" fill="#ffe14d" />
-              </svg>
+          <!-- 2. البطولات (Tournaments & Rankings) -->
+          <button class="nav-tab" data-tab="leaderboard" aria-label="Tournaments">
+            <span class="egy-nav-ico-wrap">
+              <img src="./assets/icons/nav_tournaments.png" alt="" class="egy-nav-3d-ico" />
+              <span class="rs-nav-badge red-num hidden" id="dot-team-helps">1</span>
             </span>
-            <span class="nav-lbl" data-i18n="navRanks">المتصدرون</span>
+            <span class="nav-lbl" data-i18n="navTournaments">البطولات</span>
           </button>
 
-          <!-- 3. HOME (3D Golden Royal Palace with 3 Purple Conical Spires) -->
+          <!-- 3. الرئيسية (Home — Center Hero Tab) -->
           <button class="nav-tab active" data-tab="home" aria-label="Home">
-            <span class="rs-nav-ico-wrap">
-              <svg viewBox="0 0 64 64" class="rs-nav-svg">
-                <defs>
-                  <linearGradient id="nvPalG" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stop-color="#fff4a8" />
-                    <stop offset="50%" stop-color="#ffc524" />
-                    <stop offset="100%" stop-color="#c96b00" />
-                  </linearGradient>
-                </defs>
-                <!-- Left & Right Flanking Towers -->
-                <rect x="10" y="28" width="13" height="24" rx="2" fill="url(#nvPalG)" stroke="#7a3800" stroke-width="1.4" />
-                <polygon points="16.5,16 9,28 24,28" fill="#7c22e8" stroke="#450a96" stroke-width="1.3" />
-                <circle cx="16.5" cy="14.5" r="2" fill="#ffe45e" />
-
-                <rect x="41" y="28" width="13" height="24" rx="2" fill="url(#nvPalG)" stroke="#7a3800" stroke-width="1.4" />
-                <polygon points="47.5,16 40,28 55,28" fill="#7c22e8" stroke="#450a96" stroke-width="1.3" />
-                <circle cx="47.5" cy="14.5" r="2" fill="#ffe45e" />
-
-                <!-- Center Tall Keep & Purple Spire -->
-                <rect x="22" y="21" width="20" height="31" rx="2" fill="url(#nvPalG)" stroke="#7a3800" stroke-width="1.5" />
-                <polygon points="32,8 21,21 43,21" fill="#8b2cf5" stroke="#450a96" stroke-width="1.4" />
-                <circle cx="32" cy="6.8" r="2.3" fill="#ffe45e" />
-
-                <!-- Arched Purple Portal + Star + Golden Foundation -->
-                <path d="M26.5 52 V41 A5.5 5.5 0 0 1 37.5 41 V52 Z" fill="#6b18cc" stroke="#fff099" stroke-width="1.5" />
-                <circle cx="32" cy="45" r="2.3" fill="#ffe45e" />
-                <rect x="14" y="34" width="5" height="6" rx="2.5" fill="#5b14ad" />
-                <rect x="45" y="34" width="5" height="6" rx="2.5" fill="#5b14ad" />
-                <rect x="29.5" y="26" width="5" height="6.5" rx="2.5" fill="#5b14ad" />
-                <rect x="7" y="51" width="50" height="6" rx="3" fill="url(#nvPalG)" stroke="#7a3800" stroke-width="1.5" />
-              </svg>
+            <span class="egy-nav-ico-wrap">
+              <img src="./assets/icons/nav_home.png" alt="" class="egy-nav-3d-ico" />
             </span>
             <span class="nav-lbl" data-i18n="navHome">الرئيسية</span>
           </button>
 
-          <!-- 4. TEAM (3D Golden Shield with 3 Glossy Purple Teammate Busts + Red Count Badge) -->
-          <button class="nav-tab" data-tab="team" aria-label="Team">
-            <span class="rs-nav-ico-wrap">
-              <svg viewBox="0 0 64 64" class="rs-nav-svg">
-                <defs>
-                  <linearGradient id="nvShG" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stop-color="#fff4a3" />
-                    <stop offset="50%" stop-color="#ffc41c" />
-                    <stop offset="100%" stop-color="#c46200" />
-                  </linearGradient>
-                  <linearGradient id="nvBustP" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stop-color="#c88aff" />
-                    <stop offset="100%" stop-color="#6a16cc" />
-                  </linearGradient>
-                </defs>
-                <!-- Golden Shield Frame & Cream Inner Field -->
-                <path d="M12 13 C12 10 22 9 32 9 C42 9 52 10 52 13 V33 C52 45 41 53 32 57 C23 53 12 45 12 33 Z" fill="url(#nvShG)" stroke="#7a3700" stroke-width="1.8" />
-                <path d="M17 16 C17 14 24 13.5 32 13.5 C40 13.5 47 14 47 16 V32.5 C47 41.5 39 48 32 51.5 C25 48 17 41.5 17 32.5 Z" fill="#fff2cc" />
-                <!-- Left & Right Teammates -->
-                <circle cx="22.5" cy="27" r="4.8" fill="url(#nvBustP)" />
-                <path d="M16 40 C16 34.5 28.5 34.5 28.5 40 Z" fill="url(#nvBustP)" />
-                <circle cx="41.5" cy="27" r="4.8" fill="url(#nvBustP)" />
-                <path d="M35.5 40 C35.5 34.5 48 34.5 48 40 Z" fill="url(#nvBustP)" />
-                <!-- Center Foreground Teammate -->
-                <circle cx="32" cy="25" r="5.8" fill="#b96bff" stroke="#4d0ca3" stroke-width="1.1" />
-                <path d="M22.5 43 C22.5 35.5 41.5 35.5 41.5 43 Z" fill="#9234f0" stroke="#4d0ca3" stroke-width="1.1" />
-              </svg>
-              <span class="rs-nav-badge red-num" id="dot-team-helps">1</span>
+          <!-- 4. مملكتي (My Kingdom — 3D Playable City) -->
+          <button class="nav-tab" data-tab="kingdom" aria-label="My Kingdom">
+            <span class="egy-nav-ico-wrap">
+              <img src="./assets/icons/nav_kingdom.png" alt="" class="egy-nav-3d-ico" />
             </span>
-            <span class="nav-lbl" data-i18n="navTeam">الفريق</span>
+            <span class="nav-lbl" data-i18n="navKingdom">مملكتي</span>
           </button>
 
-          <!-- 5. COLLECTION & 1M MAP (3 Fanned Golden-Framed Purple Cards) -->
-          <button class="nav-tab" data-tab="levels" aria-label="Collection">
-            <span class="rs-nav-ico-wrap">
-              <svg viewBox="0 0 64 64" class="rs-nav-svg">
-                <g transform="rotate(-18 24 38)">
-                  <rect x="11" y="13" width="24" height="36" rx="4.5" fill="#ffc926" stroke="#7a3800" stroke-width="1.5" />
-                  <rect x="14" y="16" width="18" height="30" rx="2.5" fill="#771fe0" />
-                </g>
-                <g transform="rotate(-4 31 36)">
-                  <rect x="19" y="11" width="25" height="37" rx="4.5" fill="#ffd642" stroke="#7a3800" stroke-width="1.5" />
-                  <rect x="22" y="14" width="19" height="31" rx="2.5" fill="#8429f0" />
-                </g>
-                <g transform="rotate(11 39 36)">
-                  <rect x="27" y="12" width="26" height="38" rx="4.5" fill="#ffe05c" stroke="#7a3800" stroke-width="1.6" />
-                  <rect x="30.2" y="15.2" width="19.6" height="31.6" rx="2.8" fill="#8f34fa" />
-                  <ellipse cx="40" cy="31" rx="6.5" ry="5.2" fill="#ffd966" stroke="#5c16b0" stroke-width="1.2" />
-                </g>
-              </svg>
+          <!-- 5. مجموعتي (My Collection — Outfits, Cannons, Balls & 1M Map) -->
+          <button class="nav-tab" data-tab="levels" aria-label="My Collection">
+            <span class="egy-nav-ico-wrap">
+              <img src="./assets/icons/nav_collection.png" alt="" class="egy-nav-3d-ico" />
               <span class="rs-nav-badge red-num hidden" id="dot-map-chests">!</span>
             </span>
-            <span class="nav-lbl" data-i18n="navCollection">المجموعة</span>
+            <span class="nav-lbl" data-i18n="navCollection">مجموعتي</span>
           </button>
         </nav>
 
-        <!-- ==================== TAB 1: FULL-BLEED ROYAL SMASH SHOP (IMG_5964 & IMG_5965) ==================== -->
-        <div class="tab-panel rs-full-panel hidden" id="panel-shop">
-          <!-- Fixed Floating Coin Pill + Hanging Golden Shop Signboard on Twin Vertical Golden Rods! -->
-          <div class="rs-shop-floating-top">
-            <div class="rs-stat-pill rs-shop-coin-pill">
-              <span class="rs-coin-orb">
-                <svg viewBox="0 0 44 44" class="rs-svg-ico">
-                  <circle cx="22" cy="23.5" r="18" fill="#8f4600" />
-                  <circle cx="22" cy="21" r="18" fill="#ffc91e" stroke="#fff7bf" stroke-width="1.6" />
-                  <circle cx="22" cy="21" r="12.5" fill="#e89205" stroke="#ffe780" stroke-width="1.4" />
-                </svg>
+        <!-- ==================== TAB 1: REWARDS & ROYAL STORE ==================== -->
+        <div class="tab-panel rs-full-panel egy-store-panel hidden" id="panel-shop">
+          <!-- Clean Unified Store Header (Zero clipped coins, full Gold + Gems + Hearts strip!) -->
+          <header class="egy-panel-topbar egy-store-topbar">
+            <h2 class="egy-panel-title" data-i18n="shopTitle">المتجر</h2>
+            <div class="egy-mini-res-row">
+              <span class="egy-mini-res gold">
+                <img src="./assets/icons/ico_coin.png" alt="Gold" />
+                <b id="shop-coins-val">2,500</b>
               </span>
-              <span class="rs-pill-val" id="shop-coins-val">12,500</span>
+              <span class="egy-mini-res gems">
+                <img src="./assets/icons/icon_diamond.png" alt="Gems" />
+                <b id="shop-gems-val">45</b>
+              </span>
+              <span class="egy-mini-res hearts">
+                <img src="./assets/icons/ico_heart.png" alt="Hearts" />
+                <b id="shop-hearts-val">5/5</b>
+              </span>
             </div>
+          </header>
 
-            <div class="rs-hanging-sign-wrap">
-              <div class="rs-hang-rods">
-                <span class="rs-hang-rod"></span>
-                <span class="rs-hang-rod"></span>
-              </div>
-              <div class="rs-hanging-plaque">
-                <span data-i18n="shopTitle">المتجر</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- Full-Bleed Scrollable Royal Vault Stage -->
-          <div class="rs-shop-scroll">
-            <div class="rs-shop-hero">
-              <img src="./assets/egy_shop_banner.jpg" alt="Royal Vault Banker" class="rs-shop-hero-img" />
+          <!-- Clean Scrollbar-Free Mobile Momentum Touch Container -->
+          <div class="rs-shop-scroll egy-touch-scroll">
+            <div class="rs-shop-hero egy-shop-hero">
+              <img src="./assets/egy_shop_banner.jpg" alt="EGYSMASH Royal Store" class="rs-shop-hero-img" />
               <div class="rs-shop-hero-fade"></div>
             </div>
 
-            <!-- 24K Golden Shelf Ledge with Bundles / Cannons Plaque Switch -->
-            <div class="rs-golden-ledge">
-              <div class="rs-ledge-plaque">
-                <button class="shop-subtab rs-ledge-tab active" data-shoptab="bundles" data-i18n="tabBoosters">العروض</button>
-                <button class="shop-subtab rs-ledge-tab" data-shoptab="cannons" data-i18n="tabCannons">ترقية المدافع</button>
+            <!-- Clean Segmented Store / Cannon Upgrades / Missions Quick Switch -->
+            <div class="egy-store-tabs-bar">
+              <div class="egy-seg-tabs">
+                <button class="shop-subtab egy-seg-btn active" data-shoptab="bundles" data-i18n="tabBoosters">العروض</button>
+                <button class="shop-subtab egy-seg-btn" data-shoptab="cannons" data-i18n="tabCannons">ترقية المدافع</button>
+                <button class="egy-seg-btn egy-seg-action" id="btn-shop-open-missions" type="button" data-i18n="shopTabMissions">المهام والمكافآت</button>
               </div>
             </div>
 
-            <div class="rs-shop-list" id="shop-list"></div>
+            <div class="rs-shop-list egy-shop-list" id="shop-list"></div>
           </div>
         </div>
 
-        <!-- ==================== TAB 2: FULL-BLEED ROYAL SMASH RANKINGS (IMG_5963) ==================== -->
-        <div class="tab-panel rs-full-panel hidden" id="panel-leaderboard">
-          <header class="rs-section-header">
-            <h2 class="rs-section-title" data-i18n="lbTitle">المتصدرون</h2>
+        <!-- ==================== TAB 2: TOURNAMENTS, EVENTS & RANKINGS ==================== -->
+        <div class="tab-panel rs-full-panel egy-tourn-panel hidden" id="panel-leaderboard">
+          <header class="rs-section-header egy-section-header">
+            <h2 class="rs-section-title" data-i18n="navTournaments">البطولات</h2>
           </header>
+
+          <!-- Quick Tournament & Social Entry Strip (Boat Race | Pharaoh Tower | Streak Wheel | Team) -->
+          <div class="egy-tourn-strip">
+            <button class="egy-tourn-card teal" id="btn-tourn-boat" type="button">
+              <img src="./assets/icons/ico_nile_boat.png" alt="" />
+              <span data-i18n="tournQuickBoat">سباق النيل</span>
+            </button>
+            <button class="egy-tourn-card purple" id="btn-tourn-tower" type="button">
+              <img src="./assets/icons/ico_pyramid.png" alt="" />
+              <span data-i18n="tournQuickTower">برج الفراعنة</span>
+            </button>
+            <button class="egy-tourn-card gold" id="btn-tourn-wheel" type="button">
+              <img src="./assets/icons/ico_flame.png" alt="" />
+              <span data-i18n="tournQuickWheel">عجلة الحظ</span>
+            </button>
+            <button class="egy-tourn-card blue" id="btn-tourn-team" type="button">
+              <img src="./assets/icons/ico_royal_seal.png" alt="" />
+              <span data-i18n="tournQuickTeam">الفريق</span>
+            </button>
+          </div>
+
           <div class="egy-offline-pill" data-i18n="socialOfflineNotice">معاينة محلية — التصنيفات الأونلاين الموثقة من السيرفر بانتظار التفعيل</div>
 
           <div class="rs-rankings-controls">
@@ -436,23 +304,21 @@
             </div>
           </div>
 
-          <div class="rs-rankings-scroll" id="leaderboard-list"></div>
+          <div class="rs-rankings-scroll egy-touch-scroll" id="leaderboard-list"></div>
         </div>
 
-        <!-- ==================== TAB 4: FULL-BLEED ROYAL SMASH TEAM & LIFE REQUESTS (IMG_5961) ==================== -->
+        <!-- ==================== SOCIAL PANEL: TEAM & LIFE REQUESTS ==================== -->
         <div class="tab-panel rs-full-panel hidden" id="panel-team">
-          <header class="rs-section-header">
+          <header class="rs-section-header egy-section-header">
+            <button class="egy-back-chip" id="btn-team-back" type="button" aria-label="Back">←</button>
             <h2 class="rs-section-title" data-i18n="teamTitle">الفريق</h2>
           </header>
           <div class="egy-offline-pill" data-i18n="socialOfflineNotice">معاينة محلية — التصنيفات الأونلاين الموثقة من السيرفر بانتظار التفعيل</div>
 
           <div class="rs-team-top-card">
             <div class="rs-team-identity">
-              <span class="rs-team-emblem">
-                <svg viewBox="0 0 36 40">
-                  <rect x="3" y="3" width="30" height="34" rx="7" fill="#e81c3e" stroke="#ffd538" stroke-width="3" />
-                  <path d="M18 9 C20 14 25 16 25 22.5 A7 7 0 0 1 11 22.5 C11 18 14 15.5 15.5 13 C15.2 16 17 16.5 18 9 Z" fill="#ffffff" />
-                </svg>
+              <span class="rs-team-emblem egy-team-seal">
+                <img src="./assets/icons/ico_royal_seal.png" alt="" />
               </span>
               <div>
                 <div class="rs-team-name" id="team-current-name">Cairo</div>
@@ -462,56 +328,62 @@
             <button class="rs-gold-pill-btn" id="btn-team-view" data-i18n="teamViewBtn">عرض</button>
           </div>
 
-          <!-- Collapsible Team Browser Drawer (Switch between Cairo, Egypt Qamar, Alex, hamza, MIZO) -->
           <div class="rs-team-browser hidden" id="team-browser-drawer"></div>
 
-          <!-- Collapsible Quick Team Chat Cheer Bar -->
           <div class="rs-team-chat-bar hidden" id="team-chat-bar">
             <input type="text" id="team-chat-input" maxlength="60" placeholder="اكتب رسالة للفريق..." />
             <button class="btn-glossy-green rs-chat-send-btn" id="btn-team-chat-send">➤</button>
           </div>
 
-          <!-- Live Feed: Green Join Pills, Cream Leave Pills & Blue-Header Speech-Bubble Life Request Cards! -->
-          <div class="rs-team-feed" id="team-feed-list"></div>
+          <div class="rs-team-feed egy-touch-scroll" id="team-feed-list"></div>
 
           <div class="rs-team-bottom-bar">
             <button class="rs-big-action-btn green-act" id="btn-team-request">
-              <svg viewBox="0 0 36 34" class="rs-btn-ico">
-                <path d="M18 31 C18 31 3 21.5 3 11 C3 5.5 7.5 2 12.2 2 C15.2 2 17.1 3.6 18 5.6 C18.9 3.6 20.8 2 23.8 2 C28.5 2 33 5.5 33 11 C33 21.5 18 31 18 31 Z" fill="#e61535" stroke="#7a0417" stroke-width="1.5" />
-                <ellipse cx="11" cy="8.5" rx="3.2" ry="1.8" transform="rotate(-25 11 8.5)" fill="#fff" opacity="0.55" />
-              </svg>
+              <img src="./assets/icons/ico_heart.png" alt="" class="rs-btn-ico" />
               <span data-i18n="teamRequestBtn">طلب قلوب</span>
             </button>
 
             <button class="rs-big-action-btn orange-act" id="btn-team-message">
-              <svg viewBox="0 0 36 34" class="rs-btn-ico">
-                <rect x="3" y="4" width="30" height="22" rx="7" fill="#fff7e6" stroke="#8c4600" stroke-width="1.8" />
-                <polygon points="11,25 18,25 12,31" fill="#fff7e6" stroke="#8c4600" stroke-width="1.5" />
-                <circle cx="12" cy="15" r="2.2" fill="#b5743c" />
-                <circle cx="18" cy="15" r="2.2" fill="#b5743c" />
-                <circle cx="24" cy="15" r="2.2" fill="#b5743c" />
-              </svg>
+              <img src="./assets/icons/nav_rewards.png" alt="" class="rs-btn-ico" />
               <span data-i18n="teamMessageBtn">رسالة</span>
             </button>
           </div>
         </div>
 
-        <!-- ==================== TAB 5: FULL-BLEED ROYAL SMASH COLLECTION + 1M ADVENTURE MAP (IMG_5960) ==================== -->
+        <!-- ==================== TAB 5: MY COLLECTION (OUTFITS, CANNONS, BALLS, WORLDS & 1M MAP) ==================== -->
         <div class="tab-panel rs-full-panel hidden" id="panel-levels">
-          <header class="rs-section-header rs-collection-header">
-            <h2 class="rs-section-title" data-i18n="collectionTitle">المجموعة</h2>
+          <header class="rs-section-header rs-collection-header egy-section-header">
+            <h2 class="rs-section-title" data-i18n="collectionTitle">مجموعتي</h2>
             <div class="rs-col-mode-switch">
-              <button class="rs-col-mode-btn active" data-colview="cards" data-i18n="colViewCards">البطاقات</button>
+              <button class="rs-col-mode-btn active" data-colview="cards" data-i18n="colTabWorlds">العوالم</button>
               <button class="rs-col-mode-btn" data-colview="map" data-i18n="colViewMap">خريطة المليون</button>
             </div>
           </header>
 
-          <!-- VIEW A: ROYAL SMASH 3 FANNED DESTINATION CARDS SHOWCASE (IMG_5960) -->
-          <div class="rs-collection-stage" id="collection-cards-stage">
+          <!-- VIEW A: UNIFIED COLLECTION HUB (Hero Outfits | Royal Cannons | Projectile Balls + Fanned Worlds) -->
+          <div class="rs-collection-stage egy-collection-stage egy-touch-scroll" id="collection-cards-stage">
             <div class="rs-violet-aura"></div>
 
+            <!-- 3 Quick 3D Arsenal Collection Showcase Cards -->
+            <div class="egy-col-arsenal-row">
+              <button class="egy-col-hub-card" id="btn-col-outfits" type="button">
+                <img src="./assets/icons/hero_young_pharaoh.png" alt="" />
+                <b data-i18n="colTabOutfits">الأزياء</b>
+                <small id="col-outfits-count">1/5</small>
+              </button>
+              <button class="egy-col-hub-card" id="btn-col-cannons" type="button">
+                <img src="./assets/icons/cannon_royal_gold.png" alt="" />
+                <b data-i18n="colTabCannons">المدافع</b>
+                <small id="col-cannons-count">1/5</small>
+              </button>
+              <button class="egy-col-hub-card" id="btn-col-balls" type="button">
+                <img src="./assets/icons/ico_mega.png" alt="" />
+                <b data-i18n="colTabBalls">الكور</b>
+                <small id="col-balls-count">1/7</small>
+              </button>
+            </div>
+
             <div class="rs-fanned-cards">
-              <!-- Card 1: Giza (Left Tilted, 2 Gold Stars, Azure Footer) -->
               <button class="rs-dest-card card-left" data-jump-era="1">
                 <div class="rs-card-stars">
                   <span class="rs-3d-star">★</span>
@@ -523,7 +395,6 @@
                 </div>
               </button>
 
-              <!-- Card 2: Luxor (Center Hero Card, 4 Gold Stars, Crimson Footer) -->
               <button class="rs-dest-card card-center" data-jump-era="11">
                 <div class="rs-card-stars">
                   <span class="rs-3d-star">★</span>
@@ -537,7 +408,6 @@
                 </div>
               </button>
 
-              <!-- Card 3: Alexandria (Right Tilted, 3 Gold Stars, Emerald Footer) -->
               <button class="rs-dest-card card-right" data-jump-era="21">
                 <div class="rs-card-stars">
                   <span class="rs-3d-star">★</span>
@@ -551,10 +421,8 @@
               </button>
             </div>
 
-            <div class="rs-coming-soon" data-i18n="collectionComingSoon">قريباً المزيد!</div>
-
-            <button class="rs-open-map-cta" id="btn-open-1m-map">
-              <span>🗺️</span>
+            <button class="rs-open-map-cta egy-map-cta" id="btn-open-1m-map">
+              <img src="./assets/icons/nav_kingdom.png" alt="" class="egy-cta-ico" />
               <span data-i18n="navMap">خريطة المليون</span>
             </button>
           </div>
@@ -846,6 +714,13 @@
             </div>
           </div>
 
+          <button class="city-time-btn" id="btn-city-zoom" type="button" aria-label="Camera Distance">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#ffe58f" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M23 7l-7 5 7 5V7z" fill="#ffd43b" stroke="#ffe58f"/>
+              <rect x="1" y="5" width="15" height="14" rx="3" fill="#2563eb" stroke="#ffe58f"/>
+              <circle cx="8.5" cy="12" r="2.6" fill="#fff6cc" stroke="none"/>
+            </svg>
+          </button>
           <button class="city-time-btn" id="btn-city-time" type="button" aria-label="Time of Day">☀️</button>
           <button class="city-settings-btn" id="btn-city-settings" type="button" aria-label="Settings">
             <img src="./assets/icons/ico_gear.png" alt="Settings" />
@@ -914,7 +789,7 @@
         <!-- Five-Item Rounded Mobile Bottom Navigation -->
         <nav class="city-bottom-nav" id="city-bottom-nav" aria-label="Kingdom Navigation">
           <button class="city-nav-item active" data-citynav="explore" type="button">
-            <span class="city-nav-ico"><img src="./assets/icons/ico_pyramid.png" alt="" /></span>
+            <span class="city-nav-ico"><img src="./assets/icons/nav_kingdom.png" alt="" /></span>
             <span class="city-nav-lbl" data-i18n="cityNavExplore">المدينة</span>
           </button>
           <button class="city-nav-item" data-citynav="build" type="button">
@@ -930,7 +805,7 @@
             <span class="city-nav-lbl" data-i18n="cityNavWorkshop">الورشة</span>
           </button>
           <button class="city-nav-item" data-citynav="lobby" type="button">
-            <span class="city-nav-ico"><img src="./assets/icons/ico_map.png" alt="" /></span>
+            <span class="city-nav-ico"><img src="./assets/icons/nav_home.png" alt="" /></span>
             <span class="city-nav-lbl" data-i18n="cityNavLobby">الردهة</span>
           </button>
         </nav>
@@ -938,84 +813,112 @@
 
       <!-- ==================== MODAL OVERLAYS ==================== -->
 
-      <!-- NILE BOAT RACE MODAL -->
+      <!-- ANIMATED NILE BOAT RACE MINI-GAME MODAL -->
       <div class="modal-backdrop hidden" id="modal-boatrace">
-        <div class="comp-illustrated-modal boat-race-stage">
-          <img src="./assets/egy_boat_race_bg.jpg" alt="Nile Pavilion and Water" class="comp-stage-bg" />
-          <div class="comp-stage-scrim boat-scrim"></div>
+        <div class="comp-illustrated-modal egy-nile-race-modal">
           <button class="close-x-btn stage-close-x" id="btn-close-boatrace">✕</button>
 
-          <div class="boat-signboard-wrap">
-            <div class="boat-wood-plaque">
-              <h2 class="gold-headline small boat-title-3d" data-i18n="boatRaceTitle"></h2>
+          <div class="egy-race-header">
+            <div class="egy-race-head-badge">
+              <img src="./assets/icons/ico_nile_boat.png" alt="" class="egy-race-head-ico" />
+              <div>
+                <h2 class="egy-modal-title-clean" data-i18n="boatRaceTitle">سباق المراكب</h2>
+                <span class="egy-race-stage-pill" id="boatrace-stage-lbl">الجولة 1 • 1/5</span>
+              </div>
             </div>
-            <div class="boat-stage-strip">
-              <span class="boat-stage-pill" id="boatrace-stage-lbl">الجولة 1 • 0/5</span>
-              <span class="boat-sub-inline" data-i18n="boatRaceSub"></span>
+            <div class="egy-race-prize-chip">
+              <img src="./assets/icons/ico_chest.png" alt="" />
+              <span>+15 <img src="./assets/icons/icon_diamond.png" alt="" class="inline-mini-ico" /></span>
             </div>
           </div>
 
-          <div class="boat-lanes-track" id="boat-lanes-track"></div>
+          <div class="egy-offline-pill compact" data-i18n="offlineSimNotice">منافسون افتراضيون (أوفلاين) — ليست بطولة أونلاين حقيقية</div>
 
-          <div class="stage-footer-dock">
+          <!-- Shimmering Animated Nile River Racing Arena with Start Arch & Finish Banner -->
+          <div class="egy-nile-arena">
+            <div class="egy-nile-bank top"></div>
+            <div class="egy-nile-start-gate" aria-hidden="true"><span>START</span></div>
+            <div class="egy-nile-finish-gate" aria-hidden="true"><span>🏁</span></div>
+            <div class="boat-lanes-track egy-nile-lanes" id="boat-lanes-track"></div>
+            <div class="egy-nile-bank bottom"></div>
+          </div>
+
+          <p class="egy-race-sub" data-i18n="boatRaceSub"></p>
+
+          <div class="stage-footer-dock egy-clean-dock">
             <button class="btn-glossy-green full-w hidden" id="btn-claim-boatrace" data-i18n="boatRaceClaim"></button>
-            <button class="btn-glossy-orange full-w" id="btn-play-from-boatrace" data-i18n="playBtn"></button>
+            <button class="btn-glossy-green full-w" id="btn-play-from-boatrace" data-i18n="playBtn"></button>
           </div>
         </div>
       </div>
 
-      <!-- PHARAOH 7-STAGE TOWER TRAP MODAL -->
+      <!-- DIMENSIONAL 3D PHARAOH TEMPLE TOWER MODAL -->
       <div class="modal-backdrop hidden" id="modal-towertrap">
-        <div class="comp-illustrated-modal tower-trap-stage">
-          <img src="./assets/egy_tower_trap_bg.jpg" alt="Pharaoh Purple Castle Tower" class="comp-stage-bg" />
-          <div class="comp-stage-scrim tower-scrim"></div>
+        <div class="comp-illustrated-modal egy-tower-modal">
+          <img src="./assets/egy_tower_trap_bg.jpg" alt="Pharaoh Temple Sky" class="comp-stage-bg egy-tower-bg" />
+          <div class="egy-tower-scrim"></div>
           <button class="close-x-btn stage-close-x" id="btn-close-towertrap">✕</button>
 
-          <div class="tower-top-header">
-            <h2 class="gold-headline small tower-title-3d" data-i18n="towerTrapTitle"></h2>
-            <div class="tower-cream-banner">
-              <p class="tower-banner-sub" data-i18n="towerTrapSub"></p>
-              <div class="tower-twin-stats">
-                <div class="tower-stat-plaque">
-                  <small data-i18n="towerStepLbl"></small>
-                  <b id="tower-levels-val">0/7</b>
-                </div>
-                <div class="tower-stat-plaque players-plaque">
-                  <small data-i18n="towerPlayersLeft"></small>
-                  <b id="tower-players-val">100/100</b>
-                </div>
+          <div class="egy-tower-header">
+            <div class="egy-tower-title-row">
+              <img src="./assets/icons/ico_pyramid.png" alt="" class="egy-head-3d-ico" />
+              <h2 class="egy-modal-title-clean" data-i18n="towerTrapTitle">برج الفراعنة</h2>
+            </div>
+            <div class="egy-tower-stats-bar">
+              <div class="egy-tstat">
+                <small data-i18n="towerStepLbl">الأدوار</small>
+                <b id="tower-levels-val">1/7</b>
+              </div>
+              <div class="egy-tstat prize">
+                <img src="./assets/icons/ico_chest.png" alt="" />
+                <b>+25 💎 • +1K 🪙</b>
+              </div>
+              <div class="egy-tstat">
+                <small data-i18n="towerPlayersLeft">اللاعبون</small>
+                <b id="tower-players-val">84/100</b>
               </div>
               <span class="hidden" id="tower-status-lbl"></span>
             </div>
           </div>
 
-          <div class="tower-balconies-stage" id="tower-stairs-wrap"></div>
+          <!-- Sculpted Tapered 3D Egyptian Temple Spire Climbing Floors 1 -> 7 -->
+          <div class="egy-temple-tower-scroll egy-touch-scroll">
+            <div class="egy-temple-spire" id="tower-stairs-wrap"></div>
+          </div>
 
-          <div class="stage-footer-dock">
+          <div class="stage-footer-dock egy-clean-dock">
             <button class="btn-glossy-green full-w hidden" id="btn-claim-towertrap" data-i18n="towerClaimBtn"></button>
-            <button class="btn-glossy-orange full-w" id="btn-play-from-towertrap" data-i18n="playBtn"></button>
+            <button class="btn-glossy-green full-w" id="btn-play-from-towertrap" data-i18n="playBtn"></button>
           </div>
         </div>
       </div>
 
-      <!-- GOLDEN STREAK MULTIPLIER WHEEL MODAL -->
+      <!-- INTERACTIVE 360° 3D GOLDEN STREAK WHEEL MODAL -->
       <div class="modal-backdrop hidden" id="modal-streakwheel">
-        <div class="comp-illustrated-modal streak-wheel-stage">
-          <div class="streak-pavilion-hero">
-            <img src="./assets/egy_streak_wheel_bg.jpg" alt="Royal Festival Pavilion" class="streak-hero-img" />
-            <div class="streak-hero-scrim"></div>
-            <button class="close-x-btn stage-close-x" id="btn-close-streakwheel">✕</button>
-            <h2 class="gold-headline small streak-hero-title" data-i18n="streakWheelTitle"></h2>
-            <div class="streak-wheel-svg-wrap" id="streak-wheel-svg-wrap"></div>
+        <div class="comp-illustrated-modal egy-wheel-modal">
+          <button class="close-x-btn stage-close-x" id="btn-close-streakwheel">✕</button>
+
+          <div class="egy-wheel-stage">
+            <div class="egy-wheel-head">
+              <h2 class="egy-modal-title-clean" data-i18n="streakWheelTitle">عجلة السلسلة الذهبية</h2>
+              <span class="sw-current-badge egy-streak-pill" id="sw-current-badge">x1 • 🔥 0</span>
+            </div>
+
+            <!-- Interactive 360° Dimensional Metallic Gold Prize Wheel Canvas -->
+            <div class="egy-wheel-canvas-box" id="streak-wheel-svg-wrap">
+              <canvas id="golden-wheel-canvas" width="440" height="440" aria-label="Golden Streak Prize Wheel"></canvas>
+              <div class="egy-wheel-result-burst hidden" id="wheel-result-burst"></div>
+            </div>
+
+            <div class="egy-wheel-actions">
+              <button class="btn-glossy-green egy-spin-btn" id="btn-spin-streakwheel" type="button" data-i18n="spinWheelFree">أدر العجلة مجاناً!</button>
+              <button class="btn-glossy-blue egy-wheel-play-btn" id="btn-play-from-streak" type="button" data-i18n="playBtn">العب</button>
+            </div>
           </div>
 
-          <div class="streak-lower-body">
-            <div class="streak-meta-strip">
-              <span class="sw-current-badge" id="sw-current-badge">x1</span>
-              <p class="comp-sub-txt" data-i18n="streakWheelSub"></p>
-            </div>
-            <div class="streak-rivals-list" id="streak-rivals-list"></div>
-            <button class="btn-glossy-green full-w" id="btn-play-from-streak" data-i18n="playBtn"></button>
+          <div class="streak-lower-body egy-wheel-lower">
+            <div class="egy-offline-pill compact" data-i18n="offlineWheelNotice">لوحة تدريب محلية (أوفلاين) — نتائجك محفوظة على جهازك</div>
+            <div class="streak-rivals-list egy-touch-scroll" id="streak-rivals-list"></div>
           </div>
         </div>
       </div>
@@ -1050,6 +953,11 @@
                 <img src="./assets/icons/ico_pyramid.png" alt="" class="pre-stat-ico" />
                 <span id="prelevel-pieces-val">26</span>
                 <small data-i18n="piecesLbl"></small>
+              </div>
+              <div class="pre-stat-pill">
+                <img src="./assets/icons/ico_heart.png" alt="" class="pre-stat-ico" />
+                <span id="prelevel-hearts-val">5/5</span>
+                <small data-i18n="livesFull"></small>
               </div>
             </div>
 
@@ -1112,30 +1020,34 @@
         </div>
       </div>
 
-      <!-- Daily Gains & 4 Milestone Chests Modal -->
+      <!-- REDESIGNED MISSIONS & REWARDS MODAL (Clean 3D Treasure Chest Header + Spacious Cards) -->
       <div class="modal-backdrop hidden" id="modal-missions">
-        <div class="royal-modal-box illustrated-sheet">
-          <div class="panel-hero-banner compact-banner">
-            <img src="./assets/egy_missions_banner.jpg" alt="Egyptian Treasure Chest" class="panel-hero-img" />
-            <div class="panel-hero-scrim"></div>
-            <button class="close-x-btn hero-close" id="btn-close-missions">✕</button>
-            <div class="panel-hero-plaque">
-              <h2 data-i18n="missionsTitle"></h2>
+        <div class="royal-modal-box egy-missions-sheet">
+          <header class="egy-missions-header">
+            <div class="egy-mh-title-wrap">
+              <img src="./assets/icons/ico_chest.png" alt="Royal Treasure Chest" class="egy-mh-chest-ico" />
+              <div>
+                <h2 class="egy-mh-title" data-i18n="missionsTitle">المهام والمكافآت</h2>
+                <div class="egy-mh-sub" data-i18n="dailyGainsSub">أكمل المهام لفتح صناديق الكنز الملكية</div>
+              </div>
             </div>
-          </div>
-          <div class="sheet-inner">
-            <div class="daily-gains-bar-wrap">
-              <div class="dg-sub" data-i18n="dailyGainsSub"></div>
+            <button class="close-x-btn" id="btn-close-missions">✕</button>
+          </header>
+
+          <div class="sheet-inner egy-missions-body">
+            <div class="daily-gains-bar-wrap egy-milestones-card">
               <div class="dg-chests-row" id="daily-milestones-row"></div>
               <div class="dg-track"><div class="dg-fill" id="daily-gains-fill"></div></div>
             </div>
-            <div class="city-build-tabs" id="missions-subtabs" style="margin-bottom:8px;">
+
+            <div class="egy-missions-tabs" id="missions-subtabs">
               <button class="city-btab active" data-mtab="daily" type="button" data-i18n="tabDaily">يومي</button>
               <button class="city-btab" data-mtab="weekly" type="button" data-i18n="tabWeekly">أسبوعي</button>
               <button class="city-btab" data-mtab="achievements" type="button" data-i18n="tabAchievements">الإنجازات</button>
               <button class="city-btab" data-mtab="history" type="button" data-i18n="tabHistory">السجل</button>
             </div>
-            <div class="missions-list" id="missions-list"></div>
+
+            <div class="missions-list egy-touch-scroll" id="missions-list"></div>
           </div>
         </div>
       </div>

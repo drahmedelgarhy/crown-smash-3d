@@ -7801,4 +7801,2319 @@ body {
   text-align: center;
 }
 
+/* ==========================================================================
+   EGYSMASH — MASTER VISUAL QUALITY & GAME EXPERIENCE OVERHAUL (DESIGN SYSTEM)
+   ========================================================================== */
+
+:root {
+  --font-display: 'Cairo', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-ui: 'Cairo', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-num: 'Cairo', -apple-system, BlinkMacSystemFont, sans-serif;
+  --egy-royal-950: #071438;
+  --egy-royal-900: #0b225e;
+  --egy-royal-800: #11348c;
+  --egy-royal-700: #194cc2;
+  --egy-gold-300: #fff1a8;
+  --egy-gold-400: #ffd43b;
+  --egy-gold-500: #e8a415;
+  --egy-emerald-400: #20d67b;
+  --egy-emerald-500: #0fa85c;
+  --egy-emerald-600: #087a41;
+  --egy-purple-500: #7c3aed;
+  --egy-ruby-500: #e11d48;
+  --egy-surface: #fdfaf2;
+}
+
+body, button, input, select, h1, h2, h3, h4, p, span, b, small {
+  font-family: 'Cairo', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+/* Global smooth mobile touch scroll with ZERO desktop scrollbars */
+.egy-touch-scroll,
+.rs-shop-scroll,
+.rs-rankings-scroll,
+.rs-team-feed,
+.missions-list,
+.egy-proto-list,
+.egy-temple-tower-scroll,
+.streak-rivals-list {
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  overscroll-behavior-y: contain;
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+
+.egy-touch-scroll::-webkit-scrollbar,
+.rs-shop-scroll::-webkit-scrollbar,
+.rs-rankings-scroll::-webkit-scrollbar,
+.rs-team-feed::-webkit-scrollbar,
+.missions-list::-webkit-scrollbar,
+.egy-proto-list::-webkit-scrollbar,
+.egy-temple-tower-scroll::-webkit-scrollbar,
+.streak-rivals-list::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+/* Reusable Premium Buttons (Emerald Primary, Royal Blue Secondary, Zero Thick White Outlines) */
+.egy-emerald-btn,
+.btn-glossy-green {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 16px;
+  border-radius: 14px !important;
+  border: 1.5px solid rgba(255, 240, 179, 0.72) !important;
+  background: linear-gradient(180deg, #22d67c 0%, #10a35a 58%, #0a7a42 100%) !important;
+  color: #ffffff !important;
+  font-family: var(--font-ui) !important;
+  font-weight: 800 !important;
+  font-size: 0.86rem;
+  letter-spacing: 0.01em;
+  text-shadow: 0 1px 2px rgba(0, 42, 18, 0.55);
+  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.35), 0 3px 0 #06572e, 0 6px 14px rgba(5, 25, 15, 0.32) !important;
+  cursor: pointer;
+  transition: transform 0.12s ease, filter 0.12s ease;
+}
+
+.egy-emerald-btn:active,
+.btn-glossy-green:active {
+  transform: translateY(2px) scale(0.98);
+  filter: brightness(0.96);
+}
+
+.egy-emerald-btn:disabled,
+.egy-emerald-btn.is-done {
+  background: linear-gradient(180deg, #1b9158 0%, #0e6339 100%) !important;
+  opacity: 0.92;
+  cursor: default;
+}
+
+.egy-blue-btn,
+.btn-glossy-blue {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 14px;
+  border-radius: 14px !important;
+  border: 1.5px solid rgba(255, 216, 89, 0.65) !important;
+  background: linear-gradient(180deg, #2b6ef5 0%, #1443b8 62%, #0c2b82 100%) !important;
+  color: #ffffff !important;
+  font-weight: 800 !important;
+  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.3), 0 3px 0 #071b57, 0 6px 14px rgba(4, 14, 48, 0.32) !important;
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+
+.egy-blue-btn:active,
+.btn-glossy-blue:active {
+  transform: translateY(2px) scale(0.98);
+}
+
+.egy-muted-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 7px 12px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(16, 52, 140, 0.18);
+  background: #eae4d3;
+  color: #5c4c36;
+  font-weight: 800;
+  font-size: 0.76rem;
+  min-width: 66px;
+}
+
+.btn-res-ico {
+  width: 19px;
+  height: 19px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.btn-res-ico.sm {
+  width: 15px;
+  height: 15px;
+}
+
+.inline-mini-ico {
+  width: 15px;
+  height: 15px;
+  object-fit: contain;
+  vertical-align: middle;
+}
+
+/* ==================== LIVING HOME SCREEN & UNIFIED TOPBAR ==================== */
+@keyframes egyHeroBreathe {
+  0%, 100% { transform: scale(1.02) translateY(0px); }
+  50% { transform: scale(1.045) translateY(-3px); }
+}
+
+.egy-living-hero {
+  animation: egyHeroBreathe 9s ease-in-out infinite;
+  will-change: transform;
+}
+
+@keyframes egySunDrift {
+  0%, 100% { opacity: 0.22; transform: translateX(-4%) rotate(-8deg); }
+  50% { opacity: 0.36; transform: translateX(4%) rotate(-5deg); }
+}
+
+.egy-lobby-sunbeams {
+  position: absolute;
+  inset: -12% -10% 30% -10%;
+  background: radial-gradient(ellipse at 50% 18%, rgba(255, 224, 118, 0.36) 0%, rgba(255, 200, 72, 0.08) 48%, transparent 72%);
+  pointer-events: none;
+  z-index: 2;
+  animation: egySunDrift 8s ease-in-out infinite;
+}
+
+.egy-unified-topbar {
+  direction: ltr;
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 24;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 6px !important;
+  padding: calc(env(safe-area-inset-top, 6px) + 8px) 8px 8px !important;
+  background: linear-gradient(180deg, rgba(7, 20, 56, 0.86) 0%, rgba(7, 20, 56, 0.45) 75%, transparent 100%);
+}
+
+.egy-avatar-btn {
+  width: 42px !important;
+  height: 42px !important;
+  flex-shrink: 0;
+  border-radius: 50% !important;
+  border: 2px solid #ffd43b !important;
+  background: linear-gradient(180deg, #1b4ec4, #0c266e) !important;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.38) !important;
+  padding: 0 !important;
+  overflow: hidden;
+}
+
+.egy-avatar-btn img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.egy-res-strip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.egy-res-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 34px;
+  padding: 2px 6px 2px 4px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(16, 46, 122, 0.94) 0%, rgba(9, 26, 74, 0.96) 100%);
+  border: 1.5px solid rgba(255, 212, 59, 0.72);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 3px 8px rgba(0, 0, 0, 0.32);
+  color: #ffffff;
+  cursor: pointer;
+  min-width: 0;
+  flex-shrink: 1;
+  transition: transform 0.12s ease;
+}
+
+.egy-res-pill:active {
+  transform: scale(0.95);
+}
+
+.egy-res-ico {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+  flex-shrink: 0;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.38));
+}
+
+.egy-res-ico.heart-ico {
+  width: 25px;
+  height: 25px;
+}
+
+.egy-res-val {
+  font-size: clamp(0.72rem, 2.75cqi, 0.84rem);
+  font-weight: 800;
+  color: #ffffff;
+  line-height: 1.05;
+  white-space: nowrap;
+  letter-spacing: 0.01em;
+}
+
+.egy-hearts-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+.egy-heart-timer {
+  font-size: 0.54rem;
+  font-weight: 800;
+  color: #ffe066;
+  line-height: 1;
+  margin-top: 1px;
+  white-space: nowrap;
+}
+
+.egy-res-plus {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #27de82 0%, #0d944e 100%);
+  border: 1px solid #d4ffea;
+  color: #ffffff;
+  font-size: 0.78rem;
+  font-weight: 900;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.egy-gear-btn {
+  width: 38px !important;
+  height: 38px !important;
+  flex-shrink: 0;
+  border-radius: 12px !important;
+  border: 1.5px solid rgba(255, 212, 59, 0.72) !important;
+  background: linear-gradient(180deg, #1a4cc2 0%, #0c266e 100%) !important;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35) !important;
+  padding: 5px !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.egy-gear-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* Home Side Activity Medallions (Clean, Cohesive, Unobstructive) */
+.egy-side-col {
+  top: 76px !important;
+  gap: 10px !important;
+}
+
+.egy-activity-btn {
+  background: transparent;
+  border: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  cursor: pointer;
+  transition: transform 0.14s ease;
+}
+
+.egy-activity-btn:active {
+  transform: scale(0.92);
+}
+
+.egy-orb {
+  width: clamp(48px, 12.8cqi, 54px) !important;
+  height: clamp(48px, 12.8cqi, 54px) !important;
+  border-radius: 16px !important;
+  border: 1.8px solid rgba(255, 216, 84, 0.85) !important;
+  background: linear-gradient(180deg, rgba(24, 68, 174, 0.92) 0%, rgba(10, 29, 82, 0.96) 100%) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 4px 10px rgba(4, 12, 36, 0.45) !important;
+  padding: 5px !important;
+}
+
+.egy-orb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.35));
+}
+
+.egy-eb-tag {
+  margin-top: -7px !important;
+  padding: 1px 8px !important;
+  border-radius: 999px !important;
+  background: linear-gradient(180deg, #163d99 0%, #0b2059 100%) !important;
+  border: 1.2px solid rgba(255, 212, 59, 0.8) !important;
+  color: #fff8dc !important;
+  font-size: 0.62rem !important;
+  font-weight: 800 !important;
+  line-height: 1.35 !important;
+  white-space: nowrap;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.38);
+}
+
+.egy-eb-tag.gold-tag {
+  background: linear-gradient(180deg, #e8a415 0%, #a86200 100%) !important;
+  color: #ffffff !important;
+}
+
+.egy-eb-tag.green-tag {
+  background: linear-gradient(180deg, #14b362 0%, #0a6e3a 100%) !important;
+}
+
+.egy-eb-tag.purple-tag {
+  background: linear-gradient(180deg, #7c3aed 0%, #4c1d95 100%) !important;
+}
+
+/* Home Compact 3D Entry Pills + Hero Play CTA */
+.egy-play-area {
+  bottom: 92px !important;
+  gap: 8px !important;
+  padding: 0 12px;
+}
+
+.egy-entry-pills {
+  display: grid !important;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px !important;
+  width: 100%;
+  max-width: 372px;
+}
+
+.egy-entry-chip {
+  display: flex !important;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 10px !important;
+  border-radius: 15px !important;
+  border: 1.5px solid rgba(255, 212, 59, 0.72) !important;
+  background: linear-gradient(180deg, rgba(20, 58, 152, 0.94) 0%, rgba(10, 29, 82, 0.96) 100%) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 4px 12px rgba(4, 12, 36, 0.42) !important;
+  color: #ffffff !important;
+  text-align: start;
+  cursor: pointer;
+  min-width: 0;
+  transition: transform 0.12s ease;
+}
+
+.egy-entry-chip.featured-chip {
+  background: linear-gradient(180deg, rgba(107, 33, 184, 0.94) 0%, rgba(56, 16, 112, 0.96) 100%) !important;
+}
+
+.egy-entry-chip:active {
+  transform: scale(0.96);
+}
+
+.egy-entry-ico {
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+  flex-shrink: 0;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.38));
+}
+
+.egy-entry-chip .proto-lv86-texts b {
+  font-size: 0.73rem !important;
+  font-weight: 800 !important;
+  color: #fff8d6 !important;
+  line-height: 1.15;
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.egy-entry-chip .proto-lv86-texts small {
+  font-size: 0.6rem !important;
+  font-weight: 600 !important;
+  color: #cfe4ff !important;
+  line-height: 1.15;
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.egy-hero-play-btn {
+  width: min(252px, 72%) !important;
+  height: 64px !important;
+  padding: 4px !important;
+  border-radius: 22px !important;
+  border: 2px solid #ffd43b !important;
+  background: linear-gradient(180deg, #ffe985 0%, #e6a112 100%) !important;
+  box-shadow: 0 5px 0 #7a4600, 0 12px 24px rgba(0, 0, 0, 0.45) !important;
+  transition: transform 0.12s ease;
+}
+
+.egy-hero-play-btn:active {
+  transform: translateY(3px) scale(0.98);
+}
+
+.egy-play-inner {
+  width: 100%;
+  height: 100%;
+  border-radius: 17px !important;
+  background: linear-gradient(180deg, #27e083 0%, #11a85c 55%, #09753e 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.35) !important;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.38) !important;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.egy-play-label {
+  font-family: var(--font-display) !important;
+  font-size: 1.55rem !important;
+  font-weight: 900 !important;
+  color: #ffffff !important;
+  -webkit-text-stroke: 0 !important;
+  text-shadow: 0 2px 4px rgba(0, 52, 22, 0.68) !important;
+  line-height: 1.1;
+}
+
+/* ==================== REFINED 5-ITEM ROYAL BLUE BOTTOM NAVIGATION ==================== */
+.egy-bottom-nav {
+  position: absolute !important;
+  left: 8px !important;
+  right: 8px !important;
+  bottom: calc(env(safe-area-inset-bottom, 4px) + 6px) !important;
+  height: 70px !important;
+  padding: 4px 6px !important;
+  border-radius: 22px !important;
+  background: linear-gradient(180deg, rgba(20, 56, 148, 0.96) 0%, rgba(10, 29, 82, 0.98) 100%) !important;
+  border: 1.5px solid rgba(255, 212, 59, 0.58) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 8px 24px rgba(3, 10, 32, 0.58) !important;
+  display: grid !important;
+  grid-template-columns: repeat(5, 1fr) !important;
+  align-items: center !important;
+  gap: 2px !important;
+  z-index: 40;
+}
+
+.egy-bottom-nav .nav-tab {
+  position: relative;
+  height: 60px !important;
+  margin: 0 !important;
+  padding: 4px 2px !important;
+  border-radius: 16px !important;
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 2px !important;
+  cursor: pointer;
+  transform: none !important;
+  transition: background 0.16s ease, transform 0.16s ease;
+}
+
+.egy-bottom-nav .nav-tab.active {
+  background: linear-gradient(180deg, rgba(255, 216, 77, 0.24) 0%, rgba(255, 184, 28, 0.1) 100%) !important;
+  border: 1px solid rgba(255, 216, 77, 0.65) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+}
+
+.egy-bottom-nav .nav-tab.active::after {
+  content: '';
+  position: absolute;
+  bottom: 2px;
+  left: 24%;
+  right: 24%;
+  height: 3px;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #fff3a1, #ffd43b, #fff3a1);
+}
+
+.egy-nav-ico-wrap {
+  position: relative;
+  width: 38px;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.egy-bottom-nav .nav-tab.active .egy-nav-ico-wrap {
+  transform: translateY(-4px) scale(1.12);
+}
+
+.egy-nav-3d-ico {
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.42));
+}
+
+.egy-bottom-nav .nav-lbl {
+  font-size: 0.64rem !important;
+  font-weight: 800 !important;
+  color: rgba(218, 232, 255, 0.86) !important;
+  line-height: 1.1 !important;
+  white-space: nowrap;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+
+.egy-bottom-nav .nav-tab.active .nav-lbl {
+  color: #ffe885 !important;
+}
+
+/* ==================== UNIFIED STORE & ECONOMY UPGRADES ==================== */
+.egy-store-panel {
+  background: linear-gradient(180deg, #0d2a75 0%, #091d54 45%, #071438 100%) !important;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 84px !important;
+}
+
+.egy-panel-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: calc(env(safe-area-inset-top, 6px) + 10px) 12px 10px;
+  background: linear-gradient(180deg, #1640a8 0%, #0d276e 100%);
+  border-bottom: 1.5px solid rgba(255, 212, 59, 0.55);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+  flex-shrink: 0;
+  z-index: 6;
+}
+
+.egy-panel-title {
+  margin: 0;
+  font-size: 1.12rem;
+  font-weight: 900;
+  color: #fff6cf;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+  white-space: nowrap;
+}
+
+.egy-mini-res-row {
+  direction: ltr;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: nowrap;
+}
+
+.egy-mini-res {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px 3px 5px;
+  border-radius: 999px;
+  background: rgba(6, 18, 52, 0.72);
+  border: 1.2px solid rgba(255, 212, 59, 0.55);
+  color: #ffffff;
+  font-size: 0.74rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.egy-mini-res img {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+}
+
+.egy-shop-hero {
+  height: 124px !important;
+  position: relative;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.egy-shop-hero .rs-shop-hero-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 22%;
+}
+
+.egy-store-tabs-bar {
+  padding: 10px 12px 6px;
+}
+
+.egy-seg-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1.15fr 1.15fr;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 16px;
+  background: rgba(7, 20, 56, 0.85);
+  border: 1.5px solid rgba(255, 212, 59, 0.42);
+}
+
+.egy-seg-btn {
+  padding: 8px 6px;
+  border-radius: 12px;
+  border: none;
+  background: transparent;
+  color: #cfe2ff;
+  font-size: 0.76rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.egy-seg-btn.active {
+  background: linear-gradient(180deg, #ffe266 0%, #eba012 100%);
+  color: #3a1a00;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+}
+
+.egy-seg-btn.egy-seg-action {
+  background: rgba(32, 214, 123, 0.16);
+  color: #8fffc4;
+}
+
+.egy-shop-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 6px 12px 28px !important;
+}
+
+.egy-free-gift-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #1648bd 0%, #0d2b7a 100%);
+  border: 1.5px solid rgba(255, 212, 59, 0.72);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.28);
+}
+
+.egy-fg-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.egy-fg-box {
+  width: 50px;
+  height: 50px;
+  object-fit: contain;
+  flex-shrink: 0;
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.35));
+}
+
+.egy-fg-texts b {
+  display: block;
+  font-size: 0.9rem;
+  font-weight: 900;
+  color: #fff6cf;
+  line-height: 1.2;
+}
+
+.egy-fg-texts small {
+  display: block;
+  font-size: 0.7rem;
+  color: #c8e0ff;
+  margin-bottom: 4px;
+}
+
+.egy-fg-previews {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.egy-fg-previews span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.egy-fg-previews img {
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+}
+
+.egy-store-card {
+  border-radius: 18px;
+  overflow: hidden;
+  background: var(--egy-surface);
+  border: 1.5px solid rgba(255, 212, 59, 0.78);
+  box-shadow: 0 6px 18px rgba(4, 12, 36, 0.32);
+}
+
+.egy-store-card.is-equipped {
+  border-color: #20d67b;
+  box-shadow: 0 0 0 2px rgba(32, 214, 123, 0.28), 0 6px 18px rgba(4, 12, 36, 0.32);
+}
+
+.egy-sc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  background: linear-gradient(90deg, #1443b8 0%, #0d2b7a 100%);
+  color: #ffffff;
+}
+
+.egy-sc-head.banner-gold {
+  background: linear-gradient(90deg, #d98207 0%, #9c5200 100%);
+}
+
+.egy-sc-head.banner-purple {
+  background: linear-gradient(90deg, #7c3aed 0%, #4c1d95 100%);
+}
+
+.egy-sc-head.banner-blue {
+  background: linear-gradient(90deg, #0c7bb3 0%, #0a4282 100%);
+}
+
+.egy-sc-title {
+  font-size: 0.92rem;
+  font-weight: 900;
+  color: #ffffff;
+}
+
+.egy-sc-tag,
+.egy-rarity-pill {
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.66rem;
+  font-weight: 800;
+  background: rgba(255, 255, 255, 0.2);
+  color: #fff8d6;
+  white-space: nowrap;
+}
+
+.egy-rarity-pill.sm {
+  font-size: 0.6rem;
+  padding: 1px 7px;
+  color: #ffffff;
+}
+
+.egy-sc-body {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+}
+
+.egy-sc-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 96px;
+  flex-shrink: 0;
+  padding: 8px 6px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #fff6db 0%, #f3e4be 100%);
+  border: 1px solid rgba(217, 152, 24, 0.35);
+}
+
+.egy-sc-art {
+  width: 68px;
+  height: 68px;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 6px rgba(45, 22, 0, 0.25));
+}
+
+.egy-sc-gold-amt {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  font-size: 0.88rem;
+  font-weight: 900;
+  color: #592b00;
+}
+
+.egy-sc-gold-amt img {
+  width: 17px;
+  height: 17px;
+}
+
+.egy-sc-perks {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.egy-sc-heart-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 12px;
+  background: #fff2f4;
+  border: 1px solid rgba(225, 29, 72, 0.2);
+}
+
+.egy-sc-heart-ico {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.egy-sc-heart-txt {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.egy-sc-heart-txt b {
+  display: block;
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: #7a0924;
+  line-height: 1.15;
+}
+
+.egy-sc-heart-txt small {
+  display: block;
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: #c81e45;
+}
+
+.egy-sc-seal-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 7px;
+  border-radius: 10px;
+  background: #eafaf1;
+  border: 1px solid rgba(15, 168, 92, 0.3);
+  font-size: 0.72rem;
+  font-weight: 900;
+  color: #086938;
+  flex-shrink: 0;
+}
+
+.egy-sc-seal-chip img {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+}
+
+.egy-sc-boosters-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.egy-perk-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px 8px;
+  border-radius: 10px;
+  background: #eef3ff;
+  border: 1px solid rgba(25, 76, 194, 0.2);
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: #0f2f7d;
+}
+
+.egy-perk-chip img {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+}
+
+.egy-sc-foot {
+  padding: 0 12px 12px;
+}
+
+.full-price-btn {
+  width: 100%;
+  padding: 9px 14px !important;
+  font-size: 0.92rem !important;
+}
+
+/* Economy Guidance Banner + Cannon Tracks */
+.egy-econ-guide {
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(16, 48, 128, 0.94) 0%, rgba(10, 29, 82, 0.96) 100%);
+  border: 1.5px solid rgba(255, 212, 59, 0.65);
+  color: #ffffff;
+  margin-bottom: 4px;
+}
+
+.egy-econ-guide.is-optimal {
+  border-color: rgba(32, 214, 123, 0.75);
+}
+
+.egy-econ-guide.is-needed {
+  border-color: rgba(255, 122, 69, 0.85);
+}
+
+.egy-eg-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 0.74rem;
+  font-weight: 800;
+}
+
+.egy-eg-badge {
+  color: #ffe885;
+}
+
+.egy-eg-cur {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  direction: ltr;
+}
+
+.egy-eg-status {
+  margin-top: 4px;
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: #9effcc;
+}
+
+.egy-econ-guide.is-needed .egy-eg-status {
+  color: #ffb899;
+}
+
+.egy-cannon-card-body {
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.egy-cannon-top-flex {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.egy-cannon-thumb {
+  position: relative;
+  width: 68px;
+  height: 68px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #eff4ff 0%, #d8e5ff 100%);
+  border: 1.5px solid rgba(25, 76, 194, 0.25);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 6px;
+}
+
+.egy-cannon-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.egy-cannon-lv-chip {
+  position: absolute;
+  bottom: -6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #11348c;
+  color: #ffe885;
+  font-size: 0.62rem;
+  font-weight: 900;
+  border: 1px solid #ffd43b;
+}
+
+.egy-cannon-meta {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.egy-cannon-evo {
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: #1443b8;
+}
+
+.egy-cannon-sub,
+.egy-cannon-locked-desc {
+  margin: 2px 0 0;
+  font-size: 0.73rem;
+  font-weight: 600;
+  color: #4a3c2a;
+  line-height: 1.3;
+}
+
+.egy-cannon-tracks-grid,
+.egy-pc-tracks {
+  display: grid !important;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+}
+
+.egy-ctrack-tile {
+  padding: 7px 6px;
+  border-radius: 12px;
+  background: #f5efe0;
+  border: 1px solid rgba(168, 124, 48, 0.25);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.egy-ct-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: #16337a;
+}
+
+.egy-ct-delta {
+  font-size: 0.65rem;
+  font-weight: 800;
+  color: #5c4932;
+  text-align: center;
+  direction: ltr;
+  white-space: nowrap;
+}
+
+.egy-ct-delta em {
+  font-style: normal;
+  color: #0b8747;
+  font-weight: 900;
+}
+
+.egy-ct-buy {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  padding: 5px 4px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 240, 179, 0.7);
+  background: linear-gradient(180deg, #1fcf75 0%, #0d8d4c 100%);
+  color: #ffffff;
+  font-size: 0.7rem;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.egy-ct-buy:disabled {
+  background: #b8b1a0;
+  cursor: default;
+}
+
+.egy-ct-buy img {
+  width: 14px;
+  height: 14px;
+  object-fit: contain;
+}
+
+/* ==================== REDESIGNED MISSIONS & REWARDS MODAL ==================== */
+.egy-missions-sheet {
+  background: linear-gradient(180deg, #133794 0%, #0b215c 100%) !important;
+  border: 1.8px solid rgba(255, 212, 59, 0.78) !important;
+  border-radius: 24px !important;
+  overflow: hidden !important;
+  padding: 0 !important;
+  max-height: 86dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+.egy-missions-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 14px 12px;
+  background: linear-gradient(180deg, #1d4ed8 0%, #11348c 100%);
+  border-bottom: 1.5px solid rgba(255, 212, 59, 0.55);
+}
+
+.egy-mh-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.egy-mh-chest-ico {
+  width: 52px;
+  height: 52px;
+  object-fit: contain;
+  flex-shrink: 0;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.42));
+}
+
+.egy-mh-title {
+  margin: 0;
+  font-size: 1.12rem;
+  font-weight: 900;
+  color: #fff6cf;
+  line-height: 1.15;
+}
+
+.egy-mh-sub {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #cfe3ff;
+  margin-top: 2px;
+}
+
+.egy-missions-body {
+  padding: 12px !important;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.egy-milestones-card {
+  background: rgba(7, 20, 56, 0.55) !important;
+  border: 1.2px solid rgba(255, 212, 59, 0.4) !important;
+  border-radius: 16px !important;
+  padding: 10px 10px 8px !important;
+}
+
+.egy-missions-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+}
+
+.egy-missions-tabs .city-btab {
+  padding: 7px 4px;
+  text-align: center;
+  border-radius: 12px;
+  font-size: 0.72rem;
+}
+
+.egy-mission-card {
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  padding: 11px 12px !important;
+  border-radius: 16px !important;
+  background: var(--egy-surface) !important;
+  border: 1.5px solid rgba(255, 212, 59, 0.52) !important;
+  box-shadow: 0 4px 12px rgba(4, 12, 36, 0.24) !important;
+}
+
+.egy-mission-card.is-ready {
+  border-color: #20d67b !important;
+  background: #f2fff8 !important;
+}
+
+.egy-mission-card.is-claimed {
+  opacity: 0.78;
+}
+
+.egy-mission-card .mission-ico-wrap {
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  background: linear-gradient(180deg, #edf3ff 0%, #d8e5ff 100%);
+  border: 1px solid rgba(25, 76, 194, 0.22);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 5px;
+}
+
+.egy-mission-card .mission-ico-wrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.egy-mission-card .mission-title {
+  font-size: 0.84rem !important;
+  font-weight: 800 !important;
+  color: #10265e !important;
+  margin-bottom: 3px;
+}
+
+.egy-mission-desc {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: #5e4c36;
+  margin-bottom: 4px;
+}
+
+.m-rewards-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 5px;
+}
+
+.m-rew-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #fff4cc;
+  border: 1px solid rgba(217, 152, 24, 0.38);
+  font-size: 0.7rem;
+  font-weight: 900;
+  color: #6b3800;
+}
+
+.m-rew-chip.gem {
+  background: #e6f7ff;
+  border-color: rgba(14, 165, 233, 0.35);
+  color: #075985;
+}
+
+.m-rew-chip img {
+  width: 14px;
+  height: 14px;
+  object-fit: contain;
+}
+
+.egy-mclaim-btn {
+  min-width: 72px !important;
+  padding: 8px 10px !important;
+  font-size: 0.74rem !important;
+  flex-shrink: 0;
+}
+
+.egy-ledger-empty {
+  text-align: center;
+  color: #dbeaff;
+  font-size: 0.82rem;
+  font-weight: 700;
+  padding: 20px;
+}
+
+.egy-ledger-delta {
+  font-weight: 900;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.egy-ledger-delta.pos { color: #0b8747; }
+.egy-ledger-delta.neg { color: #c92a2a; }
+
+/* ==================== INTERACTIVE 360° GOLDEN STREAK WHEEL ==================== */
+.egy-wheel-modal {
+  background: linear-gradient(180deg, #163d99 0%, #0b225c 52%, #071438 100%) !important;
+  border: 1.8px solid rgba(255, 212, 59, 0.78) !important;
+  border-radius: 24px !important;
+  padding: 14px !important;
+  max-height: 88dvh;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow: hidden;
+}
+
+.egy-wheel-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.egy-wheel-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 0 28px;
+}
+
+.egy-modal-title-clean {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 900;
+  color: #fff5c4;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+  text-align: center;
+}
+
+.egy-streak-pill {
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #f59f00 0%, #c26200 100%);
+  border: 1.2px solid #fff0a8;
+  color: #ffffff;
+  font-size: 0.76rem;
+  font-weight: 900;
+}
+
+.egy-wheel-canvas-box {
+  position: relative;
+  width: min(260px, 68vw);
+  height: min(260px, 68vw);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#golden-wheel-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+@keyframes egyPopIn {
+  0% { transform: scale(0.5); opacity: 0; }
+  70% { transform: scale(1.08); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+.egy-wheel-result-burst {
+  position: absolute;
+  bottom: -4px;
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ffe675 0%, #e69d0b 100%);
+  border: 2px solid #ffffff;
+  color: #421b00;
+  font-size: 0.88rem;
+  font-weight: 900;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  animation: egyPopIn 0.35s ease-out;
+  white-space: nowrap;
+}
+
+.egy-wheel-actions {
+  display: grid;
+  grid-template-columns: 1.45fr 1fr;
+  gap: 8px;
+  width: 100%;
+}
+
+.egy-wheel-lower {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-height: 0;
+  background: transparent !important;
+  padding: 0 !important;
+}
+
+.egy-wheel-lower .streak-rivals-list {
+  max-height: 148px;
+}
+
+.egy-offline-pill.compact {
+  margin: 0 !important;
+  padding: 4px 8px !important;
+  font-size: 0.65rem !important;
+}
+
+/* ==================== DIMENSIONAL 3D PHARAOH TEMPLE TOWER ==================== */
+.egy-tower-modal {
+  position: relative;
+  border-radius: 24px !important;
+  border: 1.8px solid rgba(255, 212, 59, 0.78) !important;
+  overflow: hidden;
+  max-height: 88dvh;
+  display: flex;
+  flex-direction: column;
+  padding: 14px !important;
+  gap: 10px;
+}
+
+.egy-tower-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(11, 28, 76, 0.82) 0%, rgba(18, 36, 96, 0.65) 55%, rgba(8, 19, 54, 0.92) 100%);
+  z-index: 1;
+}
+
+.egy-tower-header,
+.egy-temple-tower-scroll,
+.egy-clean-dock {
+  position: relative;
+  z-index: 2;
+}
+
+.egy-tower-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.egy-head-3d-ico {
+  width: 38px;
+  height: 38px;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.45));
+}
+
+.egy-tower-stats-bar {
+  display: grid;
+  grid-template-columns: 0.9fr 1.35fr 0.9fr;
+  gap: 6px;
+}
+
+.egy-tstat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 6px;
+  border-radius: 13px;
+  background: rgba(8, 22, 62, 0.84);
+  border: 1.2px solid rgba(255, 212, 59, 0.55);
+  color: #ffffff;
+}
+
+.egy-tstat.prize {
+  flex-direction: row;
+  gap: 5px;
+  background: linear-gradient(180deg, rgba(168, 102, 0, 0.92) 0%, rgba(110, 58, 0, 0.94) 100%);
+}
+
+.egy-tstat.prize img {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+}
+
+.egy-tstat small {
+  font-size: 0.62rem;
+  color: #cfe3ff;
+  font-weight: 700;
+}
+
+.egy-tstat b {
+  font-size: 0.78rem;
+  font-weight: 900;
+  color: #fff3b0;
+  white-space: nowrap;
+}
+
+.egy-temple-tower-scroll {
+  flex: 1 1 auto;
+  min-height: 260px;
+  max-height: 410px;
+  padding: 4px 2px 8px;
+}
+
+.egy-temple-spire {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.egy-tower-pyramid-cap {
+  width: 118px;
+  height: 56px;
+  clip-path: polygon(50% 0%, 100% 100%, 0% 100%);
+  background: linear-gradient(180deg, #ffe885 0%, #d9880b 75%, #9c5200 100%);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 4px;
+  filter: drop-shadow(0 6px 14px rgba(255, 200, 40, 0.45));
+}
+
+.egy-tower-apex-chest {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+}
+
+.egy-tower-floor {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #1b3678 0%, #102354 100%);
+  border: 1.5px solid rgba(255, 212, 59, 0.42);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 4px 0 #071436;
+  color: #ffffff;
+  transition: transform 0.16s ease;
+}
+
+.egy-tower-floor.is-cleared {
+  background: linear-gradient(180deg, #169c5a 0%, #0b6337 100%);
+  border-color: #7fffbe;
+  box-shadow: 0 4px 0 #053d21;
+}
+
+.egy-tower-floor.is-current {
+  background: linear-gradient(180deg, #f5b418 0%, #c97200 100%);
+  border-color: #fff6bd;
+  box-shadow: 0 0 18px rgba(255, 208, 56, 0.55), 0 4px 0 #783c00;
+  transform: scale(1.02);
+}
+
+.egy-tower-floor.is-summit {
+  border-width: 2px;
+  border-color: #ffe885;
+}
+
+.egy-tf-pillar {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  width: 4px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, rgba(255, 232, 133, 0.72), rgba(180, 114, 16, 0.42));
+}
+
+.egy-tf-pillar.left { left: 5px; }
+.egy-tf-pillar.right { right: 5px; }
+
+.egy-tf-num {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: rgba(7, 20, 56, 0.48);
+  border: 1.2px solid rgba(255, 232, 133, 0.72);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.8rem;
+  font-weight: 900;
+  color: #fff6cf;
+  flex-shrink: 0;
+}
+
+.egy-tf-mid {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.egy-tf-mid b {
+  font-size: 0.82rem;
+  font-weight: 800;
+}
+
+.egy-tf-mid small {
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: #fff3b0;
+  white-space: nowrap;
+}
+
+.egy-tf-lion {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 2px solid #ffffff;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.egy-tf-state {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.82rem;
+  font-weight: 900;
+  flex-shrink: 0;
+}
+
+.egy-tf-state.done {
+  background: #ffffff;
+  color: #0b7a42;
+}
+
+.egy-tf-state.locked {
+  background: rgba(7, 20, 56, 0.52);
+  color: #cfe0ff;
+}
+
+/* ==================== ANIMATED NILE BOAT RACE MINI-GAME ==================== */
+.egy-nile-race-modal {
+  background: linear-gradient(180deg, #10348c 0%, #0a205c 100%) !important;
+  border: 1.8px solid rgba(255, 212, 59, 0.78) !important;
+  border-radius: 24px !important;
+  padding: 14px !important;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 88dvh;
+}
+
+.egy-race-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-inline-end: 30px;
+}
+
+.egy-race-head-badge {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.egy-race-head-ico {
+  width: 46px;
+  height: 46px;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.42));
+}
+
+.egy-race-stage-pill {
+  display: inline-block;
+  margin-top: 2px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(255, 212, 59, 0.18);
+  border: 1px solid rgba(255, 212, 59, 0.55);
+  color: #ffe885;
+  font-size: 0.7rem;
+  font-weight: 800;
+}
+
+.egy-race-prize-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 13px;
+  background: rgba(7, 20, 56, 0.78);
+  border: 1.2px solid rgba(255, 212, 59, 0.65);
+  color: #fff6cf;
+  font-size: 0.76rem;
+  font-weight: 900;
+  flex-shrink: 0;
+}
+
+.egy-race-prize-chip > img {
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
+}
+
+.egy-nile-arena {
+  position: relative;
+  border-radius: 18px;
+  overflow: hidden;
+  border: 1.8px solid rgba(255, 212, 59, 0.72);
+  background: linear-gradient(180deg, #0b7bb5 0%, #0c98cc 50%, #096da6 100%);
+  box-shadow: inset 0 0 24px rgba(4, 28, 66, 0.45);
+}
+
+.egy-nile-bank {
+  height: 10px;
+  background: repeating-linear-gradient(90deg, #e8c374 0px, #e8c374 18px, #d9aa52 18px, #d9aa52 36px);
+  border-bottom: 2px solid #2ab56f;
+}
+
+.egy-nile-bank.bottom {
+  border-bottom: none;
+  border-top: 2px solid #2ab56f;
+}
+
+.egy-nile-start-gate,
+.egy-nile-finish-gate {
+  position: absolute;
+  top: 10px;
+  bottom: 10px;
+  width: 14px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.egy-nile-start-gate {
+  left: 6px;
+  border-right: 2px dashed rgba(255, 255, 255, 0.45);
+}
+
+.egy-nile-start-gate span {
+  writing-mode: vertical-rl;
+  font-size: 0.5rem;
+  font-weight: 900;
+  color: rgba(255, 255, 255, 0.75);
+  letter-spacing: 0.12em;
+}
+
+.egy-nile-finish-gate {
+  right: 8px;
+  width: 18px;
+  background: repeating-linear-gradient(0deg, #ffffff 0px, #ffffff 7px, #12265c 7px, #12265c 14px);
+  border-left: 2px solid #ffd43b;
+  opacity: 0.9;
+}
+
+.egy-nile-finish-gate span {
+  background: #ffd43b;
+  border-radius: 50%;
+  width: 22px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.72rem;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+
+.egy-nile-lanes {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 4px 0;
+  direction: ltr;
+}
+
+@keyframes egyWaterFlow {
+  0% { background-position: 0 0; }
+  100% { background-position: 64px 0; }
+}
+
+@keyframes egyBoatBob {
+  0%, 100% { transform: translateY(-2px) rotate(-1.2deg); }
+  50% { transform: translateY(2px) rotate(1.4deg); }
+}
+
+.egy-nile-lane {
+  position: relative;
+  height: 54px;
+  display: flex;
+  align-items: center;
+  border-bottom: 1px dashed rgba(255, 255, 255, 0.25);
+  padding: 0 28px 0 8px;
+  overflow: hidden;
+}
+
+.egy-nile-lane:last-child {
+  border-bottom: none;
+}
+
+.egy-nile-lane.is-me {
+  background: rgba(255, 224, 102, 0.18);
+}
+
+.egy-lane-water-ripples {
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(ellipse at 20px 27px, rgba(255, 255, 255, 0.22) 0%, transparent 55%);
+  background-size: 64px 54px;
+  animation: egyWaterFlow 3.4s linear infinite;
+  pointer-events: none;
+}
+
+.egy-lane-racer-meta {
+  position: relative;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px 3px 4px;
+  border-radius: 999px;
+  background: rgba(7, 20, 56, 0.78);
+  border: 1px solid rgba(255, 212, 59, 0.55);
+  max-width: 118px;
+  flex-shrink: 0;
+}
+
+.egy-lane-rank {
+  font-size: 0.62rem;
+  font-weight: 900;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: #2b4a8f;
+  color: #ffffff;
+}
+
+.egy-lane-rank.r-1 { background: #f5b418; color: #3d1c00; }
+.egy-lane-rank.r-2 { background: #cbd5e1; color: #1e293b; }
+.egy-lane-rank.r-3 { background: #d97706; color: #ffffff; }
+
+.egy-lane-avatar {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1.2px solid #ffd43b;
+}
+
+.egy-lane-name {
+  font-size: 0.64rem;
+  font-weight: 800;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.egy-lane-course {
+  position: relative;
+  flex: 1 1 auto;
+  height: 100%;
+  z-index: 4;
+}
+
+.egy-boat-runner {
+  position: absolute;
+  top: 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  animation: egyBoatBob 2.4s ease-in-out infinite;
+  transition: left 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.egy-boat-wake {
+  width: 22px;
+  height: 7px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.85));
+  margin-right: -8px;
+}
+
+.egy-boat-3d-img {
+  width: 46px;
+  height: 46px;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.42));
+}
+
+.egy-boat-prog-chip {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #0b225e;
+  border: 1px solid #ffd43b;
+  color: #fff5bd;
+  font-size: 0.62rem;
+  font-weight: 900;
+}
+
+.egy-race-sub {
+  margin: 0;
+  text-align: center;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #d8ebff;
+}
+
+.egy-clean-dock {
+  background: transparent !important;
+  padding: 0 !important;
+  box-shadow: none !important;
+}
+
+/* ==================== TOURNAMENTS & COLLECTION HUB SHORTCUTS ==================== */
+.egy-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  padding: calc(env(safe-area-inset-top, 6px) + 10px) 14px 10px !important;
+  background: linear-gradient(180deg, #1640a8 0%, #0d276e 100%) !important;
+  border-bottom: 1.5px solid rgba(255, 212, 59, 0.55) !important;
+}
+
+.egy-back-chip {
+  position: absolute;
+  inset-inline-start: 12px;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  border: 1.2px solid rgba(255, 212, 59, 0.65);
+  background: rgba(7, 20, 56, 0.65);
+  color: #fff6cf;
+  font-size: 1rem;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.egy-tourn-strip {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 7px;
+  padding: 10px 12px 4px;
+}
+
+.egy-tourn-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px 4px;
+  border-radius: 15px;
+  border: 1.4px solid rgba(255, 212, 59, 0.65);
+  background: linear-gradient(180deg, rgba(22, 64, 168, 0.92) 0%, rgba(10, 29, 82, 0.96) 100%);
+  color: #ffffff;
+  font-size: 0.67rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+
+.egy-tourn-card:active { transform: scale(0.95); }
+
+.egy-tourn-card.teal { background: linear-gradient(180deg, #0c7bb3 0%, #084775 100%); }
+.egy-tourn-card.purple { background: linear-gradient(180deg, #7c3aed 0%, #4c1d95 100%); }
+.egy-tourn-card.gold { background: linear-gradient(180deg, #d98207 0%, #8c4800 100%); }
+
+.egy-tourn-card img {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.35));
+}
+
+.egy-col-arsenal-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 9px;
+  width: 100%;
+  max-width: 380px;
+  padding: 12px 14px 4px;
+  position: relative;
+  z-index: 4;
+}
+
+.egy-col-hub-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 10px 6px;
+  border-radius: 16px;
+  border: 1.5px solid rgba(255, 212, 59, 0.72);
+  background: linear-gradient(180deg, rgba(22, 64, 168, 0.94) 0%, rgba(10, 29, 82, 0.96) 100%);
+  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.32);
+  color: #ffffff;
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+
+.egy-col-hub-card:active { transform: scale(0.95); }
+
+.egy-col-hub-card img {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.38));
+}
+
+.egy-col-hub-card b {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #fff6cf;
+}
+
+.egy-col-hub-card small {
+  font-size: 0.66rem;
+  font-weight: 800;
+  color: #8fffc4;
+}
+
+.egy-team-seal img {
+  width: 38px;
+  height: 38px;
+  object-fit: contain;
+}
+
+.egy-map-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.egy-cta-ico {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+}
+
+/* ==================== RESPONSIVE PERFECTION (360×800 — 430×932, AR RTL & EN LTR) ==================== */
+@media (max-width: 380px) {
+  .egy-unified-topbar {
+    gap: 4px !important;
+    padding: calc(env(safe-area-inset-top, 4px) + 6px) 6px 6px !important;
+  }
+  .egy-avatar-btn {
+    width: 36px !important;
+    height: 36px !important;
+  }
+  .egy-res-pill {
+    height: 30px;
+    padding: 2px 5px 2px 3px;
+    gap: 3px;
+  }
+  .egy-res-ico {
+    width: 20px;
+    height: 20px;
+  }
+  .egy-res-val {
+    font-size: 0.68rem;
+  }
+  .egy-res-plus {
+    width: 15px;
+    height: 15px;
+    font-size: 0.68rem;
+  }
+  .egy-gear-btn {
+    width: 34px !important;
+    height: 34px !important;
+  }
+  .egy-bottom-nav {
+    height: 66px !important;
+    left: 6px !important;
+    right: 6px !important;
+  }
+  .egy-nav-3d-ico {
+    width: 32px;
+    height: 32px;
+  }
+  .egy-bottom-nav .nav-lbl {
+    font-size: 0.59rem !important;
+  }
+  .egy-entry-chip {
+    padding: 6px 7px !important;
+  }
+  .egy-entry-ico {
+    width: 26px;
+    height: 26px;
+  }
+  .egy-sc-body {
+    gap: 8px;
+    padding: 10px;
+  }
+  .egy-sc-hero {
+    width: 82px;
+  }
+  .egy-sc-art {
+    width: 56px;
+    height: 56px;
+  }
+  .egy-mini-res {
+    padding: 2px 6px 2px 4px;
+    font-size: 0.68rem;
+  }
+  .egy-tourn-strip {
+    gap: 5px;
+    padding: 8px 8px 4px;
+  }
+  .egy-tourn-card img {
+    width: 28px;
+    height: 28px;
+  }
+  .egy-tourn-card {
+    font-size: 0.61rem;
+  }
+  .egy-wheel-canvas-box {
+    width: 224px;
+    height: 224px;
+  }
+  .egy-entry-chip {
+    padding: 6px 6px !important;
+    gap: 5px !important;
+  }
+  .egy-entry-chip strong {
+    font-size: 0.72rem !important;
+  }
+  .egy-entry-chip small {
+    font-size: 0.58rem !important;
+  }
+}
+
+/* ==================== FINAL VISUAL QA POLISH PASS ==================== */
+/* 1. Keep ALL 5 bottom-nav tab labels crisp, visible, and stroke-free */
+.egy-bottom-nav.rs-bottom-nav .nav-tab .nav-lbl {
+  display: block !important;
+  opacity: 1 !important;
+  -webkit-text-stroke: 0 !important;
+  paint-order: normal !important;
+  font-family: var(--font-ui) !important;
+  font-size: 0.66rem !important;
+  font-weight: 800 !important;
+  color: #dbeafe !important;
+  text-shadow: 0 1px 2px rgba(4, 14, 42, 0.72) !important;
+  line-height: 1.1 !important;
+  margin-top: 1px !important;
+}
+
+.egy-bottom-nav.rs-bottom-nav .nav-tab.active .nav-lbl {
+  color: #ffe885 !important;
+}
+
+/* 2. Clean non-conflicting stacking hierarchy: topbar(24) < full-panels(26) < bottom-nav(28) < modals(60) < toasts(70) */
+.rs-full-panel {
+  z-index: 26 !important;
+}
+
+.egy-bottom-nav {
+  z-index: 28 !important;
+}
+
+.modal-backdrop {
+  z-index: 60 !important;
+}
+
+.reward-toast {
+  z-index: 70 !important;
+}
+
+/* 3. Instant crisp opacity on redesigned event modals (eliminates semi-transparent popIn lag) */
+.egy-nile-race-modal,
+.egy-tower-modal,
+.egy-wheel-modal {
+  animation: none !important;
+  opacity: 1 !important;
+}
+
+/* 4. Fit all 7 Pharaoh Tower floors cleanly without bottom clipping */
+.egy-temple-tower-scroll {
+  max-height: 468px !important;
+  padding: 2px 2px 6px !important;
+}
+
+.egy-temple-spire {
+  gap: 5px !important;
+}
+
+.egy-tower-pyramid-cap {
+  width: 102px !important;
+  height: 42px !important;
+}
+
+.egy-tower-apex-chest {
+  width: 28px !important;
+  height: 28px !important;
+}
+
+.egy-tower-floor {
+  padding: 6px 12px !important;
+}
+
+/* 5. Let Golden Wheel leaderboard fill its lower container naturally */
+.egy-wheel-lower .streak-rivals-list {
+  flex: 1 1 auto !important;
+  max-height: none !important;
+}
+
+/* 6. Unify Pre-Level Modal from legacy crimson into EGYSMASH Royal Blue + Gold with crisp 3-col stat grid */
+.prelevel-card {
+  background: linear-gradient(180deg, #163d9c 0%, #0b2059 100%) !important;
+  border: 1.8px solid rgba(255, 212, 59, 0.78) !important;
+  border-radius: 24px !important;
+}
+
+.prelevel-arch-header {
+  background: linear-gradient(180deg, #2558d4 0%, #12338a 100%) !important;
+  border-bottom: 1.5px solid rgba(255, 212, 59, 0.6) !important;
+}
+
+.prelevel-card.theme-hard .prelevel-arch-header {
+  background: linear-gradient(180deg, #6d28d9 0%, #43138f 100%) !important;
+}
+
+.prelevel-card.theme-superhard .prelevel-arch-header {
+  background: linear-gradient(180deg, #9d174d 0%, #5c0a2c 100%) !important;
+}
+
+.prelevel-stats-row {
+  display: grid !important;
+  grid-template-columns: repeat(3, 1fr) !important;
+  gap: 6px !important;
+  width: 100% !important;
+}
+
+.prelevel-stats-row > * {
+  min-width: 0 !important;
+  justify-content: center !important;
+  text-align: center !important;
+  padding: 6px 4px !important;
+  font-size: 0.74rem !important;
+}
+
+/* 7. Remove legacy thick white outlines on orange CTA buttons & unify Victory/Defeat modals into Royal Blue + Gold */
+.btn-glossy-orange {
+  border: 1.5px solid rgba(255, 240, 179, 0.85) !important;
+  border-radius: 16px !important;
+  box-shadow: 0 4px 0 #944600, 0 8px 18px rgba(0, 0, 0, 0.34) !important;
+}
+
+.win-card,
+.lose-card,
+.victory-card,
+.defeat-card {
+  background: linear-gradient(180deg, #163d9c 0%, #0a1f58 100%) !important;
+  border: 1.8px solid rgba(255, 212, 59, 0.78) !important;
+  border-radius: 24px !important;
+}
+
+.win-chest-box {
+  background: rgba(8, 22, 62, 0.78) !important;
+  border: 1.4px solid rgba(255, 212, 59, 0.55) !important;
+  border-radius: 16px !important;
+}
+
+.win-coins-burst {
+  background: linear-gradient(180deg, rgba(22, 58, 148, 0.88) 0%, rgba(10, 28, 78, 0.94) 100%) !important;
+  border: 1.4px solid rgba(255, 212, 59, 0.65) !important;
+  border-radius: 16px !important;
+}
+
+.win-coins-num {
+  direction: ltr !important;
+  unicode-bidi: isolate !important;
+  -webkit-text-stroke: 0 !important;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.45) !important;
+}
+
+/* 8. City camera zoom button crisp alignment */
+#btn-city-zoom {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+
 

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { PharaohLionRig, LION_STATES } from '../game/PharaohLionRig.js';
 import { CityAssetFactory } from './CityAssetFactory.js';
+import { CITIZEN_PROFILES, createCartoonCitizenMesh } from './CityCitizens.js';
 import {
   CITY_FOUNTAIN_OBSTACLE,
   CITY_PLAYER_RADIUS,
@@ -12,6 +13,7 @@ import {
   validateBuildingPlacement,
   resolvePlayerCollision,
   findNearestInteractiveBuilding,
+  circleOverlapsObb,
 } from './CityGrid.js';
 
 function shortestAngleDelta(from, to) {
@@ -21,14 +23,7 @@ function shortestAngleDelta(from, to) {
   return d;
 }
 
-const NPC_ROUTES = [
-  [[-4.2, -3.5], [4.2, -3.5], [4.2, 3.8], [-4.2, 3.8]],
-  [[-1.6, 13.0], [-1.6, 4.5], [1.6, 4.5], [1.6, 13.0]],
-  [[-12.5, -1.2], [-4.8, -1.2], [-4.8, 1.4], [-12.5, 1.4]],
-  [[4.8, -1.2], [11.5, -1.2], [11.5, 1.5], [4.8, 1.5]],
-  [[-2.0, -7.2], [2.0, -7.2], [2.0, -4.4], [-2.0, -4.4]],
-  [[-6.0, 9.5], [5.5, 9.5], [5.5, 13.2], [-6.0, 13.2]],
-];
+const CAMERA_ZOOM_PRESETS = [5.8, 7.4, 10.2];
 
 export class CityEngine {
   constructor(container, callbacks = {}) {
@@ -40,6 +35,7 @@ export class CityEngine {
     this.elapsed = 0;
     this._lodTimer = 0;
     this._savePosTimer = 0;
+    this._hydratedOnce = false;
 
     // Live synced city state snapshot (mutated via Store -> syncCityState)
     this.cityData = {
@@ -59,14 +55,18 @@ export class CityEngine {
     this.joyY = 0;
     this.keys = new Set();
 
-    // Smooth third-person orbit & follow camera
+    // Heroic over-the-shoulder third-person follow & orbit camera
+    this.zoomPresetIdx = 1; // 0 = Close (5.8m), 1 = Standard OTS (7.4m), 2 = Scenic (10.2m)
     this.camYaw = Math.PI;
     this.targetCamYaw = Math.PI;
-    this.camPitch = 0.48;
-    this.targetCamPitch = 0.48;
-    this.camDist = 11.4;
-    this.targetCamDist = 11.4;
-    this.camLookTarget = new THREE.Vector3(0, 1.25, 5.5);
+    this.camPitch = 0.22;
+    this.targetCamPitch = 0.22;
+    this.camDist = CAMERA_ZOOM_PRESETS[this.zoomPresetIdx];
+    this.targetCamDist = CAMERA_ZOOM_PRESETS[this.zoomPresetIdx];
+    this._camActualDist = this.camDist;
+    this._camShoulderOffset = 0.48;
+    this.camLookTarget = new THREE.Vector3(0, 1.65, 5.5);
+    this._debugCamOverride = null;
 
     // Pointer / Touch state for orbit & build dragging
     this._orbitPointerId = null;
@@ -85,11 +85,12 @@ export class CityEngine {
     this.nearestInteractive = null;
 
     // Scene collections
-    this.buildingEntries = new Map(); // id -> { record, spec, group, lodHighDetail, animated }
+    this.buildingEntries = new Map(); // id -> { record, spec, group, lodHighDetail, animated, spawnAnim }
     this.staticCircles = [];
     this.npcs = [];
     this.fountainParticles = [];
     this.burstParticles = [];
+    this.ambientMotes = [];
 
     // Scratch math objects (zero per-frame heap allocations)
     this._raycaster = new THREE.Raycaster();
@@ -165,19 +166,19 @@ export class CityEngine {
   _initScene() {
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x88d4ff);
-    this.scene.fog = new THREE.Fog(0xf4dba8, 38, 108);
+    this.scene.fog = new THREE.Fog(0xf4dba8, 42, 118);
 
-    this.camera = new THREE.PerspectiveCamera(48, 9 / 16, 0.25, 175);
+    this.camera = new THREE.PerspectiveCamera(46, 9 / 16, 0.25, 185);
     this.resize();
 
-    this.hemiLight = new THREE.HemisphereLight(0xfffef8, 0xd8a862, 1.08);
+    this.hemiLight = new THREE.HemisphereLight(0xfffef8, 0xd8a862, 1.12);
     this.scene.add(this.hemiLight);
 
-    this.sunLight = new THREE.DirectionalLight(0xfff5db, 1.38);
+    this.sunLight = new THREE.DirectionalLight(0xfff5db, 1.42);
     this.sunLight.position.set(16, 28, 18);
     this.scene.add(this.sunLight);
 
-    this.rimLight = new THREE.DirectionalLight(0x82e6ff, 0.36);
+    this.rimLight = new THREE.DirectionalLight(0x82e6ff, 0.42);
     this.rimLight.position.set(-18, 12, -16);
     this.scene.add(this.rimLight);
 
@@ -193,39 +194,48 @@ export class CityEngine {
       this.scene.fog.color.setHex(0xf3a678);
       this.hemiLight.color.setHex(0xffd2a6);
       this.hemiLight.groundColor.setHex(0x8e4c36);
-      this.hemiLight.intensity = 0.94;
+      this.hemiLight.intensity = 0.96;
       this.sunLight.color.setHex(0xff9b42);
       this.sunLight.position.set(-22, 13, 14);
-      this.sunLight.intensity = 1.42;
+      this.sunLight.intensity = 1.46;
       this.rimLight.color.setHex(0xa864ff);
-      this.rimLight.intensity = 0.55;
+      this.rimLight.intensity = 0.58;
     } else if (m === 'night') {
       this.scene.background.setHex(0x0c1b47);
       this.scene.fog.color.setHex(0x13275e);
       this.hemiLight.color.setHex(0x6fa8ff);
       this.hemiLight.groundColor.setHex(0x1b274d);
-      this.hemiLight.intensity = 0.72;
+      this.hemiLight.intensity = 0.78;
       this.sunLight.color.setHex(0x9ecaff);
       this.sunLight.position.set(12, 24, -14);
-      this.sunLight.intensity = 0.85;
+      this.sunLight.intensity = 0.88;
       this.rimLight.color.setHex(0xffcc55);
-      this.rimLight.intensity = 0.65;
+      this.rimLight.intensity = 0.72;
     } else {
       this.scene.background.setHex(0x88d4ff);
       this.scene.fog.color.setHex(0xf4dba8);
       this.hemiLight.color.setHex(0xfffef8);
       this.hemiLight.groundColor.setHex(0xd8a862);
-      this.hemiLight.intensity = 1.08;
+      this.hemiLight.intensity = 1.12;
       this.sunLight.color.setHex(0xfff5db);
       this.sunLight.position.set(16, 28, 18);
-      this.sunLight.intensity = 1.38;
+      this.sunLight.intensity = 1.42;
       this.rimLight.color.setHex(0x82e6ff);
-      this.rimLight.intensity = 0.36;
+      this.rimLight.intensity = 0.42;
+    }
+    if (this.skyDome) {
+      this.skyDome.skyMat.map = this.skyDome.textures[m] || this.skyDome.textures.day;
+      this.skyDome.skyMat.needsUpdate = true;
+      this.skyDome.cloudMat.opacity = m === 'night' ? 0.24 : m === 'sunset' ? 0.76 : 0.86;
+      this.skyDome.cloudMat.color.setHex(m === 'sunset' ? 0xffdfc2 : m === 'night' ? 0x6f8cd4 : 0xffffff);
     }
     if (this.assets) this.assets.setNightGlow(m);
   }
 
   _initWorld() {
+    this.skyDome = this.assets.createSkyDome();
+    this.scene.add(this.skyDome.group);
+
     const terrain = this.assets.createWorldTerrain();
     this.terrainRoot = terrain.root;
     this.eastLockGroup = terrain.eastLockGroup;
@@ -303,21 +313,36 @@ export class CityEngine {
   }
 
   _initNpcs() {
-    NPC_ROUTES.forEach((route, i) => {
-      const npcMesh = this.assets.createCitizenMesh(i);
-      const start = route[0];
-      npcMesh.root.position.set(start[0], 0, start[1]);
-      this.scene.add(npcMesh.root);
+    CITIZEN_PROFILES.forEach((profile, i) => {
+      const citizen = createCartoonCitizenMesh(profile, this.assets.mats);
+      const start = profile.route ? profile.route[0] : profile.homePos || [0, 0];
+      let initYaw = 0;
+      if (profile.facePos) {
+        initYaw = Math.atan2(profile.facePos[0] - start[0], profile.facePos[1] - start[1]);
+      } else if (profile.route && profile.route.length > 1) {
+        initYaw = Math.atan2(profile.route[1][0] - start[0], profile.route[1][1] - start[1]);
+      }
+      citizen.root.position.set(start[0], 0, start[1]);
+      citizen.root.rotation.y = initYaw;
+      this.scene.add(citizen.root);
+
+      const isRunner = profile.activity === 'play_run';
       this.npcs.push({
-        ...npcMesh,
-        route,
-        wpIndex: 1 % route.length,
+        ...citizen,
+        id: profile.id,
+        role: profile.role,
+        activity: profile.activity || 'stroll',
+        route: profile.route || null,
+        homePos: profile.homePos || start,
+        facePos: profile.facePos || null,
+        wpIndex: profile.route ? 1 % profile.route.length : 0,
         x: start[0],
         z: start[1],
-        yaw: 0,
-        speed: 1.35 + (i % 3) * 0.25,
-        pauseTimer: (i % 3) * 0.5,
-        walkPhase: i * 1.4,
+        yaw: initYaw,
+        speed: isRunner ? 2.55 : profile.role === 'child' ? 1.65 : 1.32 + (i % 3) * 0.2,
+        pauseTimer: profile.route ? (i % 3) * 0.45 : 0,
+        walkPhase: i * 1.35,
+        greetingPlayer: false,
       });
     });
   }
@@ -336,7 +361,7 @@ export class CityEngine {
       });
     }
 
-    // Pooled golden starburst / placement dust particles (16 spheres)
+    // Pooled golden starburst / placement dust particles (16 dodecahedrons)
     const puffGeo = new THREE.DodecahedronGeometry(0.18, 0);
     for (let i = 0; i < 16; i++) {
       const m = new THREE.Mesh(puffGeo, this.assets.mats.gold);
@@ -349,6 +374,24 @@ export class CityEngine {
         vx: 0,
         vy: 0,
         vz: 0,
+      });
+    }
+
+    // Pooled ambient golden sunbeam motes / night fireflies drifting around the plaza & gardens
+    const moteGeo = new THREE.OctahedronGeometry(0.075, 0);
+    for (let i = 0; i < 18; i++) {
+      const m = new THREE.Mesh(moteGeo, this.assets.mats.windowGlow);
+      const ang = (i / 18) * Math.PI * 2;
+      const rad = 3.2 + (i % 5) * 2.9;
+      m.position.set(Math.cos(ang) * rad, 1.4 + (i % 4) * 0.75, Math.sin(ang) * rad);
+      this.scene.add(m);
+      this.ambientMotes.push({
+        mesh: m,
+        baseX: m.position.x,
+        baseY: m.position.y,
+        baseZ: m.position.z,
+        phase: i * 0.92,
+        speed: 0.55 + (i % 4) * 0.18,
       });
     }
   }
@@ -423,6 +466,8 @@ export class CityEngine {
         built.group.position.set(rec.x, 0, rec.z);
         built.group.rotation.y = rec.rotation || 0;
         built.group.userData = { buildingId: rec.id, buildingType: rec.type };
+        const shouldBounce = this._hydratedOnce;
+        if (shouldBounce) built.group.scale.setScalar(0.15);
         this.buildingsGroup.add(built.group);
         this.buildingEntries.set(rec.id, {
           record: rec,
@@ -430,9 +475,11 @@ export class CityEngine {
           group: built.group,
           lodHighDetail: built.lodHighDetail,
           animated: built.animated,
+          spawnAnim: shouldBounce ? 0 : 1,
         });
       }
     }
+    this._hydratedOnce = true;
 
     // Ensure player is never trapped inside a newly placed building
     const safe = resolvePlayerCollision(this.playerPos.x, this.playerPos.z, {
@@ -463,20 +510,67 @@ export class CityEngine {
     this.targetCamYaw = this.playerYaw;
     this.playerContainer.position.copy(this.playerPos);
     this.playerContainer.rotation.y = this.playerYaw;
-    this.camLookTarget.set(safe.x, 1.25, safe.z);
+    this.camLookTarget.set(safe.x, 1.65, safe.z);
+    this._applyCameraTransform(1);
+  }
+
+  cycleCameraZoom() {
+    this.zoomPresetIdx = (this.zoomPresetIdx + 1) % CAMERA_ZOOM_PRESETS.length;
+    if (!this.buildMode) {
+      this.targetCamDist = CAMERA_ZOOM_PRESETS[this.zoomPresetIdx];
+    }
+    return this.zoomPresetIdx;
+  }
+
+  setCameraDebug(yaw, pitch, dist, immediate = true) {
+    this._debugCamOverride = null;
+    if (Number.isFinite(yaw)) {
+      this.targetCamYaw = yaw;
+      if (immediate) this.camYaw = yaw;
+    }
+    if (Number.isFinite(pitch)) {
+      this.targetCamPitch = pitch;
+      if (immediate) this.camPitch = pitch;
+    }
+    if (Number.isFinite(dist)) {
+      this.targetCamDist = dist;
+      if (immediate) {
+        this.camDist = dist;
+        this._camActualDist = dist;
+      }
+    }
+    if (immediate) this._applyCameraTransform(1);
+  }
+
+  focusCitizenDebug(index = 0, dist = 2.55) {
+    const npc = this.npcs[index];
+    if (!npc) return null;
+    const fwdX = Math.sin(npc.yaw);
+    const fwdZ = Math.cos(npc.yaw);
+    this._debugCamOverride = {
+      pos: new THREE.Vector3(npc.x + fwdX * dist + 0.45, 1.42 * npc.scaleH, npc.z + fwdZ * dist),
+      look: new THREE.Vector3(npc.x, 1.08 * npc.scaleH, npc.z),
+    };
+    this._applyCameraTransform(1);
+    return { id: npc.id, role: npc.role, x: npc.x, z: npc.z };
+  }
+
+  clearCameraDebugOverride() {
+    this._debugCamOverride = null;
     this._applyCameraTransform(1);
   }
 
   // ==================== BUILD MODE CONTROLLER ====================
   setBuildMode(enabled) {
     this.buildMode = Boolean(enabled);
+    this._debugCamOverride = null;
     this.gridHelper.visible = this.buildMode;
     if (!this.buildMode) {
       this.cancelPreview();
-      this.targetCamPitch = 0.48;
-      this.targetCamDist = 11.4;
+      this.targetCamPitch = 0.22;
+      this.targetCamDist = CAMERA_ZOOM_PRESETS[this.zoomPresetIdx];
     } else {
-      this.targetCamPitch = 0.68;
+      this.targetCamPitch = 0.62;
       this.targetCamDist = 14.5;
       this.interactRingMesh.visible = false;
     }
@@ -689,8 +783,11 @@ export class CityEngine {
   }
 
   rotateCameraBy(deltaYaw, deltaPitch = 0) {
+    this._debugCamOverride = null;
     this.targetCamYaw += deltaYaw;
-    this.targetCamPitch = THREE.MathUtils.clamp(this.targetCamPitch + deltaPitch, 0.26, 0.86);
+    const minP = this.buildMode ? 0.34 : 0.12;
+    const maxP = this.buildMode ? 0.86 : 0.66;
+    this.targetCamPitch = THREE.MathUtils.clamp(this.targetCamPitch + deltaPitch, minP, maxP);
   }
 
   _clientToGround(clientX, clientY) {
@@ -953,7 +1050,7 @@ export class CityEngine {
       });
     }
 
-    // 4. Smooth third-person camera spring follow & orbit
+    // 4. Smooth over-the-shoulder collision-aware third-person camera
     this._applyCameraTransform(dt);
 
     // 5. Building proximity sensor (disabled while in Build Mode)
@@ -984,16 +1081,22 @@ export class CityEngine {
       }
     }
 
-    // 6. Animate building ornaments + periodic distance LOD culling
+    // 6. Animate building ornaments, pop-in construction bounces, preview float & distance LOD culling
     this._lodTimer += dt;
     const doLod = this._lodTimer >= 0.16;
     if (doLod) this._lodTimer = 0;
 
     for (const entry of this.buildingEntries.values()) {
+      if (entry.spawnAnim < 1) {
+        entry.spawnAnim = Math.min(1, entry.spawnAnim + dt * 2.6);
+        const t = entry.spawnAnim;
+        const elastic = t >= 1 ? 1 : 0.15 + 0.85 * t + Math.sin(t * Math.PI) * 0.16;
+        entry.group.scale.setScalar(elastic);
+      }
       if (doLod && entry.lodHighDetail) {
         const dx = this.camera.position.x - entry.group.position.x;
         const dz = this.camera.position.z - entry.group.position.z;
-        entry.lodHighDetail.visible = dx * dx + dz * dz < 29 * 29;
+        entry.lodHighDetail.visible = dx * dx + dz * dz < 32 * 32;
       }
       for (let i = 0; i < entry.animated.length; i++) {
         const a = entry.animated[i];
@@ -1008,11 +1111,22 @@ export class CityEngine {
       }
     }
 
-    // 7. Animate central fountain water jet & pooled splash droplets
+    if (this.preview && this.preview.group) {
+      this.preview.group.position.y = 0.05 + Math.sin(this.elapsed * 4.5) * 0.04;
+    }
+
+    // 7. Animate sky clouds, central fountain water jet, crystal spire & splash droplets
+    if (this.skyDome && this.skyDome.clouds) {
+      this.skyDome.clouds.rotation.y += 0.0085 * dt;
+    }
     if (this.fountain) {
       this.fountain.waterDisc.rotation.y += 0.35 * dt;
       const jetPulse = 1 + Math.sin(this.elapsed * 6.0) * 0.08;
       this.fountain.jetCore.scale.set(1, jetPulse, 1);
+      if (this.fountain.finialCrystal) {
+        this.fountain.finialCrystal.rotation.y += 1.2 * dt;
+        this.fountain.finialCrystal.position.y = 3.55 + Math.sin(this.elapsed * 2.8) * 0.11;
+      }
     }
     for (let i = 0; i < this.fountainParticles.length; i++) {
       const fp = this.fountainParticles[i];
@@ -1024,7 +1138,7 @@ export class CityEngine {
       fp.mesh.scale.setScalar(0.5 + sc * 0.7);
     }
 
-    // 8. Step pooled burst particles (build / upgrade celebration)
+    // 8. Step pooled burst particles & ambient sunbeam motes / night fireflies
     for (let i = 0; i < this.burstParticles.length; i++) {
       const bp = this.burstParticles[i];
       if (bp.life <= 0) continue;
@@ -1042,86 +1156,240 @@ export class CityEngine {
       bp.mesh.scale.setScalar(sc * 1.15);
     }
 
-    // 9. Update ambient strolling Egyptian NPC citizens
+    for (let i = 0; i < this.ambientMotes.length; i++) {
+      const mt = this.ambientMotes[i];
+      const ph = this.elapsed * mt.speed + mt.phase;
+      mt.mesh.position.set(
+        mt.baseX + Math.sin(ph) * 0.85,
+        mt.baseY + Math.cos(ph * 1.3) * 0.35,
+        mt.baseZ + Math.cos(ph * 0.9) * 0.85
+      );
+      mt.mesh.rotation.y += 1.6 * dt;
+      const pulse = this.timeOfDay === 'night' ? 1.15 + Math.sin(ph * 3) * 0.35 : 0.72 + Math.sin(ph * 2) * 0.22;
+      mt.mesh.scale.setScalar(pulse);
+    }
+
+    // 9. Update living stylized Cartoon 3D human community (stroll, talk, run, greet player!)
     this._stepNpcs(dt);
   }
 
   _applyCameraTransform(dt) {
+    if (this._debugCamOverride) {
+      this.camera.position.copy(this._debugCamOverride.pos);
+      this.camera.lookAt(this._debugCamOverride.look);
+      return;
+    }
+
     const camAlpha = dt >= 1 ? 1 : 1 - Math.exp(-8.5 * dt);
     this.camYaw += (this.targetCamYaw - this.camYaw) * camAlpha;
     this.camPitch += (this.targetCamPitch - this.camPitch) * camAlpha;
     this.camDist += (this.targetCamDist - this.camDist) * camAlpha;
 
-    // In Build Mode with an active preview, frame cleanly between player and preview
-    let focusX = this.playerPos.x;
-    let focusZ = this.playerPos.z;
+    const targetShoulder = this.buildMode ? 0 : 0.48;
+    this._camShoulderOffset += (targetShoulder - this._camShoulderOffset) * camAlpha;
+
+    // Frame smoothly ahead of the Pharaoh Lion (or blend toward active preview in Build Mode)
+    const fx = Math.sin(this.camYaw);
+    const fz = Math.cos(this.camYaw);
+    const rx = -fz;
+    const rz = fx;
+
+    let focusX = this.playerPos.x + rx * this._camShoulderOffset + fx * (this.buildMode ? 0 : 0.9);
+    let focusZ = this.playerPos.z + rz * this._camShoulderOffset + fz * (this.buildMode ? 0 : 0.9);
+    const focusY = this.buildMode ? 1.2 : 1.68;
+
     if (this.buildMode && this.preview) {
       focusX = this.playerPos.x * 0.3 + this.preview.x * 0.7;
       focusZ = this.playerPos.z * 0.3 + this.preview.z * 0.7;
     }
 
-    const followAlpha = dt >= 1 ? 1 : 1 - Math.exp(-7.5 * dt);
+    const followAlpha = dt >= 1 ? 1 : 1 - Math.exp(-7.8 * dt);
     this.camLookTarget.x += (focusX - this.camLookTarget.x) * followAlpha;
-    this.camLookTarget.y += (1.28 - this.camLookTarget.y) * followAlpha;
+    this.camLookTarget.y += (focusY - this.camLookTarget.y) * followAlpha;
     this.camLookTarget.z += (focusZ - this.camLookTarget.z) * followAlpha;
 
-    const horiz = Math.cos(this.camPitch) * this.camDist;
-    const vert = Math.sin(this.camPitch) * this.camDist;
-    const fx = Math.sin(this.camYaw);
-    const fz = Math.cos(this.camYaw);
+    // Collision-aware spring pullback so the camera never clips inside buildings
+    let safeDist = this.camDist;
+    if (!this.buildMode && this.cityData.buildings.length > 0) {
+      const cosP = Math.cos(this.camPitch);
+      const sinP = Math.sin(this.camPitch);
+      const steps = 6;
+      for (let s = 1; s <= steps; s++) {
+        const testDist = (this.camDist * s) / steps;
+        const testY = this.camLookTarget.y + sinP * testDist;
+        if (testY > 4.6) continue; // Above building rooftops
+        const tx = this.camLookTarget.x - fx * cosP * testDist;
+        const tz = this.camLookTarget.z - fz * cosP * testDist;
+        let blocked = false;
+        for (let bIdx = 0; bIdx < this.cityData.buildings.length; bIdx++) {
+          const b = this.cityData.buildings[bIdx];
+          const spec = getBuildingSpec(b.type);
+          if (!spec || spec.walkable || spec.category === 'road') continue;
+          if (
+            circleOverlapsObb(
+              tx,
+              tz,
+              0.7,
+              { x: b.x, z: b.z, w: spec.footprint.w, d: spec.footprint.d, rotation: b.rotation || 0 },
+              0.18
+            )
+          ) {
+            blocked = true;
+            break;
+          }
+        }
+        if (blocked) {
+          safeDist = Math.max(3.6, ((s - 1) / steps) * this.camDist);
+          break;
+        }
+      }
+    }
+
+    const distAlpha = dt >= 1 ? 1 : 1 - Math.exp((safeDist < this._camActualDist ? -15 : -6.5) * dt);
+    this._camActualDist += (safeDist - this._camActualDist) * distAlpha;
+
+    const horiz = Math.cos(this.camPitch) * this._camActualDist;
+    const vert = Math.sin(this.camPitch) * this._camActualDist;
 
     this.camera.position.set(
       this.camLookTarget.x - fx * horiz,
-      this.camLookTarget.y + vert,
+      Math.max(1.25, this.camLookTarget.y + vert),
       this.camLookTarget.z - fz * horiz
     );
     this.camera.lookAt(this.camLookTarget);
   }
 
   _stepNpcs(dt) {
+    const damp = Math.exp(-9 * dt);
     for (let i = 0; i < this.npcs.length; i++) {
       const n = this.npcs[i];
-      if (n.pauseTimer > 0) {
-        n.pauseTimer -= dt;
-        n.leftLeg.rotation.x *= 0.85;
-        n.rightLeg.rotation.x *= 0.85;
-        n.head.rotation.y = Math.sin(this.elapsed * 2 + i) * 0.35;
+      const toPlayerX = this.playerPos.x - n.x;
+      const toPlayerZ = this.playerPos.z - n.z;
+      const playerDist = Math.hypot(toPlayerX, toPlayerZ);
+
+      // 1. Dynamic friendly waving greeting whenever the Pharaoh Lion walks near a citizen!
+      if (!this.buildMode && playerDist < 4.2) {
+        n.greetingPlayer = true;
+        const greetYaw = Math.atan2(toPlayerX, toPlayerZ);
+        n.yaw += shortestAngleDelta(n.yaw, greetYaw) * (1 - Math.exp(-9 * dt));
+        n.leftLeg.rotation.x *= damp;
+        n.rightLeg.rotation.x *= damp;
+        n.leftArm.rotation.x *= damp;
+        n.leftArm.rotation.z *= damp;
+        // Raise right arm overhead & wave cheerfully!
+        const wave = Math.sin(this.elapsed * 9.5 + i) * 0.34;
+        n.rightArm.rotation.z += (-2.55 + wave - n.rightArm.rotation.z) * (1 - Math.exp(-12 * dt));
+        n.rightArm.rotation.x += (-0.28 - n.rightArm.rotation.x) * (1 - Math.exp(-12 * dt));
+        n.headPivot.rotation.x = Math.sin(this.elapsed * 5.2 + i) * 0.11;
+        n.headPivot.rotation.y *= damp;
+        n.bodyPivot.position.y = Math.abs(Math.sin(this.elapsed * 4.8 + i)) * 0.035;
+        n.root.position.set(n.x, 0, n.z);
+        n.root.rotation.y = n.yaw;
         continue;
       }
+      n.greetingPlayer = false;
+
+      // 2. Social pair conversation & landmark plaza idlers
+      if (!n.route || n.activity === 'talk_pair_a' || n.activity === 'talk_pair_b' || n.activity === 'idle_plaza') {
+        const faceTarget = n.facePos || [0, 0];
+        const baseYaw = Math.atan2(faceTarget[0] - n.x, faceTarget[1] - n.z);
+        n.yaw += shortestAngleDelta(n.yaw, baseYaw) * (1 - Math.exp(-6 * dt));
+        n.leftLeg.rotation.x *= damp;
+        n.rightLeg.rotation.x *= damp;
+
+        if (n.activity === 'talk_pair_a' || n.activity === 'talk_pair_b') {
+          // Animated expressive Egyptian plaza conversation with alternating hand gestures & nods
+          const talkT = this.elapsed * 2.6 + i * 2.1;
+          const isSpeaking = Math.sin(talkT * 0.65) > 0;
+          n.headPivot.rotation.x = isSpeaking ? Math.sin(talkT * 2.4) * 0.1 : Math.sin(talkT * 1.4) * 0.08;
+          n.headPivot.rotation.y = Math.sin(talkT * 0.9) * 0.14;
+          n.torso.rotation.y = Math.sin(talkT * 0.7) * 0.08;
+          if (isSpeaking) {
+            n.rightArm.rotation.x = -0.58 + Math.sin(talkT * 2.8) * 0.28;
+            n.rightArm.rotation.z = -0.22 + Math.cos(talkT * 2.1) * 0.14;
+            n.leftArm.rotation.x = -0.32 + Math.cos(talkT * 2.2) * 0.2;
+            n.leftArm.rotation.z = 0.18;
+          } else {
+            n.rightArm.rotation.x *= damp;
+            n.rightArm.rotation.z *= damp;
+            n.leftArm.rotation.x *= damp;
+            n.leftArm.rotation.z *= damp;
+          }
+        } else {
+          // Calm ambient plaza breathing & glancing around
+          n.headPivot.rotation.y = Math.sin(this.elapsed * 1.1 + i * 1.7) * 0.36;
+          n.headPivot.rotation.x = Math.sin(this.elapsed * 1.6 + i) * 0.04;
+          n.rightArm.rotation.x *= damp;
+          n.rightArm.rotation.z *= damp;
+          n.leftArm.rotation.x *= damp;
+          n.leftArm.rotation.z *= damp;
+        }
+        n.bodyPivot.position.y = Math.sin(this.elapsed * 2.2 + i) * 0.014;
+        n.root.position.set(n.x, 0, n.z);
+        n.root.rotation.y = n.yaw;
+        continue;
+      }
+
+      // 3. Strolling & playful running citizens along city boulevards
+      if (n.pauseTimer > 0) {
+        n.pauseTimer -= dt;
+        n.leftLeg.rotation.x *= damp;
+        n.rightLeg.rotation.x *= damp;
+        n.leftArm.rotation.x *= damp;
+        n.leftArm.rotation.z *= damp;
+        n.rightArm.rotation.x *= damp;
+        n.rightArm.rotation.z *= damp;
+        n.headPivot.rotation.y = Math.sin(this.elapsed * 1.8 + i) * 0.38;
+        n.headPivot.rotation.x *= damp;
+        n.bodyPivot.position.y = Math.sin(this.elapsed * 2.4 + i) * 0.012;
+        continue;
+      }
+
       const wp = n.route[n.wpIndex];
       const dx = wp[0] - n.x;
       const dz = wp[1] - n.z;
       const dist = Math.hypot(dx, dz);
       if (dist < 0.45) {
         n.wpIndex = (n.wpIndex + 1) % n.route.length;
-        n.pauseTimer = 1.1 + ((i * 7) % 5) * 0.35;
+        n.pauseTimer = n.activity === 'play_run' ? 0.35 : 1.0 + ((i * 7) % 4) * 0.35;
         continue;
       }
+
       const dirX = dx / dist;
       const dirZ = dz / dist;
       const nx = n.x + dirX * n.speed * dt;
       const nz = n.z + dirZ * n.speed * dt;
 
-      // Gentle avoidance around fountain & player
       const safe = resolvePlayerCollision(nx, nz, {
-        radius: 0.55,
+        radius: 0.52,
         buildings: this.cityData.buildings,
         unlockedZones: this.cityData.unlockedZones,
         staticCircles: [
           ...this.staticCircles,
-          { x: this.playerPos.x, z: this.playerPos.z, radius: 0.9 },
+          { x: this.playerPos.x, z: this.playerPos.z, radius: 0.95 },
         ],
       });
       n.x = safe.x;
       n.z = safe.z;
       const targetYaw = Math.atan2(dirX, dirZ);
-      n.yaw += shortestAngleDelta(n.yaw, targetYaw) * (1 - Math.exp(-8 * dt));
+      n.yaw += shortestAngleDelta(n.yaw, targetYaw) * (1 - Math.exp(-8.5 * dt));
 
-      n.walkPhase += dt * 7.5;
-      n.leftLeg.rotation.x = Math.sin(n.walkPhase) * 0.42;
-      n.rightLeg.rotation.x = -Math.sin(n.walkPhase) * 0.42;
-      n.head.rotation.y = 0;
-      n.root.position.set(n.x, Math.abs(Math.sin(n.walkPhase)) * 0.05, n.z);
+      const isRun = n.activity === 'play_run';
+      const freq = isRun ? 11.5 : 7.4;
+      const swing = isRun ? 0.68 : 0.44;
+      n.walkPhase += dt * freq;
+      const sw = Math.sin(n.walkPhase) * swing;
+      n.leftLeg.rotation.x = sw;
+      n.rightLeg.rotation.x = -sw;
+      n.leftArm.rotation.x = -sw * 0.85;
+      n.rightArm.rotation.x = sw * 0.85;
+      n.leftArm.rotation.z = 0.08;
+      n.rightArm.rotation.z = -0.08;
+      n.torso.rotation.y = Math.sin(n.walkPhase) * 0.07;
+      n.headPivot.rotation.y = Math.sin(n.walkPhase * 0.5) * 0.08;
+      n.headPivot.rotation.x = isRun ? 0.08 : 0;
+      n.bodyPivot.position.y = Math.abs(Math.sin(n.walkPhase)) * (isRun ? 0.085 : 0.045);
+      n.root.position.set(n.x, 0, n.z);
       n.root.rotation.y = n.yaw;
     }
   }
@@ -1136,6 +1404,8 @@ export class CityEngine {
       lionCosmetic: this.cosmeticId,
       camYaw: +this.camYaw.toFixed(3),
       camPitch: +this.camPitch.toFixed(3),
+      camDist: +this._camActualDist.toFixed(2),
+      zoomPresetIdx: this.zoomPresetIdx,
       camPos: {
         x: +this.camera.position.x.toFixed(2),
         y: +this.camera.position.y.toFixed(2),
@@ -1144,6 +1414,7 @@ export class CityEngine {
       nearestInteractiveId: this.nearestInteractiveId,
       buildingCount: this.buildingEntries.size,
       npcCount: this.npcs.length,
+      greetingNpcIds: this.npcs.filter((n) => n.greetingPlayer).map((n) => n.id),
       preview: this.getPreviewState(),
       renderInfo: {
         drawCalls: this.renderer.info.render.calls,

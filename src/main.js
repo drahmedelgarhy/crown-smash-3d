@@ -16,9 +16,12 @@ import {
 } from './city/CitySchema.js';
 import { SocialService } from './services/SocialService.js';
 import { MonetizationService } from './services/MonetizationService.js';
+import { GoldenWheelController } from './ui/GoldenWheelRenderer.js';
+import { CANNON_RARITY_META, evaluateCannonReadiness, getCannonTrackDelta } from './state/EconomyBalance.js';
 
 const socialService = new SocialService(store);
 const monetizationService = new MonetizationService();
+let goldenWheelCtrl = null;
 
 const t = createTranslator(() => store.state.lang);
 
@@ -707,6 +710,29 @@ function hasAnyClaimableMapChest() {
   );
 }
 
+function syncGlobalHeartsUI() {
+  const hs = store.getHeartStatus();
+  const displayTxt = hs.isInfinite ? '∞' : `${hs.current}/${hs.max}`;
+  if (lobbyLivesNum) lobbyLivesNum.textContent = displayTxt;
+  if (lobbyLivesBadge) lobbyLivesBadge.textContent = String(hs.current);
+
+  const timerEl = document.getElementById('lobby-lives-timer');
+  if (timerEl) {
+    if (hs.formattedTimer) {
+      timerEl.textContent = hs.formattedTimer;
+      timerEl.classList.remove('hidden');
+    } else {
+      timerEl.classList.add('hidden');
+    }
+  }
+  const shopHeartsEl = document.getElementById('shop-hearts-val');
+  if (shopHeartsEl) shopHeartsEl.textContent = hs.isInfinite ? `∞ ${hs.formattedTimer}` : displayTxt;
+  const preHeartsEl = document.getElementById('prelevel-hearts-val');
+  if (preHeartsEl) preHeartsEl.textContent = displayTxt;
+  const cityEnergyEl = document.getElementById('city-energy-val');
+  if (cityEnergyEl) cityEnergyEl.textContent = displayTxt;
+}
+
 function refreshLobbyUI() {
   const s = store.state;
   const loadout = store.getActiveLoadout();
@@ -714,14 +740,23 @@ function refreshLobbyUI() {
   const cannonSpec = CANNON_SKINS.find((c) => c.id === s.equippedCannon) || CANNON_SKINS[0];
 
   const formattedCoins = s.coins.toLocaleString();
+  const formattedGems = s.diamonds.toLocaleString();
   lobbyCoins.textContent = formattedCoins;
   if (shopCoinsVal) shopCoinsVal.textContent = formattedCoins;
-  if (lobbyDiamonds) lobbyDiamonds.textContent = s.diamonds.toLocaleString();
+  const shopGemsEl = document.getElementById('shop-gems-val');
+  if (shopGemsEl) shopGemsEl.textContent = formattedGems;
+  if (lobbyDiamonds) lobbyDiamonds.textContent = formattedGems;
   if (hudStreakNum) hudStreakNum.textContent = String(s.streak);
 
-  const livesVal = String(s.lives !== undefined ? s.lives : 5);
-  if (lobbyLivesNum) lobbyLivesNum.textContent = livesVal;
-  if (lobbyLivesBadge) lobbyLivesBadge.textContent = livesVal;
+  syncGlobalHeartsUI();
+
+  // Sync Collection hub quick counts
+  const colOutfits = document.getElementById('col-outfits-count');
+  const colCannons = document.getElementById('col-cannons-count');
+  const colBalls = document.getElementById('col-balls-count');
+  if (colOutfits) colOutfits.textContent = `${(s.ownedLionCosmetics || ['pharaoh_default']).length}/${LION_OUTFIT_CATALOG.length}`;
+  if (colCannons) colCannons.textContent = `${(s.ownedCannons || ['giza']).length}/${CANNON_SKINS.length}`;
+  if (colBalls) colBalls.textContent = `${(s.ownedBalls || ['royal_blue']).length}/${BALL_CATALOG.length}`;
 
   if (lobbyHeroAvatar) lobbyHeroAvatar.src = heroSpec.icon;
   if (profileHeroImg) profileHeroImg.src = heroSpec.icon;
@@ -1119,51 +1154,66 @@ const ROYAL_VAULT_BUNDLES = [
   {
     id: 'special_offer',
     titleKey: 'shopSpecialOffer',
-    bannerCls: 'banner-crimson',
-    artKind: 'coins',
+    bannerCls: 'banner-royal',
+    artIcon: './assets/icons/ico_gold_stack.png',
     coinsAward: 1000,
-    coinsText: '1 000',
-    heartSub: '1h',
+    coinsText: '1,000',
+    heartMinutes: 60,
+    heartLabelAr: 'ساعة كاملة',
+    heartLabelEn: '1 Hour',
     boosters: { mega: 1, infinity: 1 },
-    sealQty: 'VIP',
+    sealQty: 'x1',
     diamondCost: 15,
-    specialLeftBadge: true,
+    valueTagAr: 'الأكثر طلباً',
+    valueTagEn: 'Popular',
   },
   {
     id: 'generous_pouch',
     titleKey: 'shopGenerousPouch',
     bannerCls: 'banner-gold',
-    artKind: 'pouch',
+    artIcon: './assets/icons/ico_gold_pouch.png',
     coinsAward: 3000,
-    coinsText: '3 000',
-    heartSub: '2h',
+    coinsText: '3,000',
+    heartMinutes: 120,
+    heartLabelAr: 'ساعتان',
+    heartLabelEn: '2 Hours',
     boosters: { star: 1, rocket: 1, mega: 1, infinity: 1 },
-    sealQty: 'x1',
+    sealQty: 'x2',
     diamondCost: 25,
+    valueTagAr: 'قيمة مضاعفة',
+    valueTagEn: '2x Value',
   },
   {
     id: 'charming_vault',
     titleKey: 'shopCharmingVault',
     bannerCls: 'banner-blue',
-    artKind: 'tealVault',
+    artIcon: './assets/icons/ico_chest.png',
     coinsAward: 10000,
-    coinsText: '10 000',
-    heartSub: '3h',
+    coinsText: '10,000',
+    heartMinutes: 180,
+    heartLabelAr: '3 ساعات',
+    heartLabelEn: '3 Hours',
     boosters: { star: 3, rocket: 2, mega: 1, infinity: 1 },
-    sealQty: 'x2',
+    sealQty: 'x3',
     diamondCost: 40,
+    valueTagAr: 'كنز الفراعنة',
+    valueTagEn: 'Best Value',
   },
   {
     id: 'precious_vault',
     titleKey: 'shopPreciousVault',
-    bannerCls: 'banner-blue',
-    artKind: 'blueVault',
+    bannerCls: 'banner-purple',
+    artIcon: './assets/icons/ico_chest.png',
     coinsAward: 20000,
-    coinsText: '20 000',
-    heartSub: '8h',
+    coinsText: '20,000',
+    heartMinutes: 480,
+    heartLabelAr: '8 ساعات',
+    heartLabelEn: '8 Hours',
     boosters: { star: 5, rocket: 5, mega: 4, infinity: 4 },
     sealQty: 'x5',
     diamondCost: 75,
+    valueTagAr: 'الخزنة الملكية',
+    valueTagEn: 'Grand Vault',
   },
 ];
 
@@ -1173,6 +1223,28 @@ function getCannonEvolutionLabel(totalLv) {
   if (totalLv >= 20) return isAr ? '★★★ التطوير III • قضبان الطاقة' : '★★★ Tier III • Power Rails';
   if (totalLv >= 10) return isAr ? '★★ التطوير II • أجنحة ذهبية' : '★★ Tier II • Gold Wings';
   return isAr ? '★ التطوير I • كلاسيك (Lv 10 ← أجنحة)' : '★ Tier I • Classic (Lv 10 → Wings)';
+}
+
+function buildEconomyGuidanceBannerHtml() {
+  const loadout = store.getActiveLoadout();
+  const guide = evaluateCannonReadiness(store.state.currentLevel, loadout);
+  const statusKey =
+    guide.status === 'optimal'
+      ? 'recStatusOptimal'
+      : guide.status === 'upgrade_recommended'
+      ? 'recStatusNeeded'
+      : 'recStatusHelpful';
+  const statusCls =
+    guide.status === 'optimal' ? 'is-optimal' : guide.status === 'upgrade_recommended' ? 'is-needed' : 'is-helpful';
+  return `
+    <div class="egy-econ-guide ${statusCls}">
+      <div class="egy-eg-top">
+        <span class="egy-eg-badge">${t('recCannonPrefix')} ${guide.levelNum}: Lv ${guide.recommendedCannonLevel} (×${guide.recommendedPower.toFixed(2)})</span>
+        <span class="egy-eg-cur">Lv ${guide.currentCannonLevel} • ×${guide.currentPower.toFixed(2)}</span>
+      </div>
+      <div class="egy-eg-status">${t(statusKey)}</div>
+    </div>
+  `;
 }
 
 function renderShop() {
@@ -1187,34 +1259,34 @@ function renderShop() {
   });
 
   if (shopCoinsVal) shopCoinsVal.textContent = store.state.coins.toLocaleString();
+  const shopGemsEl = document.getElementById('shop-gems-val');
+  if (shopGemsEl) shopGemsEl.textContent = store.state.diamonds.toLocaleString();
+  syncGlobalHeartsUI();
 
-  // VIEW 1: EXACT ROYAL SMASH VAULT BUNDLES + BLUE FREE WATCH BAR (IMG_5964 & IMG_5965)
+  const isAr = (store.state.lang || 'ar') === 'ar';
+
+  // VIEW 1: PREMIUM EGYSMASH ROYAL STORE BUNDLES (100% Original 3D Artwork, Clear Timers, Zero Flat SVGs)
   if (shopSubTab === 'bundles') {
-    const watchBar = document.createElement('div');
-    watchBar.className = 'rs-watch-bar';
-    watchBar.innerHTML = `
-      <span class="rs-watch-info-dot">i</span>
-      <div class="rs-watch-mystery-tray">
-        <div class="rs-mystery-slot">
-          <img src="./assets/icons/ico_coin.png" alt="" />
-          <span class="rs-mystery-q">?</span>
-        </div>
-        <div class="rs-mystery-slot">
-          <svg viewBox="0 0 48 44" style="width:36px;height:34px">
-            <path d="M24 41 C24 41 4 28.5 4 14.5 C4 7.2 9.8 2.5 16.2 2.5 C20.2 2.5 22.8 4.6 24 7.2 C25.2 4.6 27.8 2.5 31.8 2.5 C38.2 2.5 44 7.2 44 14.5 C44 28.5 24 41 24 41 Z" fill="#c9122e" stroke="#6e0313" stroke-width="2"/>
-          </svg>
-          <span class="rs-mystery-q">?</span>
-        </div>
-        <div class="rs-mystery-slot">
-          <img src="./assets/icons/ico_star.png" alt="" />
-          <span class="rs-mystery-q">?</span>
+    const giftCard = document.createElement('div');
+    giftCard.className = 'egy-free-gift-card';
+    giftCard.innerHTML = `
+      <div class="egy-fg-left">
+        <img src="./assets/icons/nav_rewards.png" alt="" class="egy-fg-box" />
+        <div class="egy-fg-texts">
+          <b>${t('freeRewardTitle')}</b>
+          <small>${t('freeRewardSub')}</small>
+          <div class="egy-fg-previews">
+            <span><img src="./assets/icons/ico_coin.png" alt="" /> +350</span>
+            <span><img src="./assets/icons/icon_diamond.png" alt="" /> +5</span>
+            <span><img src="./assets/icons/ico_star.png" alt="" /> ×1</span>
+          </div>
         </div>
       </div>
-      <button class="rs-green-price-btn" id="btn-shop-watch-free">
-        <span>🎬 ${t('shopWatchFree')}</span>
+      <button class="egy-emerald-btn" id="btn-shop-watch-free" type="button">
+        <span>${t('shopWatchFree')}</span>
       </button>
     `;
-    watchBar.querySelector('#btn-shop-watch-free').addEventListener('click', (e) => {
+    giftCard.querySelector('#btn-shop-watch-free').addEventListener('click', (e) => {
       sound.playGiftOpen();
       store.addCoins(350);
       store.addDiamonds(5);
@@ -1228,55 +1300,58 @@ function renderShop() {
       refreshLobbyUI();
       renderShop();
     });
-    container.appendChild(watchBar);
+    container.appendChild(giftCard);
 
     ROYAL_VAULT_BUNDLES.forEach((b) => {
       const card = document.createElement('div');
-      card.className = 'rs-vault-card';
+      card.className = 'egy-store-card';
+      const heartDuration = isAr ? b.heartLabelAr : b.heartLabelEn;
+      const valueTag = isAr ? b.valueTagAr : b.valueTagEn;
 
-      const perksMiddleHtml = b.specialLeftBadge
-        ? `
-          <div class="rs-tray-col">
-            <div class="rs-mini-perk">
-              <svg viewBox="0 0 44 44" style="width:38px;height:38px">
-                <circle cx="22" cy="22" r="19" fill="#1870e6" stroke="#ffc926" stroke-width="3"/>
-                <text x="22" y="26" text-anchor="middle" font-family="Rubik,sans-serif" font-weight="900" font-size="12" fill="#ffffff">VIP</text>
-                <line x1="9" y1="35" x2="35" y2="9" stroke="#ff2b45" stroke-width="3.6" stroke-linecap="round"/>
-              </svg>
-              <span class="rs-perk-qty">1h</span>
-            </div>
-          </div>
-          <div class="rs-tray-col" style="flex-direction:row;gap:8px">
-            <div class="rs-mini-perk"><img src="./assets/icons/ico_mega.png" alt=""/><span class="rs-perk-qty">x1</span></div>
-            <div class="rs-mini-perk"><img src="./assets/icons/ico_triple.png" alt=""/><span class="rs-perk-qty">x1</span></div>
-          </div>
-          <div class="rs-tray-col">${buildInfHeartSVG(b.heartSub)}</div>
-        `
-        : `
-          <div class="rs-tray-col">${buildInfHeartSVG(b.heartSub)}</div>
-          <div class="rs-tray-col">
-            <div class="rs-tray-grid-2x2">
-              <div class="rs-mini-perk"><img src="./assets/icons/ico_star.png" alt=""/><span class="rs-perk-qty">x${b.boosters.star}</span></div>
-              <div class="rs-mini-perk"><img src="./assets/icons/ico_rocket.png" alt=""/><span class="rs-perk-qty">x${b.boosters.rocket}</span></div>
-              <div class="rs-mini-perk"><img src="./assets/icons/ico_mega.png" alt=""/><span class="rs-perk-qty">x${b.boosters.mega}</span></div>
-              <div class="rs-mini-perk"><img src="./assets/icons/ico_triple.png" alt=""/><span class="rs-perk-qty">x${b.boosters.infinity}</span></div>
-            </div>
-          </div>
-          <div class="rs-tray-col">${buildRoyalSealSVG(b.sealQty)}</div>
-        `;
+      const boosterChips = Object.entries(b.boosters)
+        .map(([bk, qty]) => {
+          const icoMap = {
+            star: './assets/icons/ico_star.png',
+            rocket: './assets/icons/ico_rocket.png',
+            mega: './assets/icons/ico_mega.png',
+            infinity: './assets/icons/ico_triple.png',
+          };
+          return `<div class="egy-perk-chip"><img src="${icoMap[bk]}" alt="" /><span>×${qty}</span></div>`;
+        })
+        .join('');
 
       card.innerHTML = `
-        <div class="rs-vault-top">
-          <div class="rs-vault-art-col">
-            <div class="rs-vault-svg-wrap">${buildVaultArtSVG(b.artKind)}</div>
-            <span class="rs-vault-coins-amt">${b.coinsText}</span>
-          </div>
-          <div class="rs-vault-tray">${perksMiddleHtml}</div>
+        <div class="egy-sc-head ${b.bannerCls}">
+          <span class="egy-sc-title">${t(b.titleKey)}</span>
+          <span class="egy-sc-tag">${valueTag}</span>
         </div>
-        <div class="rs-vault-bottom ${b.bannerCls}">
-          <span class="rs-vault-title">${t(b.titleKey)}</span>
-          <button class="rs-green-price-btn" data-buy-bundle="${b.id}">
-            <span>💎 ${b.diamondCost}</span>
+        <div class="egy-sc-body">
+          <div class="egy-sc-hero">
+            <img src="${b.artIcon}" alt="${t(b.titleKey)}" class="egy-sc-art" />
+            <div class="egy-sc-gold-amt">
+              <img src="./assets/icons/ico_coin.png" alt="" />
+              <b>${b.coinsText}</b>
+            </div>
+          </div>
+          <div class="egy-sc-perks">
+            <div class="egy-sc-heart-row">
+              <img src="./assets/icons/ico_heart.png" alt="Unlimited Hearts" class="egy-sc-heart-ico" />
+              <div class="egy-sc-heart-txt">
+                <b>${t('unlimitedHeartsLbl')}</b>
+                <small>∞ ${heartDuration}</small>
+              </div>
+              <div class="egy-sc-seal-chip">
+                <img src="./assets/icons/ico_royal_seal.png" alt="" />
+                <span>${b.sealQty}</span>
+              </div>
+            </div>
+            <div class="egy-sc-boosters-row">${boosterChips}</div>
+          </div>
+        </div>
+        <div class="egy-sc-foot">
+          <button class="egy-emerald-btn full-price-btn" data-buy-bundle="${b.id}" type="button">
+            <img src="./assets/icons/icon_diamond.png" alt="" class="btn-res-ico" />
+            <span>${b.diamondCost}</span>
           </button>
         </div>
       `;
@@ -1285,12 +1360,12 @@ function renderShop() {
         if (store.spendDiamonds(b.diamondCost)) {
           sound.playWinFanfare();
           store.addCoins(b.coinsAward);
-          store.state.lives = 5;
+          store.grantInfiniteHearts(b.heartMinutes);
           Object.entries(b.boosters).forEach(([k, qty]) => store.addBooster(k, qty));
           const frameRect = appFrame.getBoundingClientRect();
           const r = e.currentTarget.getBoundingClientRect();
           spawnFlyingCoins(r.left - frameRect.left + r.width / 2, r.top - frameRect.top + r.height / 2, 12);
-          showRewardToast(`+${b.coinsAward.toLocaleString()} ${t('goldUnit')}!`);
+          showRewardToast(`+${b.coinsAward.toLocaleString()} ${t('goldUnit')} • ∞ ${heartDuration}`);
           refreshLobbyUI();
           renderShop();
         } else {
@@ -1304,69 +1379,83 @@ function renderShop() {
     return;
   }
 
-  // VIEW 2: 5 EVOLVING 3D CANNONS (LV 1-50) IN TWO-TONE ROYAL SMASH CARD ARCHITECTURE!
-  const bannerCycle = ['banner-crimson', 'banner-blue', 'banner-gold', 'banner-purple', 'banner-crimson'];
-  CANNON_SKINS.forEach((skin, idx) => {
+  // VIEW 2: PROGRESSION-CONNECTED ROYAL CANNON UPGRADES (Lv 1–50, Rarity Badges, Current -> Next Stat Deltas)
+  const guideWrap = document.createElement('div');
+  guideWrap.innerHTML = buildEconomyGuidanceBannerHtml();
+  container.appendChild(guideWrap.firstElementChild);
+
+  const heroSpec = HERO_CATALOG.find((h) => h.id === store.state.equippedHero) || HERO_CATALOG[0];
+
+  CANNON_SKINS.forEach((skin) => {
     const owned = store.state.ownedCannons.includes(skin.id);
     const equipped = store.state.equippedCannon === skin.id;
     const up = store.getCannonUpgradeState(skin.id);
-    const curSym = skin.currency === 'diamonds' ? '💎' : '🪙';
+    const rarity = CANNON_RARITY_META[skin.id] || CANNON_RARITY_META.giza;
+    const curIcon = skin.currency === 'diamonds' ? './assets/icons/icon_diamond.png' : './assets/icons/ico_coin.png';
 
     const card = document.createElement('div');
-    card.className = 'rs-vault-card';
+    card.className = `egy-store-card egy-cannon-store-card ${equipped ? 'is-equipped' : ''}`;
 
     let actionBtnHtml = '';
     if (equipped) {
-      actionBtnHtml = `<button class="rs-green-price-btn" disabled style="opacity:0.9"><span>✓ ${t('equipped')}</span></button>`;
+      actionBtnHtml = `<button class="egy-emerald-btn is-done" disabled><span>✓ ${t('equipped')}</span></button>`;
     } else if (owned) {
-      actionBtnHtml = `<button class="rs-green-price-btn" data-action="equip"><span>${t('equipBtn')}</span></button>`;
+      actionBtnHtml = `<button class="egy-blue-btn" data-action="equip" type="button"><span>${t('equipBtn')}</span></button>`;
     } else {
-      actionBtnHtml = `<button class="rs-green-price-btn" data-action="buy"><span>${curSym} ${skin.cost.toLocaleString()}</span></button>`;
+      actionBtnHtml = `<button class="egy-emerald-btn" data-action="buy" type="button"><img src="${curIcon}" alt="" class="btn-res-ico" /><span>${skin.cost.toLocaleString()}</span></button>`;
     }
 
-    const tracks = [
-      { key: 'power', label: t('trackPower'), lv: up.power, max: 20 },
-      { key: 'sight', label: t('trackSight'), lv: up.sight, max: 16 },
-      { key: 'charge', label: t('trackCharge'), lv: up.charge, max: 16 },
-    ];
+    const tracks = ['power', 'sight', 'charge'].map((k) => ({
+      key: k,
+      label: k === 'power' ? t('trackPower') : k === 'sight' ? t('trackSight') : t('trackCharge'),
+      delta: getCannonTrackDelta(skin, up, heroSpec, k),
+    }));
 
-    const rightContentHtml = owned
+    const tracksHtml = owned
       ? `
-        <div class="rs-cannon-tracks-wrap">
-          <span class="rs-cannon-evo-tag">${getCannonEvolutionLabel(up.totalLevel)}</span>
-          <div class="rs-cannon-tracks-row">
-            ${tracks
-              .map((tr) => {
-                const pct = Math.min(100, Math.round((tr.lv / tr.max) * 100));
-                const cost = store.getUpgradeCost(tr.lv);
-                const maxed = tr.lv >= tr.max;
-                return `
-                  <div class="rs-ctrack-box">
-                    <span class="rs-ctrack-lbl">${tr.label} ${tr.lv}/${tr.max}</span>
-                    <div class="rs-ctrack-bar"><div class="rs-ctrack-fill" style="width:${pct}%"></div></div>
-                    <button class="rs-ctrack-btn" data-upgrade="${tr.key}" ${maxed ? 'disabled' : ''}>
-                      ${maxed ? t('maxTag') : `🪙 ${cost}`}
-                    </button>
+        <div class="egy-cannon-tracks-grid">
+          ${tracks
+            .map((tr) => {
+              const d = tr.delta;
+              const pct = Math.min(100, Math.round((d.level / d.max) * 100));
+              const cost = store.getUpgradeCost(d.level);
+              return `
+                <div class="egy-ctrack-tile">
+                  <div class="egy-ct-head">
+                    <span>${tr.label}</span>
+                    <b>${d.level}/${d.max}</b>
                   </div>
-                `;
-              })
-              .join('')}
-          </div>
+                  <div class="egy-ct-delta">${d.currentText}${d.maxed ? '' : ` → <em>${d.nextText}</em>`}</div>
+                  <div class="rs-ctrack-bar"><div class="rs-ctrack-fill" style="width:${pct}%"></div></div>
+                  <button class="egy-ct-buy" data-upgrade="${tr.key}" ${d.maxed ? 'disabled' : ''} type="button">
+                    ${d.maxed ? t('maxTag') : `<img src="./assets/icons/ico_coin.png" alt="" />${cost}`}
+                  </button>
+                </div>
+              `;
+            })
+            .join('')}
         </div>
       `
-      : `<div class="rs-vault-tray" style="padding:12px;font-weight:800;color:#632c08;font-size:0.8rem;text-align:center">${t(skin.descKey)}</div>`;
+      : '';
 
     card.innerHTML = `
-      <div class="rs-vault-top">
-        <div class="rs-vault-art-col">
-          <div class="rs-vault-svg-wrap"><img src="${skin.icon}" alt="${t(skin.nameKey)}" /></div>
-          <span class="rs-vault-coins-amt">${owned ? `Lv ${up.totalLevel}` : '3D'}</span>
-        </div>
-        ${rightContentHtml}
+      <div class="egy-sc-head banner-royal">
+        <span class="egy-sc-title">${t(skin.nameKey)}</span>
+        <span class="egy-rarity-pill" style="background:${rarity.color}">${isAr ? rarity.ar : rarity.en}</span>
       </div>
-      <div class="rs-vault-bottom ${bannerCycle[idx % bannerCycle.length]}">
-        <span class="rs-vault-title">${t(skin.nameKey)}</span>
-        ${actionBtnHtml}
+      <div class="egy-cannon-card-body">
+        <div class="egy-cannon-top-flex">
+          <div class="egy-cannon-thumb">
+            <img src="${skin.icon}" alt="${t(skin.nameKey)}" />
+            <span class="egy-cannon-lv-chip">${owned ? `Lv ${up.totalLevel}` : `×${skin.basePower.toFixed(2)}`}</span>
+          </div>
+          <div class="egy-cannon-meta">
+            <div class="egy-cannon-evo">${getCannonEvolutionLabel(up.totalLevel)}</div>
+            <p class="egy-cannon-sub">${t(skin.descKey)}</p>
+          </div>
+          ${actionBtnHtml}
+        </div>
+        ${tracksHtml}
       </div>
     `;
 
@@ -1689,21 +1778,35 @@ function renderBoatRace() {
   track.innerHTML = '';
 
   const lanes = [
-    { name: t('heroName'), wins: br.playerWins, avatar: heroSpec.icon, isMe: true },
-    ...br.rivals.map((r) => ({ ...r, isMe: false })),
+    { name: t('heroName'), wins: br.playerWins, avatar: heroSpec.icon, isMe: true, hue: 'hue-rotate(0deg)' },
+    ...br.rivals.map((r, i) => ({
+      ...r,
+      isMe: false,
+      hue: ['hue-rotate(35deg)', 'hue-rotate(155deg)', 'hue-rotate(225deg)', 'hue-rotate(295deg)'][i % 4],
+    })),
   ];
 
+  // Compute live racing rank (1st, 2nd, 3rd...)
+  const sortedScores = [...lanes].sort((a, b) => b.wins - a.wins);
+
   lanes.forEach((lane, idx) => {
-    const pct = Math.min(64, Math.round((lane.wins / br.targetWins) * 64));
+    const rank = sortedScores.findIndex((s) => s.name === lane.name && s.wins === lane.wins) + 1;
+    const pct = Math.min(72, Math.max(6, Math.round((lane.wins / br.targetWins) * 72)));
     const el = document.createElement('div');
-    el.className = `boat-lane ${lane.isMe ? 'is-me' : ''}`;
+    el.className = `egy-nile-lane ${lane.isMe ? 'is-me' : ''}`;
     el.innerHTML = `
-      <span class="boat-avatar-frame"><img src="${lane.avatar}" alt="" class="boat-avatar" /></span>
-      <span class="boat-name-lbl">${lane.name}</span>
-      <div class="boat-vessel-svg-wrap" style="margin-left:${pct}%; animation-delay:${idx * 0.28}s;">
-        <span class="boat-wake"></span>
-        ${build3DSpeedboatSVG(idx)}
-        <span class="boat-score-chip">${lane.wins}/${br.targetWins}</span>
+      <div class="egy-lane-water-ripples" style="animation-delay:${idx * 0.35}s"></div>
+      <div class="egy-lane-racer-meta">
+        <span class="egy-lane-rank r-${rank <= 3 ? rank : 4}">#${rank}</span>
+        <img src="${lane.avatar}" alt="" class="egy-lane-avatar" />
+        <span class="egy-lane-name">${lane.name}</span>
+      </div>
+      <div class="egy-lane-course">
+        <div class="egy-boat-runner" style="left:${pct}%; animation-delay:${idx * 0.25}s;">
+          <span class="egy-boat-wake"></span>
+          <img src="./assets/icons/ico_nile_boat.png" alt="" class="egy-boat-3d-img" style="filter:${lane.hue}" />
+          <span class="egy-boat-prog-chip">${lane.wins}/${br.targetWins}</span>
+        </div>
       </div>
     `;
     track.appendChild(el);
@@ -1732,110 +1835,55 @@ function renderTowerTrap() {
 
   const wrap = document.getElementById('tower-stairs-wrap');
   wrap.innerHTML = '';
-  for (let f = 1; f <= tt.maxSteps; f++) {
-    const row = document.createElement('div');
+
+  // Render dimensional tapered 3D Temple Tower from Summit (Floor 7) down to Entrance (Floor 1)!
+  const apexCap = document.createElement('div');
+  apexCap.className = 'egy-tower-pyramid-cap';
+  apexCap.innerHTML = `<img src="./assets/icons/ico_chest.png" alt="" class="egy-tower-apex-chest" />`;
+  wrap.appendChild(apexCap);
+
+  const floorRewards = [
+    '+100 🪙',
+    '+150 🪙',
+    '+3 💎',
+    '+250 🪙',
+    '+5 💎',
+    '+400 🪙',
+    '+25 💎 +1K 🪙',
+  ];
+
+  for (let f = tt.maxSteps; f >= 1; f--) {
     const isCleared = f <= tt.step;
-    const isNext = f === Math.min(tt.maxSteps, tt.step + 1);
+    const isNext = f === Math.min(tt.maxSteps, tt.step + 1) && tt.step < tt.maxSteps;
     const isTop = f === tt.maxSteps;
-    const sideCls = isTop ? 'side-center' : f % 2 === 1 ? 'side-right' : 'side-left';
-    row.className = `tower-balcony-row ${sideCls}`;
+    const widthPct = Math.round(68 + ((tt.maxSteps - f) / (tt.maxSteps - 1)) * 28); // Tapered temple silhouette!
 
-    const rightContent = isTop
-      ? `<span class="balcony-prize-icons"><img src="./assets/icons/icon_diamond.png" alt="" />+25 <img src="./assets/icons/ico_coin.png" alt="" />+1K</span>`
+    const tier = document.createElement('div');
+    tier.className = `egy-tower-floor ${isCleared ? 'is-cleared' : isNext ? 'is-current' : 'is-locked'} ${isTop ? 'is-summit' : ''}`;
+    tier.style.width = `${widthPct}%`;
+
+    const badgeHtml = isCleared
+      ? `<span class="egy-tf-state done">✓</span>`
       : isNext
-      ? `<img src="${heroSpec.icon}" alt="" class="balcony-hero-avatar" />`
-      : `<span class="balcony-status-pill">${isCleared ? '✓' : '🔒'}</span>`;
+      ? `<img src="${heroSpec.icon}" alt="" class="egy-tf-lion" />`
+      : `<span class="egy-tf-state locked">🔒</span>`;
 
-    row.innerHTML = `
-      <div class="wooden-balcony ${isCleared ? 'cleared' : ''} ${isNext ? 'current-step' : ''} ${isTop ? 'top-prize' : ''}">
-        <span class="balcony-step-num">${f}</span>
-        <span class="balcony-label">${t('towerStepLbl')} ${f}</span>
-        ${rightContent}
+    tier.innerHTML = `
+      <span class="egy-tf-pillar left"></span>
+      <span class="egy-tf-num">${f}</span>
+      <div class="egy-tf-mid">
+        <b>${t('towerFloorLbl')} ${f}</b>
+        <small dir="ltr">${floorRewards[f - 1] || '+200 🪙'}</small>
       </div>
+      ${badgeHtml}
+      <span class="egy-tf-pillar right"></span>
     `;
-    wrap.appendChild(row);
+    wrap.appendChild(tier);
   }
 
   const canClaim = tt.step >= tt.maxSteps;
   document.getElementById('btn-claim-towertrap').classList.toggle('hidden', !canClaim);
   document.getElementById('btn-play-from-towertrap').classList.toggle('hidden', canClaim);
-}
-
-function buildStreakWheelSVG(activeMult) {
-  const slices = [
-    { mult: 1, label: 'x1', start: 180, end: 225, fill: '#fff5d1', activeFill: '#62f542', txt: '#5c2400' },
-    { mult: 5, label: 'x5', start: 225, end: 270, fill: '#d6f4ff', activeFill: '#62f542', txt: '#0a3a7a' },
-    { mult: 10, label: 'x10', start: 270, end: 315, fill: '#ffe169', activeFill: '#62f542', txt: '#692b00' },
-    { mult: 20, label: 'x20', start: 315, end: 360, fill: '#ffb22e', activeFill: '#56ff52', txt: '#591600' },
-  ];
-  const cx = 160;
-  const cy = 152;
-  const rOut = 126;
-  const rIn = 46;
-
-  const pt = (deg, r) => {
-    const rad = (deg * Math.PI) / 180;
-    return [cx + Math.cos(rad) * r, cy + Math.sin(rad) * r];
-  };
-
-  let needleDeg = 202.5;
-  const wedgesHtml = slices
-    .map((s) => {
-      const isAct = s.mult === activeMult;
-      const midDeg = (s.start + s.end) / 2;
-      if (isAct) needleDeg = midDeg;
-      const rSliceOut = isAct ? rOut + 7 : rOut;
-      const [x1, y1] = pt(s.start, rSliceOut);
-      const [x2, y2] = pt(s.end, rSliceOut);
-      const [x3, y3] = pt(s.end, rIn);
-      const [x4, y4] = pt(s.start, rIn);
-      const [tx, ty] = pt(midDeg, (rSliceOut + rIn) * 0.56);
-      const rot = midDeg + 90;
-      const d = `M ${x1.toFixed(1)} ${y1.toFixed(1)} A ${rSliceOut} ${rSliceOut} 0 0 1 ${x2.toFixed(1)} ${y2.toFixed(1)} L ${x3.toFixed(1)} ${y3.toFixed(1)} A ${rIn} ${rIn} 0 0 0 ${x4.toFixed(1)} ${y4.toFixed(1)} Z`;
-      return `
-        <path d="${d}" fill="${isAct ? s.activeFill : s.fill}" stroke="${isAct ? '#ffffff' : '#b86200'}" stroke-width="${isAct ? 4.2 : 3.2}" />
-        <text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="middle" dominant-baseline="central"
-          transform="rotate(${rot.toFixed(1)} ${tx.toFixed(1)} ${ty.toFixed(1)})"
-          font-family="Fredoka, Rubik, sans-serif" font-weight="700" font-size="${isAct ? 26 : 21}"
-          fill="${isAct ? '#ffffff' : s.txt}" stroke="${isAct ? '#095912' : '#ffffff'}" stroke-width="${isAct ? 5 : 2}" paint-order="stroke fill">${s.label}</text>
-      `;
-    })
-    .join('');
-
-  // Short sculpted pointer triangle emerging from the center hub straight toward the active wedge (zero text overlap!)
-  const [tipX, tipY] = pt(needleDeg, rIn + 15);
-  const [baseL_X, baseL_Y] = pt(needleDeg - 14, 20);
-  const [baseR_X, baseR_Y] = pt(needleDeg + 14, 20);
-
-  const rivets = [188, 212, 236, 260, 284, 308, 332, 352]
-    .map((deg) => {
-      const [rx, ry] = pt(deg, rOut + 8);
-      return `<circle cx="${rx.toFixed(1)}" cy="${ry.toFixed(1)}" r="3.2" fill="#fff9bd" stroke="#8a3e00" stroke-width="1.2" />`;
-    })
-    .join('');
-
-  return `
-    <svg class="streak-wheel-svg" viewBox="0 0 320 166" aria-hidden="true">
-      <defs>
-        <linearGradient id="wheelGoldRim" x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stop-color="#fff8b3" />
-          <stop offset="50%" stop-color="#ffc821" />
-          <stop offset="100%" stop-color="#c46200" />
-        </linearGradient>
-      </defs>
-      <!-- Outer 24K Gold Semi-Circle Rim -->
-      <path d="M 18 154 A 142 142 0 0 1 302 154 L 284 154 A 124 124 0 0 0 36 154 Z" fill="url(#wheelGoldRim)" stroke="#6b2c00" stroke-width="3.5" />
-      ${rivets}
-      <!-- 4 Glossy Multiplier Wedges (Active Wedge Pops Outward!) -->
-      ${wedgesHtml}
-      <!-- Crisp Hub Pointer Arrow (Points cleanly into active wedge without covering label!) -->
-      <polygon points="${tipX.toFixed(1)},${tipY.toFixed(1)} ${baseL_X.toFixed(1)},${baseL_Y.toFixed(1)} ${baseR_X.toFixed(1)},${baseR_Y.toFixed(1)}" fill="#ff2e55" stroke="#ffffff" stroke-width="2.6" stroke-linejoin="round" />
-      <!-- Center Golden Hub Cap -->
-      <circle cx="${cx}" cy="${cy}" r="24" fill="url(#wheelGoldRim)" stroke="#6b2c00" stroke-width="3.5" />
-      <circle cx="${cx}" cy="${cy}" r="14" fill="#d91848" stroke="#fff6b8" stroke-width="2.5" />
-      <circle cx="${cx - 4}" cy="${cy - 4}" r="3.5" fill="#ffffff" opacity="0.8" />
-    </svg>
-  `;
 }
 
 function openStreakWheelModal() {
@@ -1846,10 +1894,21 @@ function openStreakWheelModal() {
 
 function renderStreakWheel() {
   const mult = store.getStreakMultiplier();
-  document.getElementById('sw-current-badge').textContent = `x${mult} • 🔥 ${store.state.streak}`;
-  const wheelWrap = document.getElementById('streak-wheel-svg-wrap');
-  if (wheelWrap) {
-    wheelWrap.innerHTML = buildStreakWheelSVG(mult);
+  const badgeEl = document.getElementById('sw-current-badge');
+  if (badgeEl) badgeEl.textContent = `x${mult} • 🔥 ${store.state.streak}`;
+
+  const canvas = document.getElementById('golden-wheel-canvas');
+  if (canvas) {
+    if (!goldenWheelCtrl || goldenWheelCtrl.canvas !== canvas) {
+      goldenWheelCtrl = new GoldenWheelController(canvas);
+    }
+    goldenWheelCtrl.draw();
+  }
+
+  const spinBtn = document.getElementById('btn-spin-streakwheel');
+  if (spinBtn && (!goldenWheelCtrl || !goldenWheelCtrl.spinning)) {
+    spinBtn.disabled = false;
+    spinBtn.textContent = store.canFreeWheelSpin() ? t('spinWheelFree') : t('spinWheelPaid');
   }
 
   const list = document.getElementById('streak-rivals-list');
@@ -1936,7 +1995,7 @@ function openDailyGiftModal() {
   modalDaily.classList.remove('hidden');
 }
 
-// ==================== DAILY GAINS (4 MILESTONE CHESTS) & MISSIONS MODAL ====================
+// ==================== REDESIGNED MISSIONS & REWARDS MODAL ====================
 function openMissionsModal() {
   sound.playButton();
   renderMissions();
@@ -1946,7 +2005,7 @@ function openMissionsModal() {
 let activeMissionsTab = 'daily';
 
 function renderMissions() {
-  // 1. Render 4 Milestone Chests Bar (20 / 200 / 500 / 1000)
+  // 1. Render 4 Milestone Treasure Chests Bar (20 / 200 / 500 / 1000)
   const msRow = document.getElementById('daily-milestones-row');
   const dgFill = document.getElementById('daily-gains-fill');
   if (msRow && dgFill) {
@@ -1990,12 +2049,19 @@ function renderMissions() {
   const list = document.getElementById('missions-list');
   list.innerHTML = '';
 
+  const buildRewardChip = (coins, diamonds) => {
+    const parts = [];
+    if (coins > 0) parts.push(`<span class="m-rew-chip"><img src="./assets/icons/ico_coin.png" alt="" />${coins}</span>`);
+    if (diamonds > 0) parts.push(`<span class="m-rew-chip gem"><img src="./assets/icons/icon_diamond.png" alt="" />${diamonds}</span>`);
+    return parts.join('');
+  };
+
   if (activeMissionsTab === 'weekly') {
     (store.state.weeklyMissions || []).forEach((wm) => {
       const pct = Math.min(100, Math.round((wm.progress / wm.target) * 100));
       const ready = !wm.claimed && wm.progress >= wm.target;
       const card = document.createElement('div');
-      card.className = 'mission-card';
+      card.className = `mission-card egy-mission-card ${ready ? 'is-ready' : ''} ${wm.claimed ? 'is-claimed' : ''}`;
       card.innerHTML = `
         <div class="mission-ico-wrap"><img src="${wm.icon}" alt="" /></div>
         <div class="mission-info">
@@ -2004,18 +2070,22 @@ function renderMissions() {
             <div class="mission-bar-fill" style="width:${pct}%"></div>
             <div class="mission-bar-txt">${wm.progress} / ${wm.target}</div>
           </div>
+          <div class="m-rewards-line">${buildRewardChip(wm.coins, wm.diamonds)}</div>
         </div>
-        <button class="${ready ? 'btn-glossy-green' : 'btn-glossy-orange'} shop-buy-btn" ${!ready ? 'disabled style="opacity:0.6;cursor:default;"' : ''}>
-          ${wm.claimed ? t('doneTag') : `🪙${wm.coins} 💎${wm.diamonds}`}
+        <button class="${ready ? 'egy-emerald-btn' : 'egy-muted-btn'} egy-mclaim-btn" ${!ready ? 'disabled' : ''}>
+          ${wm.claimed ? `✓ ${t('doneTag')}` : ready ? t('claimRewardBtn') : `${pct}%`}
         </button>
       `;
       const btn = card.querySelector('button');
       if (ready) {
-        btn.addEventListener('click', () => {
+        btn.addEventListener('click', (e) => {
           const earned = store.claimWeeklyMission(wm.id);
           if (earned) {
             sound.playGiftOpen();
-            showRewardToast(`+${earned.coins} 🪙 • +${earned.diamonds} 💎`);
+            const frameRect = appFrame.getBoundingClientRect();
+            const r = e.currentTarget.getBoundingClientRect();
+            spawnFlyingCoins(r.left - frameRect.left + r.width / 2, r.top - frameRect.top + r.height / 2, 10);
+            showRewardToast(`+${earned.coins} ${t('goldUnit')} • +${earned.diamonds} ${t('diamondUnit')}`);
             renderMissions();
             refreshLobbyUI();
           }
@@ -2030,28 +2100,32 @@ function renderMissions() {
     store.getAchievements().forEach((ach) => {
       const pct = Math.min(100, Math.round((ach.progress / ach.target) * 100));
       const card = document.createElement('div');
-      card.className = 'mission-card';
+      card.className = `mission-card egy-mission-card ${ach.ready ? 'is-ready' : ''} ${ach.claimed ? 'is-claimed' : ''}`;
       card.innerHTML = `
         <div class="mission-ico-wrap"><img src="${ach.icon}" alt="" /></div>
         <div class="mission-info">
           <div class="mission-title">${t(ach.titleKey)}</div>
-          <div style="font-size:0.68rem;color:#6b3c14;margin-bottom:3px;">${t(ach.descKey)}</div>
+          <div class="egy-mission-desc">${t(ach.descKey)}</div>
           <div class="mission-bar">
             <div class="mission-bar-fill" style="width:${pct}%"></div>
             <div class="mission-bar-txt">${ach.progress} / ${ach.target}</div>
           </div>
+          <div class="m-rewards-line">${buildRewardChip(ach.coins, ach.diamonds)}</div>
         </div>
-        <button class="${ach.ready ? 'btn-glossy-green' : 'btn-glossy-orange'} shop-buy-btn" ${!ach.ready ? 'disabled style="opacity:0.6;cursor:default;"' : ''}>
-          ${ach.claimed ? t('doneTag') : `🪙${ach.coins} 💎${ach.diamonds}`}
+        <button class="${ach.ready ? 'egy-emerald-btn' : 'egy-muted-btn'} egy-mclaim-btn" ${!ach.ready ? 'disabled' : ''}>
+          ${ach.claimed ? `✓ ${t('doneTag')}` : ach.ready ? t('claimRewardBtn') : `${pct}%`}
         </button>
       `;
       const btn = card.querySelector('button');
       if (ach.ready) {
-        btn.addEventListener('click', () => {
+        btn.addEventListener('click', (e) => {
           const earned = store.claimAchievement(ach.id);
           if (earned) {
             sound.playWinFanfare();
-            showRewardToast(`🏆 +${earned.coins} 🪙 • +${earned.diamonds} 💎`);
+            const frameRect = appFrame.getBoundingClientRect();
+            const r = e.currentTarget.getBoundingClientRect();
+            spawnFlyingCoins(r.left - frameRect.left + r.width / 2, r.top - frameRect.top + r.height / 2, 12, './assets/icons/icon_diamond.png');
+            showRewardToast(`🏆 +${earned.coins} ${t('goldUnit')} • +${earned.diamonds} ${t('diamondUnit')}`);
             renderMissions();
             refreshLobbyUI();
           }
@@ -2066,23 +2140,22 @@ function renderMissions() {
     const entries = store.getRewardHistory(20);
     if (!entries.length) {
       const empty = document.createElement('div');
-      empty.style.cssText = 'text-align:center;color:#e8f1ff;font-size:0.8rem;font-weight:700;padding:18px;';
+      empty.className = 'egy-ledger-empty';
       empty.textContent = t('ledgerEmpty');
       list.appendChild(empty);
       return;
     }
     entries.forEach((e) => {
       const row = document.createElement('div');
-      row.className = 'mission-card';
-      row.style.padding = '8px 10px';
+      row.className = 'mission-card egy-mission-card ledger-row';
       const cTxt = e.deltaCoins ? `${e.deltaCoins > 0 ? '+' : ''}${e.deltaCoins} 🪙` : '';
       const dTxt = e.deltaDiamonds ? `${e.deltaDiamonds > 0 ? '+' : ''}${e.deltaDiamonds} 💎` : '';
       row.innerHTML = `
         <div class="mission-info">
-          <div class="mission-title" style="font-size:0.78rem;">${e.source}</div>
-          <div style="font-size:0.68rem;color:#6b3c14;">Bal: 🪙 ${e.coinsAfter.toLocaleString()} • 💎 ${e.diamondsAfter}</div>
+          <div class="mission-title">${e.source}</div>
+          <div class="egy-mission-desc">${e.coinsAfter.toLocaleString()} 🪙 • ${e.diamondsAfter} 💎</div>
         </div>
-        <div style="font-weight:900;font-size:0.76rem;color:${(e.deltaCoins + e.deltaDiamonds) >= 0 ? '#118a4e' : '#c92a2a'};white-space:nowrap;">
+        <div class="egy-ledger-delta ${(e.deltaCoins + e.deltaDiamonds) >= 0 ? 'pos' : 'neg'}">
           ${cTxt} ${dTxt}
         </div>
       `;
@@ -2091,12 +2164,12 @@ function renderMissions() {
     return;
   }
 
-  // 2. Render Daily Task Cards
+  // 2. Render Spacious Daily Mission Cards
   store.state.missions.forEach((m) => {
     const pct = Math.min(100, Math.round((m.progress / m.target) * 100));
     const ready = !m.claimed && m.progress >= m.target;
     const card = document.createElement('div');
-    card.className = 'mission-card';
+    card.className = `mission-card egy-mission-card ${ready ? 'is-ready' : ''} ${m.claimed ? 'is-claimed' : ''}`;
     card.innerHTML = `
       <div class="mission-ico-wrap"><img src="${m.icon}" alt="" /></div>
       <div class="mission-info">
@@ -2105,19 +2178,20 @@ function renderMissions() {
           <div class="mission-bar-fill" style="width:${pct}%"></div>
           <div class="mission-bar-txt">${m.progress} / ${m.target}</div>
         </div>
+        <div class="m-rewards-line">${buildRewardChip(m.reward, 0)}</div>
       </div>
-      <button class="${ready ? 'btn-glossy-green' : 'btn-glossy-orange'} shop-buy-btn" ${!ready ? 'disabled style="opacity:0.6;cursor:default;"' : ''}>
-        ${m.claimed ? t('doneTag') : `${m.reward} <img src="./assets/icons/ico_coin.png" alt="" class="btn-coin-tiny" />`}
+      <button class="${ready ? 'egy-emerald-btn' : 'egy-muted-btn'} egy-mclaim-btn" ${!ready ? 'disabled' : ''}>
+        ${m.claimed ? `✓ ${t('doneTag')}` : ready ? t('claimRewardBtn') : `${pct}%`}
       </button>
     `;
     const btn = card.querySelector('button');
     if (ready) {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', (e) => {
         const earned = store.claimMission(m.id);
         if (earned > 0) {
           sound.playGiftOpen();
           const frameRect = appFrame.getBoundingClientRect();
-          const r = btn.getBoundingClientRect();
+          const r = e.currentTarget.getBoundingClientRect();
           spawnFlyingCoins(r.left - frameRect.left + r.width / 2, r.top - frameRect.top + r.height / 2, 10);
           renderMissions();
           refreshLobbyUI();
@@ -2428,19 +2502,25 @@ function renderCannonUpgradeModal() {
   if (!list) return;
   list.innerHTML = '';
 
-  const activeLoadout = store.getActiveLoadout();
+  const isAr = (store.state.lang || 'ar') === 'ar';
+  const heroSpec = HERO_CATALOG.find((h) => h.id === store.state.equippedHero) || HERO_CATALOG[0];
+
+  const guideWrap = document.createElement('div');
+  guideWrap.innerHTML = buildEconomyGuidanceBannerHtml();
+  list.appendChild(guideWrap.firstElementChild);
 
   CANNON_SKINS.forEach((skin) => {
     const owned = store.state.ownedCannons.includes(skin.id);
     const equipped = store.state.equippedCannon === skin.id;
     const up = store.getCannonUpgradeState(skin.id);
-    const curSym = skin.currency === 'diamonds' ? '💎' : '🪙';
+    const rarity = CANNON_RARITY_META[skin.id] || CANNON_RARITY_META.giza;
+    const curIcon = skin.currency === 'diamonds' ? './assets/icons/icon_diamond.png' : './assets/icons/ico_coin.png';
 
-    const tracks = [
-      { key: 'power', label: t('trackPower'), lv: up.power, max: 20, hint: equipped ? `x${activeLoadout.powerMult}` : '' },
-      { key: 'sight', label: t('trackSight'), lv: up.sight, max: 16, hint: equipped ? `${activeLoadout.sightDots} •` : '' },
-      { key: 'charge', label: t('trackCharge'), lv: up.charge, max: 16, hint: equipped ? `${Math.round(activeLoadout.fireIntervalSec * 1000)}ms` : '' },
-    ];
+    const tracks = ['power', 'sight', 'charge'].map((k) => ({
+      key: k,
+      label: k === 'power' ? t('trackPower') : k === 'sight' ? t('trackSight') : t('trackCharge'),
+      delta: getCannonTrackDelta(skin, up, heroSpec, k),
+    }));
 
     const card = document.createElement('div');
     card.className = `egy-proto-card egy-cannon-pcard ${equipped ? 'is-active' : ''}`;
@@ -2448,7 +2528,11 @@ function renderCannonUpgradeModal() {
       <div class="egy-pc-top-row">
         <div class="egy-pc-ico-wrap"><img src="${skin.icon}" alt="" /></div>
         <div class="egy-pc-info">
-          <div class="egy-pc-title">${t(skin.nameKey)} ${owned ? `<span class="egy-mini-tag">Lv ${up.totalLevel}</span>` : ''}</div>
+          <div class="egy-pc-title">
+            ${t(skin.nameKey)}
+            <span class="egy-rarity-pill sm" style="background:${rarity.color}">${isAr ? rarity.ar : rarity.en}</span>
+            ${owned ? `<span class="egy-mini-tag">Lv ${up.totalLevel}</span>` : ''}
+          </div>
           <div class="egy-pc-desc">${t(skin.descKey)}</div>
         </div>
         <div class="egy-pc-action">
@@ -2457,7 +2541,7 @@ function renderCannonUpgradeModal() {
               ? `<button class="egy-proto-btn eq" disabled>✓ ${t('equippedLbl')}</button>`
               : owned
               ? `<button class="egy-proto-btn equip" data-cannon-act="${skin.id}">${t('equipBtn')}</button>`
-              : `<button class="egy-proto-btn buy" data-cannon-act="${skin.id}">${curSym} ${skin.cost.toLocaleString()}</button>`
+              : `<button class="egy-proto-btn buy" data-cannon-act="${skin.id}"><img src="${curIcon}" alt="" class="btn-res-ico sm" /> ${skin.cost.toLocaleString()}</button>`
           }
         </div>
       </div>
@@ -2466,16 +2550,16 @@ function renderCannonUpgradeModal() {
           ? `<div class="egy-pc-tracks">
               ${tracks
                 .map((tr) => {
-                  const pct = Math.min(100, Math.round((tr.lv / tr.max) * 100));
-                  const cost = store.getUpgradeCost(tr.lv);
-                  const maxed = tr.lv >= tr.max;
+                  const d = tr.delta;
+                  const pct = Math.min(100, Math.round((d.level / d.max) * 100));
+                  const cost = store.getUpgradeCost(d.level);
                   return `
-                    <div class="rs-ctrack-box">
-                      <span class="rs-ctrack-lbl">${tr.label} ${tr.lv}/${tr.max}</span>
-                      ${tr.hint ? `<small class="egy-stat-hint">${tr.hint}</small>` : ''}
+                    <div class="egy-ctrack-tile">
+                      <div class="egy-ct-head"><span>${tr.label}</span><b>${d.level}/${d.max}</b></div>
+                      <div class="egy-ct-delta">${d.currentText}${d.maxed ? '' : ` → <em>${d.nextText}</em>`}</div>
                       <div class="rs-ctrack-bar"><div class="rs-ctrack-fill" style="width:${pct}%"></div></div>
-                      <button class="rs-ctrack-btn" data-cup="${skin.id}:${tr.key}" ${maxed ? 'disabled' : ''}>
-                        ${maxed ? t('maxTag') : `🪙 ${cost}`}
+                      <button class="egy-ct-buy" data-cup="${skin.id}:${tr.key}" ${d.maxed ? 'disabled' : ''}>
+                        ${d.maxed ? t('maxTag') : `<img src="./assets/icons/ico_coin.png" alt="" />${cost}`}
                       </button>
                     </div>
                   `;
@@ -3388,6 +3472,49 @@ function bindUIEvents() {
     openPreLevelModal(store.state.currentLevel);
   });
 
+  const spinWheelBtn = document.getElementById('btn-spin-streakwheel');
+  if (spinWheelBtn) {
+    spinWheelBtn.addEventListener('click', () => {
+      if (!goldenWheelCtrl || goldenWheelCtrl.spinning) return;
+      const isFree = store.canFreeWheelSpin();
+      if (!isFree && store.state.coins < 150) {
+        sound.playLoseJingle();
+        showRewardToast(`🪙 ${store.state.coins}/150`);
+        return;
+      }
+      sound.playButton();
+      spinWheelBtn.disabled = true;
+      spinWheelBtn.textContent = t('spinWheelSpinning');
+      const burstEl = document.getElementById('wheel-result-burst');
+      if (burstEl) burstEl.classList.add('hidden');
+
+      goldenWheelCtrl.spin(
+        () => sound.playButton(),
+        (prize) => {
+          const res = store.claimWheelSpinReward(prize, isFree ? 0 : 150);
+          if (res.ok) {
+            sound.playWinFanfare();
+            const isAr = (store.state.lang || 'ar') === 'ar';
+            const prizeLabel = isAr ? prize.labelAr : prize.labelEn;
+            if (burstEl) {
+              burstEl.textContent = `🎉 ${prizeLabel}`;
+              burstEl.classList.remove('hidden');
+            }
+            const frameRect = appFrame.getBoundingClientRect();
+            const r = spinWheelBtn.getBoundingClientRect();
+            const flyIco = prize.kind === 'diamonds' ? './assets/icons/icon_diamond.png' : './assets/icons/ico_coin.png';
+            spawnFlyingCoins(r.left - frameRect.left + r.width / 2, r.top - frameRect.top, 12, flyIco);
+            showRewardToast(`🎡 ${prizeLabel}`);
+            refreshLobbyUI();
+            renderStreakWheel();
+          }
+          spinWheelBtn.disabled = false;
+          spinWheelBtn.textContent = store.canFreeWheelSpin() ? t('spinWheelFree') : t('spinWheelPaid');
+        }
+      );
+    });
+  }
+
   // Pre-Level Popup Actions
   document.getElementById('btn-close-prelevel').addEventListener('click', () => {
     sound.playButton();
@@ -3423,7 +3550,19 @@ function bindUIEvents() {
   if (livesPillBtn) {
     livesPillBtn.addEventListener('click', () => {
       sound.playButton();
-      openTab('team');
+      const hs = store.getHeartStatus();
+      if (hs.isFull || hs.isInfinite) {
+        showRewardToast(hs.isInfinite ? `❤️ ∞ ${hs.formattedTimer}` : t('heartsFullToast'));
+      } else {
+        const res = store.refillHeartsWithGold(250);
+        if (res.ok) {
+          sound.playGiftOpen();
+          showRewardToast(t('heartsRefilledToast'));
+          refreshLobbyUI();
+        } else {
+          showRewardToast(`🪙 ${store.state.coins}/250`);
+        }
+      }
     });
   }
   if (diamondsPillBtn) {
@@ -3435,6 +3574,11 @@ function bindUIEvents() {
   }
 
   function openTab(tabName) {
+    if (tabName === 'kingdom') {
+      closeAllPanels();
+      openCityScreen();
+      return;
+    }
     closeAllPanels();
     if (tabName === 'home') return;
     document.querySelectorAll('.nav-tab').forEach((btn) => {
@@ -3457,6 +3601,35 @@ function bindUIEvents() {
       openTab(btn.dataset.tab);
     });
   });
+
+  // Store -> Missions shortcut, Tournaments quick-event cards, Team back, and Collection quick cards
+  const shopOpenMissionsBtn = document.getElementById('btn-shop-open-missions');
+  if (shopOpenMissionsBtn) shopOpenMissionsBtn.addEventListener('click', openMissionsModal);
+
+  const tournBoatBtn = document.getElementById('btn-tourn-boat');
+  if (tournBoatBtn) tournBoatBtn.addEventListener('click', openBoatRaceModal);
+  const tournTowerBtn = document.getElementById('btn-tourn-tower');
+  if (tournTowerBtn) tournTowerBtn.addEventListener('click', openTowerTrapModal);
+  const tournWheelBtn = document.getElementById('btn-tourn-wheel');
+  if (tournWheelBtn) tournWheelBtn.addEventListener('click', openStreakWheelModal);
+  const tournTeamBtn = document.getElementById('btn-tourn-team');
+  if (tournTeamBtn) tournTeamBtn.addEventListener('click', () => { sound.playButton(); openTab('team'); });
+  const teamBackBtn = document.getElementById('btn-team-back');
+  if (teamBackBtn) teamBackBtn.addEventListener('click', () => { sound.playButton(); openTab('leaderboard'); });
+
+  const colOutfitsBtn = document.getElementById('btn-col-outfits');
+  if (colOutfitsBtn) colOutfitsBtn.addEventListener('click', () => openProtoModal(modalCharUpgrade, renderCharUpgradeModal));
+  const colCannonsBtn = document.getElementById('btn-col-cannons');
+  if (colCannonsBtn) colCannonsBtn.addEventListener('click', () => openProtoModal(modalCannonUpgrade, renderCannonUpgradeModal));
+  const colBallsBtn = document.getElementById('btn-col-balls');
+  if (colBallsBtn) colBallsBtn.addEventListener('click', () => openProtoModal(modalBalls, renderBallsModal));
+
+  // Keep global Hearts regen/infinite timer ticking smoothly every second
+  setInterval(() => {
+    if (!screens.game.classList.contains('active')) {
+      syncGlobalHeartsUI();
+    }
+  }, 1000);
 
   document.querySelectorAll('.shop-subtab').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -3810,6 +3983,19 @@ function bindUIEvents() {
 
   const citySettingsBtn = document.getElementById('btn-city-settings');
   if (citySettingsBtn) citySettingsBtn.addEventListener('click', () => openSettingsModal(false));
+
+  const cityZoomBtn = document.getElementById('btn-city-zoom');
+  if (cityZoomBtn) {
+    cityZoomBtn.addEventListener('click', () => {
+      sound.playButton();
+      if (cityEngine) {
+        const idx = cityEngine.cycleCameraZoom();
+        const isAr = (store.state.lang || 'ar') === 'ar';
+        const labels = isAr ? ['كاميرا قريبة', 'كاميرا قياسية', 'كاميرا بانورامية'] : ['Close Camera', 'Standard OTS', 'Scenic View'];
+        showRewardToast(`🎥 ${labels[idx]}`);
+      }
+    });
+  }
 
   const cityTimeBtn = document.getElementById('btn-city-time');
   if (cityTimeBtn) {
