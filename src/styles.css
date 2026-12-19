@@ -14,11 +14,15 @@
   --gold-1: #fff4a3;
   --gold-2: #ffc821;
   --gold-3: #d67e00;
-  --crimson-1: #961440;
-  --crimson-2: #570926;
+  --crimson-1: #1e56cc;
+  --crimson-2: #0d2b73;
   --lapis-1: #297dff;
   --lapis-2: #1248ba;
   --lapis-3: #092670;
+  --emerald-1: #47e37a;
+  --emerald-2: #12a86b;
+  --purple-1: #9d4edd;
+  --purple-2: #6818c9;
   --green-1: #62eb34;
   --green-2: #22b81f;
   --green-3: #107814;
@@ -28,10 +32,10 @@
   --red-1: #ff5b6b;
   --red-2: #e01a35;
   --red-3: #96091e;
-  --cream: #fff7e6;
-  --font-display: 'Rubik', system-ui, -apple-system, sans-serif;
-  --font-ui: 'Rubik', system-ui, -apple-system, sans-serif;
-  --font-num: 'Fredoka', 'Baloo Bhaijaan 2', 'Rubik', sans-serif;
+  --cream: #fff8eb;
+  --font-display: 'Cairo', 'Alexandria', system-ui, -apple-system, sans-serif;
+  --font-ui: 'Cairo', 'Alexandria', system-ui, -apple-system, sans-serif;
+  --font-num: 'Fredoka', 'Cairo', 'Baloo Bhaijaan 2', sans-serif;
 }
 
 button:focus {
@@ -7333,5 +7337,341 @@ body {
     right: 10px;
     left: auto;
     padding: 6px 8px;
+  }
+}
+
+/* ==================== MILESTONE 2 — UNIFIED EGYSMASH PREMIUM VISUAL IDENTITY ==================== */
+/* Soft, rounded Royal Lapis Blue + 24K Metallic Gold + Sandstone Cream + Emerald + Purple across ALL screens! */
+
+.screen {
+  font-family: 'Cairo', var(--font-ui);
+}
+
+.screen.active {
+  animation: egyScreenFade 0.22s ease-out;
+}
+
+@keyframes egyScreenFade {
+  from {
+    opacity: 0.72;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Unified Soft Rounded Lobby Topbar (Avatar | Gold | Gems | Energy | Settings — fits cleanly even at 360px!) */
+.lobby-topbar.rs-topbar {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 5px !important;
+  padding: max(10px, env(safe-area-inset-top)) 8px 6px !important;
+}
+
+.rs-avatar-btn {
+  width: 44px !important;
+  height: 44px !important;
+  flex-shrink: 0 !important;
+  border-radius: 15px !important;
+  border: 2.5px solid #ffd84d !important;
+  background: linear-gradient(180deg, #2266e8 0%, #0f348a 100%) !important;
+  box-shadow: 0 4px 12px rgba(9, 24, 68, 0.38) !important;
+}
+
+.rs-stat-pill {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  max-width: 118px !important;
+  height: 36px !important;
+  padding: 2px 8px !important;
+  gap: 4px !important;
+  background: rgba(16, 38, 92, 0.88) !important;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 2px solid rgba(255, 218, 96, 0.85) !important;
+  border-radius: 999px !important;
+  color: #fffdf5 !important;
+  box-shadow: 0 4px 12px rgba(8, 22, 60, 0.34) !important;
+}
+
+.rs-stat-pill .rs-pill-val {
+  color: #fffdf5 !important;
+  text-shadow: 0 1px 2px rgba(8, 18, 48, 0.65) !important;
+  font-family: var(--font-num) !important;
+  font-size: 0.78rem !important;
+}
+
+.rs-stat-pill .rs-coin-orb,
+.rs-stat-pill .rs-heart-orb {
+  width: 26px !important;
+  height: 26px !important;
+  flex-shrink: 0 !important;
+}
+
+.rs-stat-pill.rs-gems-pill {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex: 0 1 auto !important;
+  padding: 2px 9px 2px 7px !important;
+  border-color: rgba(114, 232, 255, 0.9) !important;
+  cursor: pointer;
+}
+
+.rs-gem-mini-ico {
+  width: 19px;
+  height: 19px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.rs-stat-pill.rs-lives-pill {
+  flex: 0 1 auto !important;
+  padding: 2px 10px 2px 7px !important;
+  border-color: rgba(255, 138, 168, 0.85) !important;
+}
+
+.rs-stat-pill.rs-lives-pill .rs-corner-count {
+  display: none !important;
+}
+
+.rs-stat-pill.rs-lives-pill .rs-full-txt {
+  font-size: 0.72rem !important;
+}
+
+.rs-gear-btn,
+.rs-gear-btn.rs-game-gear {
+  width: 42px !important;
+  height: 42px !important;
+  flex-shrink: 0 !important;
+  border-radius: 15px !important;
+  border: 2.2px solid #ffd84d !important;
+  background: linear-gradient(180deg, #2468eb 0%, #10348c 100%) !important;
+  box-shadow: 0 4px 12px rgba(8, 22, 60, 0.4), inset 0 2px 0 rgba(255, 255, 255, 0.25) !important;
+}
+
+/* Unified Floating Rounded 5-Item Bottom Navigation (matches Kingdom City 1:1!) */
+.bottom-nav.rs-bottom-nav {
+  left: 10px !important;
+  right: 10px !important;
+  bottom: max(10px, env(safe-area-inset-bottom)) !important;
+  width: auto !important;
+  height: 68px !important;
+  border-radius: 24px !important;
+  background: linear-gradient(180deg, rgba(24, 58, 138, 0.96) 0%, rgba(12, 30, 82, 0.98) 100%) !important;
+  border: 2.2px solid #ffd84d !important;
+  box-shadow: 0 10px 26px rgba(6, 16, 48, 0.5), inset 0 2px 0 rgba(255, 255, 255, 0.22) !important;
+  padding: 5px 6px !important;
+  gap: 4px !important;
+}
+
+.bottom-nav.rs-bottom-nav::before {
+  display: none !important;
+}
+
+.rs-bottom-nav .nav-tab {
+  border-radius: 17px !important;
+  background: transparent !important;
+  height: 100% !important;
+  font-family: 'Cairo', var(--font-ui) !important;
+}
+
+.rs-bottom-nav .nav-tab:not(:last-child)::after {
+  display: none !important;
+}
+
+.rs-bottom-nav .nav-tab.active {
+  background: linear-gradient(180deg, rgba(255, 224, 102, 0.34) 0%, rgba(255, 190, 36, 0.2) 100%) !important;
+  box-shadow: inset 0 0 0 1.8px rgba(255, 224, 102, 0.88) !important;
+  transform: translateY(-2px) !important;
+  border-radius: 17px !important;
+}
+
+.rs-bottom-nav .nav-tab.active::before {
+  display: none !important;
+}
+
+.rs-bottom-nav .nav-tab .nav-lbl {
+  color: #dce9ff !important;
+  font-family: 'Cairo', var(--font-ui) !important;
+  font-weight: 800 !important;
+}
+
+.rs-bottom-nav .nav-tab.active .nav-lbl {
+  color: #fff6bf !important;
+}
+
+/* Unified Soft Rounded Full-Screen Panels (Shop, Leaderboards, Team, Collection/Map) */
+.rs-full-panel {
+  background: linear-gradient(180deg, #133b96 0%, #0b2261 100%) !important;
+  font-family: 'Cairo', var(--font-ui) !important;
+}
+
+.rs-section-header {
+  background: linear-gradient(180deg, #1f56cf 0%, #10328a 100%) !important;
+  border-bottom: 2.5px solid #ffd84d !important;
+  border-radius: 0 0 24px 24px;
+  box-shadow: 0 6px 18px rgba(6, 16, 48, 0.38);
+}
+
+.rs-rankings-controls {
+  background: linear-gradient(180deg, #12368e 0%, #0c2566 100%) !important;
+  border-bottom: 1.5px solid rgba(255, 216, 77, 0.35) !important;
+}
+
+.rs-section-title {
+  font-family: 'Cairo', var(--font-display) !important;
+  color: #fff7cf !important;
+  text-shadow: 0 2px 4px rgba(6, 16, 48, 0.65) !important;
+}
+
+.rs-hanging-plaque {
+  background: linear-gradient(180deg, #2464eb 0%, #10348c 100%) !important;
+  border: 2.5px solid #ffd84d !important;
+  border-radius: 18px !important;
+}
+
+.rs-pill-switch,
+.rs-folder-row {
+  background: rgba(9, 24, 68, 0.78) !important;
+  border: 1.8px solid rgba(255, 216, 77, 0.5) !important;
+  border-radius: 18px !important;
+}
+
+.rs-pill-opt,
+.rs-folder-tab {
+  font-family: 'Cairo', var(--font-ui) !important;
+  text-shadow: none !important;
+  -webkit-text-stroke: 0 !important;
+  background: transparent !important;
+  color: #cfe0ff !important;
+}
+
+.rs-pill-opt.active,
+.rs-folder-tab.active {
+  background: linear-gradient(180deg, #ffe259 0%, #f09e00 100%) !important;
+  color: #361800 !important;
+  text-shadow: none !important;
+  -webkit-text-stroke: 0 !important;
+  font-weight: 900 !important;
+  border-radius: 14px !important;
+}
+
+/* Unified Soft Rounded EGYSMASH Modals & Sheets (Settings, Profile, Missions, Daily, Victory, Defeat, Prelevel) */
+.royal-modal-box,
+.daily-modal,
+.welcome-card {
+  border-radius: 28px !important;
+  border: 3px solid #ffd84d !important;
+  background: linear-gradient(180deg, #1c4fb8 0%, #0f2d78 100%) !important;
+  box-shadow: 0 20px 46px rgba(4, 14, 42, 0.62) !important;
+  font-family: 'Cairo', var(--font-ui) !important;
+}
+
+.sheet-header h2,
+.gold-headline {
+  font-family: 'Cairo', var(--font-display) !important;
+}
+
+.pstat-card,
+.mission-row,
+.prelevel-stat-pill {
+  border-radius: 18px !important;
+}
+
+/* Unified Smash Arena HUD Plaques (Royal Blue & Metallic Gold instead of Legacy Burgundy!) */
+.balls-counter-card.rs-balls-plaque,
+.egy-obj-pill,
+.egy-hud-objectives,
+.egy-obj-breakdown {
+  background: linear-gradient(180deg, rgba(22, 56, 134, 0.94) 0%, rgba(11, 29, 78, 0.96) 100%) !important;
+  border: 2.2px solid #ffd84d !important;
+  border-radius: 18px !important;
+  box-shadow: 0 6px 16px rgba(6, 16, 48, 0.42) !important;
+}
+
+.balls-counter-card.rs-balls-plaque.egy-balls-compact {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  padding: 3px 5px 4px !important;
+  gap: 2px !important;
+  height: auto !important;
+  min-height: 54px !important;
+}
+
+.rs-balls-pill {
+  position: static !important;
+  transform: none !important;
+  padding: 1px 7px !important;
+  background: linear-gradient(180deg, #ffe259 0%, #e59300 100%) !important;
+  color: #3a1900 !important;
+  border-radius: 8px !important;
+  line-height: 1.15 !important;
+}
+
+.rs-balls-pill .balls-lbl {
+  color: #3a1900 !important;
+  text-shadow: none !important;
+  -webkit-text-stroke: 0 !important;
+  font-family: 'Cairo', var(--font-ui) !important;
+  font-size: 0.62rem !important;
+  font-weight: 900 !important;
+}
+
+.rs-balls-well {
+  margin-top: 0 !important;
+  padding: 2px 8px !important;
+  border-radius: 10px !important;
+  line-height: 1.05 !important;
+}
+
+.egy-hud-center-card.egy-winged-card {
+  border-radius: 20px !important;
+  border: 2.2px solid #ffd84d !important;
+  background: linear-gradient(180deg, rgba(22, 56, 134, 0.94) 0%, rgba(11, 29, 78, 0.96) 100%) !important;
+}
+
+.egy-power-bar {
+  border-radius: 20px !important;
+  border: 2px solid #ffd84d !important;
+  background: linear-gradient(180deg, rgba(20, 52, 126, 0.9) 0%, rgba(10, 26, 72, 0.94) 100%) !important;
+}
+
+.egy-util-btn,
+.egy-ball-selector-btn {
+  border-radius: 16px !important;
+  border: 2px solid #ffd84d !important;
+  background: linear-gradient(180deg, rgba(24, 62, 146, 0.94) 0%, rgba(12, 32, 84, 0.96) 100%) !important;
+}
+
+/* Soft Modal Open Animation */
+.modal-backdrop:not(.hidden) > * {
+  animation: egyModalPop 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes egyModalPop {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (max-width: 390px) {
+  .lobby-topbar.rs-topbar {
+    gap: 3px !important;
+    padding-inline: 6px !important;
+  }
+  .rs-stat-pill {
+    padding-inline: 6px !important;
+  }
+  .rs-stat-pill.rs-lives-pill .rs-full-txt {
+    display: none !important;
   }
 }
