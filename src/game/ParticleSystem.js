@@ -4,9 +4,11 @@ const CONFETTI_COLORS = [
   0xffd829, 0x1ce8ff, 0xff2e55, 0x2694ff, 0xa83dff, 0x24e865, 0xffffff,
 ];
 
-const MAX_MESH_PARTICLES = 28;
-const MAX_SPRITES = 18;
-const MAX_RINGS = 5;
+const FIRE_SPRITE_POOL_SIZE = 6;
+const SPARK_SPRITE_POOL_SIZE = 14;
+const SOLID_MESH_POOL_SIZE = 14;
+const GLASS_MESH_POOL_SIZE = 10;
+const RING_POOL_SIZE = 4;
 
 function makeSoftGlowTexture(stops) {
   const c = document.createElement('canvas');
@@ -23,20 +25,24 @@ function makeSoftGlowTexture(stops) {
 }
 
 /**
- * Ultra-lightweight 60 FPS mobile-first ParticleSystem.
- * - ZERO dynamic PointLights (prevents WebGL shader recompilation stutters!)
- * - Cached shared materials per color (zero per-hit GC/shader allocation!)
- * - Strict hard caps so even massive chain explosions stay locked at 60 FPS!
+ * Zero-Allocation Pre-Warmed Pooled ParticleSystem.
+ * - Pre-allocates permanent Sprite, Debris Mesh, Glass Shard, and Shockwave Ring pools once.
+ * - ZERO runtime `new Material`, ZERO `material.dispose()`, ZERO `scene.add/remove` during gameplay
+ *   (prevents Three.js from tearing down and synchronously recompiling WebGL GLSL shader programs between shots!).
  */
 export class ParticleSystem {
   constructor(scene) {
     this.scene = scene;
+    this.rootGroup = new THREE.Group();
+    this.rootGroup.name = 'pooledParticles';
+    this.scene.add(this.rootGroup);
+
+    // Expose live active arrays for telemetry compatibility
     this.particles = [];
     this.sprites = [];
     this.rings = [];
-    this.matCache = new Map();
 
-    // Shared compact geometries (low poly = silky mobile GPU!)
+    // Shared compact geometries
     this.rockGeo = new THREE.IcosahedronGeometry(0.42, 0);
     this.shardGeo = new THREE.OctahedronGeometry(0.42, 0);
     this.confettiGeo = new THREE.PlaneGeometry(0.18, 0.11);
@@ -54,189 +60,365 @@ export class ParticleSystem {
       [0.75, 'rgba(255, 170, 40, 0.3)'],
       [1.0, 'rgba(255, 120, 0, 0.0)'],
     ]);
-  }
 
-  getCachedMat(hex, transparent = false) {
-    const key = `${hex}_${transparent ? 1 : 0}`;
-    let m = this.matCache.get(key);
-    if (!m) {
-      m = new THREE.MeshBasicMaterial({
-        color: hex,
-        transparent,
-        opacity: transparent ? 0.88 : 1.0,
+    this._fireCursor = 0;
+    this._sparkCursor = 0;
+    this._solidCursor = 0;
+    this._glassCursor = 0;
+    this._ringCursor = 0;
+
+    this.fireSpritePool = [];
+    for (let i = 0; i < FIRE_SPRITE_POOL_SIZE; i++) {
+      const mat = new THREE.SpriteMaterial({
+        map: this.fireTex,
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.95,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      });
+      const sp = new THREE.Sprite(mat);
+      sp.visible = false;
+      sp.frustumCulled = false;
+      this.rootGroup.add(sp);
+      this.fireSpritePool.push({
+        active: false,
+        sp,
+        mat,
+        vel: new THREE.Vector3(),
+        startScale: 1,
+        endScale: 1,
+        startOpacity: 1,
+        life: 0,
+        maxLife: 1,
+        drag: 0.91,
+      });
+    }
+
+    this.sparkSpritePool = [];
+    for (let i = 0; i < SPARK_SPRITE_POOL_SIZE; i++) {
+      const mat = new THREE.SpriteMaterial({
+        map: this.sparkTex,
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.95,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      });
+      const sp = new THREE.Sprite(mat);
+      sp.visible = false;
+      sp.frustumCulled = false;
+      this.rootGroup.add(sp);
+      this.sparkSpritePool.push({
+        active: false,
+        sp,
+        mat,
+        vel: new THREE.Vector3(),
+        startScale: 1,
+        endScale: 1,
+        startOpacity: 1,
+        life: 0,
+        maxLife: 1,
+        drag: 0.91,
+      });
+    }
+
+    this.solidMeshPool = [];
+    for (let i = 0; i < SOLID_MESH_POOL_SIZE; i++) {
+      const mat = new THREE.MeshBasicMaterial({
+        color: 0xffd829,
         side: THREE.DoubleSide,
       });
-      this.matCache.set(key, m);
+      const mesh = new THREE.Mesh(this.rockGeo, mat);
+      mesh.visible = false;
+      mesh.frustumCulled = false;
+      this.rootGroup.add(mesh);
+      this.solidMeshPool.push({
+        active: false,
+        mesh,
+        mat,
+        vel: new THREE.Vector3(),
+        rotVel: new THREE.Vector3(),
+        gravity: -24,
+        life: 0,
+        maxLife: 1,
+      });
     }
-    return m;
-  }
 
-  trimMeshPool(incoming = 1) {
-    while (this.particles.length + incoming > MAX_MESH_PARTICLES && this.particles.length > 0) {
-      const oldest = this.particles.shift();
-      this.scene.remove(oldest.mesh);
+    this.glassMeshPool = [];
+    for (let i = 0; i < GLASS_MESH_POOL_SIZE; i++) {
+      const mat = new THREE.MeshBasicMaterial({
+        color: 0x3bf0ff,
+        transparent: true,
+        opacity: 0.88,
+        side: THREE.DoubleSide,
+      });
+      const mesh = new THREE.Mesh(this.shardGeo, mat);
+      mesh.visible = false;
+      mesh.frustumCulled = false;
+      this.rootGroup.add(mesh);
+      this.glassMeshPool.push({
+        active: false,
+        mesh,
+        mat,
+        vel: new THREE.Vector3(),
+        rotVel: new THREE.Vector3(),
+        gravity: -24,
+        life: 0,
+        maxLife: 1,
+      });
+    }
+
+    this.ringPool = [];
+    for (let i = 0; i < RING_POOL_SIZE; i++) {
+      const mat = new THREE.MeshBasicMaterial({
+        color: 0xffb833,
+        transparent: true,
+        opacity: 0.92,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      const mesh = new THREE.Mesh(this.ringGeo, mat);
+      mesh.visible = false;
+      mesh.frustumCulled = false;
+      this.rootGroup.add(mesh);
+      this.ringPool.push({
+        active: false,
+        mesh,
+        mat,
+        life: 0,
+        maxLife: 1,
+        targetScale: 2,
+      });
     }
   }
 
-  trimSpritePool(incoming = 1) {
-    while (this.sprites.length + incoming > MAX_SPRITES && this.sprites.length > 0) {
-      const oldest = this.sprites.shift();
-      this.scene.remove(oldest.sp);
-      oldest.sp.material.dispose();
+  /**
+   * Uploads glow textures and temporarily exposes 1 representative of each pool so
+   * `renderer.compile(scene, camera)` compiles all particle GLSL programs during level load.
+   */
+  prepareForPrewarm(renderer) {
+    if (renderer && typeof renderer.initTexture === 'function') {
+      renderer.initTexture(this.fireTex);
+      renderer.initTexture(this.sparkTex);
     }
+    const confettiSlot = this.solidMeshPool[1];
+    if (confettiSlot) {
+      confettiSlot.mesh.geometry = this.confettiGeo;
+    }
+    const samples = [
+      this.fireSpritePool[0]?.sp,
+      this.sparkSpritePool[0]?.sp,
+      this.solidMeshPool[0]?.mesh,
+      confettiSlot?.mesh,
+      this.glassMeshPool[0]?.mesh,
+      this.ringPool[0]?.mesh,
+    ].filter(Boolean);
+
+    for (const obj of samples) {
+      obj.position.set(0, 1.2, -3.5);
+      obj.scale.setScalar(0.001);
+      obj.visible = true;
+    }
+    return () => {
+      if (confettiSlot) {
+        confettiSlot.mesh.geometry = this.rockGeo;
+      }
+      for (const obj of samples) {
+        obj.visible = false;
+        obj.scale.setScalar(1);
+      }
+    };
   }
 
-  spawnSprite(tex, pos, vel, startScale, endScale, life, colorHex = 0xffffff, opacity = 0.92, additive = true) {
-    this.trimSpritePool(1);
-    const mat = new THREE.SpriteMaterial({
-      map: tex,
-      color: colorHex,
-      transparent: true,
-      opacity,
-      depthWrite: false,
-      blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
-    });
-    const sp = new THREE.Sprite(mat);
-    sp.position.copy(pos);
-    sp.scale.setScalar(startScale);
-    this.scene.add(sp);
-    this.sprites.push({
-      sp,
-      vel: vel.clone(),
-      startScale,
-      endScale,
-      startOpacity: opacity,
-      life,
-      maxLife: life,
-      drag: 0.91,
-    });
+  _acquireSpriteSlot(useFireTex) {
+    const pool = useFireTex ? this.fireSpritePool : this.sparkSpritePool;
+    const len = pool.length;
+    for (let i = 0; i < len; i++) {
+      const idx = useFireTex
+        ? (this._fireCursor + i) % len
+        : (this._sparkCursor + i) % len;
+      if (!pool[idx].active) {
+        if (useFireTex) this._fireCursor = (idx + 1) % len;
+        else this._sparkCursor = (idx + 1) % len;
+        return pool[idx];
+      }
+    }
+    const stealIdx = useFireTex ? this._fireCursor : this._sparkCursor;
+    if (useFireTex) this._fireCursor = (stealIdx + 1) % len;
+    else this._sparkCursor = (stealIdx + 1) % len;
+    return pool[stealIdx];
   }
 
-  // Crisp glossy hit spark pop on ball contact (zero smoke lag!)
+  _acquireMeshSlot(translucent) {
+    const pool = translucent ? this.glassMeshPool : this.solidMeshPool;
+    const len = pool.length;
+    for (let i = 0; i < len; i++) {
+      const idx = translucent
+        ? (this._glassCursor + i) % len
+        : (this._solidCursor + i) % len;
+      if (!pool[idx].active) {
+        if (translucent) this._glassCursor = (idx + 1) % len;
+        else this._solidCursor = (idx + 1) % len;
+        return pool[idx];
+      }
+    }
+    const stealIdx = translucent ? this._glassCursor : this._solidCursor;
+    if (translucent) this._glassCursor = (stealIdx + 1) % len;
+    else this._solidCursor = (stealIdx + 1) % len;
+    return pool[stealIdx];
+  }
+
+  spawnSprite(tex, pos, vel, startScale, endScale, life, colorHex = 0xffffff, opacity = 0.92) {
+    const slot = this._acquireSpriteSlot(tex === this.fireTex);
+    if (!slot.active) {
+      slot.active = true;
+      this.sprites.push(slot);
+    }
+    slot.mat.color.setHex(colorHex);
+    slot.mat.opacity = opacity;
+    slot.sp.position.copy(pos);
+    slot.sp.scale.setScalar(startScale);
+    slot.sp.visible = true;
+    slot.vel.copy(vel);
+    slot.startScale = startScale;
+    slot.endScale = endScale;
+    slot.startOpacity = opacity;
+    slot.life = life;
+    slot.maxLife = life;
+    slot.drag = 0.91;
+  }
+
   burstContactHit(pos, colorHex = 0xffe46b, strength = 1.0) {
-    const count = Math.min(4, Math.max(2, Math.round(strength * 3)));
+    const count = Math.min(3, Math.max(2, Math.round(strength * 2.5)));
     for (let i = 0; i < count; i++) {
       const a = Math.random() * Math.PI * 2;
-      const spd = 2.8 + Math.random() * 4.2 * strength;
+      const spd = 2.8 + Math.random() * 4.0 * strength;
       this.spawnSprite(
         this.sparkTex,
         pos,
-        new THREE.Vector3(Math.cos(a) * spd, 1.4 + Math.random() * 3.0, Math.sin(a) * spd + 0.8),
+        new THREE.Vector3(Math.cos(a) * spd, 1.4 + Math.random() * 2.8, Math.sin(a) * spd + 0.8),
         0.24 * strength,
         0.04,
-        0.2 + Math.random() * 0.1,
+        0.2 + Math.random() * 0.09,
         i === 0 ? 0xffffff : colorHex,
-        0.95,
-        true
+        0.95
       );
     }
   }
 
-  // Crisp crystalline ice & glass shatter shards!
-  burstGlassShatter(pos, colorHex = 0x3bf0ff, count = 8) {
-    const n = Math.min(8, count);
-    this.trimMeshPool(n);
-    const mat = this.getCachedMat(colorHex, true);
-    const whiteMat = this.getCachedMat(0xe8fcff, true);
-
+  burstGlassShatter(pos, colorHex = 0x3bf0ff, count = 7) {
+    const n = Math.min(7, count);
     for (let i = 0; i < n; i++) {
-      const mesh = new THREE.Mesh(this.shardGeo, i % 3 === 0 ? whiteMat : mat);
-      const s = 0.14 + Math.random() * 0.16;
-      mesh.scale.set(s * 0.65, s * 1.45, s * 0.45);
-      mesh.position.set(
+      const slot = this._acquireMeshSlot(true);
+      if (!slot.active) {
+        slot.active = true;
+        this.particles.push(slot);
+      }
+      slot.mat.color.setHex(i % 3 === 0 ? 0xe8fcff : colorHex);
+      slot.mat.opacity = 0.88;
+      const s = 0.14 + Math.random() * 0.15;
+      slot.mesh.scale.set(s * 0.65, s * 1.45, s * 0.45);
+      slot.mesh.position.set(
         pos.x + (Math.random() - 0.5) * 0.32,
         pos.y + (Math.random() - 0.5) * 0.34,
         pos.z + (Math.random() - 0.5) * 0.28
       );
-      this.scene.add(mesh);
+      slot.mesh.rotation.set(0, 0, 0);
+      slot.mesh.visible = true;
 
       const angle = Math.random() * Math.PI * 2;
-      const spd = 2.8 + Math.random() * 5.2;
-      this.particles.push({
-        mesh,
-        vel: new THREE.Vector3(Math.cos(angle) * spd, 2.6 + Math.random() * 4.0, Math.sin(angle) * spd + 1.2),
-        rotVel: new THREE.Vector3((Math.random() - 0.5) * 20, (Math.random() - 0.5) * 20, (Math.random() - 0.5) * 20),
-        gravity: -24,
-        life: 0.48 + Math.random() * 0.24,
-        maxLife: 0.72,
-      });
+      const spd = 2.8 + Math.random() * 4.8;
+      slot.vel.set(Math.cos(angle) * spd, 2.6 + Math.random() * 3.8, Math.sin(angle) * spd + 1.2);
+      slot.rotVel.set((Math.random() - 0.5) * 18, (Math.random() - 0.5) * 18, (Math.random() - 0.5) * 18);
+      slot.gravity = -24;
+      slot.life = 0.44 + Math.random() * 0.2;
+      slot.maxLife = 0.66;
     }
-    this.burstSparkles(pos, 0xffffff, 4);
+    this.burstSparkles(pos, 0xffffff, 3);
   }
 
-  burstShatter(pos, colorHex = 0x268cff, count = 8) {
-    const n = Math.min(8, count);
-    this.trimMeshPool(n);
-    const mat = this.getCachedMat(colorHex, false);
-
+  burstShatter(pos, colorHex = 0x268cff, count = 7) {
+    const n = Math.min(7, count);
     for (let i = 0; i < n; i++) {
-      const mesh = new THREE.Mesh(this.rockGeo, mat);
-      const s = 0.14 + Math.random() * 0.16;
-      mesh.scale.set(s, s * 0.9, s * 0.85);
-      mesh.position.set(
+      const slot = this._acquireMeshSlot(false);
+      if (!slot.active) {
+        slot.active = true;
+        this.particles.push(slot);
+      }
+      slot.mesh.geometry = this.rockGeo;
+      slot.mat.color.setHex(colorHex);
+      const s = 0.14 + Math.random() * 0.15;
+      slot.mesh.scale.set(s, s * 0.9, s * 0.85);
+      slot.mesh.position.set(
         pos.x + (Math.random() - 0.5) * 0.36,
         pos.y + (Math.random() - 0.5) * 0.36,
         pos.z + (Math.random() - 0.5) * 0.32
       );
-      this.scene.add(mesh);
+      slot.mesh.rotation.set(0, 0, 0);
+      slot.mesh.visible = true;
 
       const angle = Math.random() * Math.PI * 2;
-      const spd = 2.6 + Math.random() * 4.8;
-      this.particles.push({
-        mesh,
-        vel: new THREE.Vector3(Math.cos(angle) * spd, 2.8 + Math.random() * 4.2, Math.sin(angle) * spd + 1.2),
-        rotVel: new THREE.Vector3((Math.random() - 0.5) * 16, (Math.random() - 0.5) * 16, (Math.random() - 0.5) * 16),
-        gravity: -24,
-        life: 0.5 + Math.random() * 0.24,
-        maxLife: 0.74,
-      });
+      const spd = 2.6 + Math.random() * 4.6;
+      slot.vel.set(Math.cos(angle) * spd, 2.8 + Math.random() * 4.0, Math.sin(angle) * spd + 1.2);
+      slot.rotVel.set((Math.random() - 0.5) * 15, (Math.random() - 0.5) * 15, (Math.random() - 0.5) * 15);
+      slot.gravity = -24;
+      slot.life = 0.46 + Math.random() * 0.2;
+      slot.maxLife = 0.68;
     }
-    this.burstSparkles(pos, 0xffe45c, 4);
+    this.burstSparkles(pos, 0xffe45c, 3);
   }
 
-  burstSparkles(pos, colorHex = 0xffe44d, count = 5) {
-    const n = Math.min(5, count);
+  burstSparkles(pos, colorHex = 0xffe44d, count = 4) {
+    const n = Math.min(4, count);
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2;
-      const spd = 2.4 + Math.random() * 4.2;
+      const spd = 2.4 + Math.random() * 4.0;
       this.spawnSprite(
         this.sparkTex,
         pos,
-        new THREE.Vector3(Math.cos(a) * spd, 1.8 + Math.random() * 3.4, Math.sin(a) * spd),
+        new THREE.Vector3(Math.cos(a) * spd, 1.8 + Math.random() * 3.2, Math.sin(a) * spd),
         0.24,
         0.04,
-        0.28 + Math.random() * 0.14,
+        0.26 + Math.random() * 0.12,
         colorHex,
-        1.0,
-        true
+        1.0
       );
     }
   }
 
   burstPortalFlash(pos, colorHex = 0x00eaff) {
     this.spawnRing(pos, colorHex, 0.32, 2.1, 0.26);
-    this.burstSparkles(pos, colorHex, 5);
+    this.burstSparkles(pos, colorHex, 4);
   }
 
   spawnRing(pos, colorHex, startScale, targetScale, life) {
-    while (this.rings.length >= MAX_RINGS) {
-      const old = this.rings.shift();
-      this.scene.remove(old.mesh);
-      old.mesh.material.dispose();
+    const len = this.ringPool.length;
+    let slot = null;
+    for (let i = 0; i < len; i++) {
+      const idx = (this._ringCursor + i) % len;
+      if (!this.ringPool[idx].active) {
+        this._ringCursor = (idx + 1) % len;
+        slot = this.ringPool[idx];
+        break;
+      }
     }
-    const ringMat = new THREE.MeshBasicMaterial({
-      color: colorHex,
-      transparent: true,
-      opacity: 0.92,
-      side: THREE.DoubleSide,
-      depthWrite: false,
-    });
-    const ring = new THREE.Mesh(this.ringGeo, ringMat);
-    ring.position.copy(pos);
-    ring.position.z += 0.25;
-    ring.scale.setScalar(startScale);
-    this.scene.add(ring);
-    this.rings.push({ mesh: ring, life, maxLife: life, targetScale });
+    if (!slot) {
+      slot = this.ringPool[this._ringCursor];
+      this._ringCursor = (this._ringCursor + 1) % len;
+    }
+    if (!slot.active) {
+      slot.active = true;
+      this.rings.push(slot);
+    }
+    slot.mat.color.setHex(colorHex);
+    slot.mat.opacity = 0.92;
+    slot.mesh.position.set(pos.x, pos.y, pos.z + 0.25);
+    slot.mesh.scale.setScalar(startScale);
+    slot.mesh.visible = true;
+    slot.life = life;
+    slot.maxLife = life;
+    slot.targetScale = targetScale;
   }
 
   burstExplosion(pos, scale = 1.0, ringHex = 0xffb833) {
@@ -251,40 +433,42 @@ export class ParticleSystem {
         new THREE.Vector3(Math.cos(a) * spd, (1.0 + Math.random() * 2.0) * scale, 0.3),
         0.85 * scale,
         2.1 * scale,
-        0.26 + Math.random() * 0.1,
+        0.26 + Math.random() * 0.08,
         fireCol,
-        0.95,
-        true
+        0.95
       );
     }
-    this.burstShatter(pos, ringHex === 0x00eeff ? 0x00d4ff : 0xff7a14, 7);
+    this.burstShatter(pos, ringHex === 0x00eeff ? 0x00d4ff : 0xff7a14, 6);
   }
 
-  burstConfetti(pos, count = 12, spread = 4.5) {
-    const n = Math.min(12, count);
-    this.trimMeshPool(n);
+  burstConfetti(pos, count = 8, spread = 4.5) {
+    const n = Math.min(8, count);
     for (let i = 0; i < n; i++) {
+      const slot = this._acquireMeshSlot(false);
+      if (!slot.active) {
+        slot.active = true;
+        this.particles.push(slot);
+      }
       const col = CONFETTI_COLORS[i % CONFETTI_COLORS.length];
-      const mesh = new THREE.Mesh(this.confettiGeo, this.getCachedMat(col, false));
-      const s = 0.8 + Math.random() * 0.7;
-      mesh.scale.setScalar(s);
-      mesh.position.set(
+      slot.mesh.geometry = this.confettiGeo;
+      slot.mat.color.setHex(col);
+      const s = 0.8 + Math.random() * 0.65;
+      slot.mesh.scale.setScalar(s);
+      slot.mesh.position.set(
         pos.x + (Math.random() - 0.5) * 0.6,
         pos.y + (Math.random() - 0.5) * 0.4,
         pos.z + (Math.random() - 0.5) * 0.4
       );
-      this.scene.add(mesh);
+      slot.mesh.rotation.set(0, 0, 0);
+      slot.mesh.visible = true;
 
       const a = Math.random() * Math.PI * 2;
       const spd = 1.6 + Math.random() * spread;
-      this.particles.push({
-        mesh,
-        vel: new THREE.Vector3(Math.cos(a) * spd, 3.2 + Math.random() * 4.2, Math.sin(a) * spd * 0.6),
-        rotVel: new THREE.Vector3((Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14),
-        gravity: -10,
-        life: 0.75 + Math.random() * 0.45,
-        maxLife: 1.2,
-      });
+      slot.vel.set(Math.cos(a) * spd, 3.2 + Math.random() * 4.0, Math.sin(a) * spd * 0.6);
+      slot.rotVel.set((Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14);
+      slot.gravity = -10;
+      slot.life = 0.68 + Math.random() * 0.35;
+      slot.maxLife = 1.05;
     }
   }
 
@@ -297,8 +481,7 @@ export class ParticleSystem {
       1.15,
       0.11,
       0xfff5a8,
-      0.95,
-      true
+      0.95
     );
   }
 
@@ -309,10 +492,9 @@ export class ParticleSystem {
       new THREE.Vector3((Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.5, 0),
       size,
       0.02,
-      0.15,
+      0.14,
       colorHex,
-      0.85,
-      true
+      0.85
     );
   }
 
@@ -321,8 +503,8 @@ export class ParticleSystem {
       const s = this.sprites[i];
       s.life -= dt;
       if (s.life <= 0) {
-        this.scene.remove(s.sp);
-        s.sp.material.dispose();
+        s.active = false;
+        s.sp.visible = false;
         this.sprites.splice(i, 1);
         continue;
       }
@@ -331,28 +513,29 @@ export class ParticleSystem {
       s.vel.multiplyScalar(d);
       s.sp.position.addScaledVector(s.vel, dt);
       s.sp.scale.setScalar(THREE.MathUtils.lerp(s.startScale, s.endScale, prog));
-      s.sp.material.opacity = s.startOpacity * (1 - prog);
+      s.mat.opacity = s.startOpacity * (1 - prog);
     }
 
     for (let i = this.rings.length - 1; i >= 0; i--) {
       const r = this.rings[i];
       r.life -= dt;
       if (r.life <= 0) {
-        this.scene.remove(r.mesh);
-        r.mesh.material.dispose();
+        r.active = false;
+        r.mesh.visible = false;
         this.rings.splice(i, 1);
         continue;
       }
       const prog = 1 - r.life / r.maxLife;
       r.mesh.scale.setScalar(THREE.MathUtils.lerp(0.32, r.targetScale, prog));
-      r.mesh.material.opacity = 0.92 * (1 - prog);
+      r.mat.opacity = 0.92 * (1 - prog);
     }
 
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const p = this.particles[i];
       p.life -= dt;
       if (p.life <= 0) {
-        this.scene.remove(p.mesh);
+        p.active = false;
+        p.mesh.visible = false;
         this.particles.splice(i, 1);
         continue;
       }
@@ -369,17 +552,24 @@ export class ParticleSystem {
   }
 
   clear() {
-    this.particles.forEach((p) => this.scene.remove(p.mesh));
-    this.sprites.forEach((s) => {
-      this.scene.remove(s.sp);
-      s.sp.material.dispose();
-    });
-    this.rings.forEach((r) => {
-      this.scene.remove(r.mesh);
-      r.mesh.material.dispose();
-    });
-    this.particles = [];
-    this.sprites = [];
-    this.rings = [];
+    for (let i = 0; i < this.sprites.length; i++) {
+      this.sprites[i].active = false;
+      this.sprites[i].sp.visible = false;
+    }
+    for (let i = 0; i < this.rings.length; i++) {
+      this.rings[i].active = false;
+      this.rings[i].mesh.visible = false;
+    }
+    for (let i = 0; i < this.particles.length; i++) {
+      this.particles[i].active = false;
+      this.particles[i].mesh.visible = false;
+    }
+    this.sprites.length = 0;
+    this.rings.length = 0;
+    this.particles.length = 0;
+  }
+
+  getActiveParticleCount() {
+    return this.sprites.length + this.rings.length + this.particles.length;
   }
 }

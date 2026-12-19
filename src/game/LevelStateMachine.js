@@ -1,12 +1,17 @@
 // Deterministic Level Lifecycle & Settle-Before-Evaluate State Machine for EGYSMASH
+// Verified Pipeline:
+//   READY -> AIMING -> FIRING -> PROJECTILE_IN_FLIGHT -> SETTLING -> OBJECTIVES_EVALUATION -> READY / WON / LOST
 
 export const LEVEL_STATES = Object.freeze({
   LOADING: 'LOADING',
   READY: 'READY',
   AIMING: 'AIMING',
-  IN_FLIGHT: 'IN_FLIGHT',
+  FIRING: 'FIRING',
+  PROJECTILE_IN_FLIGHT: 'PROJECTILE_IN_FLIGHT',
+  IN_FLIGHT: 'PROJECTILE_IN_FLIGHT', // Backward-compatible alias for Milestone 1 consumers
   SETTLING: 'SETTLING',
-  EVALUATING: 'EVALUATING',
+  OBJECTIVES_EVALUATION: 'OBJECTIVES_EVALUATION',
+  EVALUATING: 'OBJECTIVES_EVALUATION', // Backward-compatible alias for Milestone 1 consumers
   WON: 'WON',
   LOST: 'LOST',
   PAUSED: 'PAUSED',
@@ -69,9 +74,11 @@ export class LevelStateMachine {
 
     this.state = LEVEL_STATES.LOADING;
     this.resumeState = LEVEL_STATES.READY;
+    this.firingElapsed = 0;
     this.flightElapsed = 0;
     this.settleQuietElapsed = 0;
     this.settleTotalElapsed = 0;
+    this.transitionHistory = [LEVEL_STATES.LOADING];
   }
 
   markLoaded() {
@@ -83,6 +90,26 @@ export class LevelStateMachine {
       !this.outcomeEmitted &&
       this.shotsRemaining > 0 &&
       (this.state === LEVEL_STATES.READY || this.state === LEVEL_STATES.AIMING)
+    );
+  }
+
+  /**
+   * Cannon rotation is allowed strictly in READY and AIMING states so active projectile
+   * resolution (FIRING / PROJECTILE_IN_FLIGHT / SETTLING / OBJECTIVES_EVALUATION) is never disturbed.
+   */
+  canRotateCannon() {
+    return (
+      !this.outcomeEmitted &&
+      (this.state === LEVEL_STATES.READY || this.state === LEVEL_STATES.AIMING)
+    );
+  }
+
+  isResolvingShot() {
+    return (
+      this.state === LEVEL_STATES.FIRING ||
+      this.state === LEVEL_STATES.PROJECTILE_IN_FLIGHT ||
+      this.state === LEVEL_STATES.SETTLING ||
+      this.state === LEVEL_STATES.OBJECTIVES_EVALUATION
     );
   }
 
@@ -102,7 +129,10 @@ export class LevelStateMachine {
     return false;
   }
 
-  recordShotFired({ consumeAmmo = true } = {}) {
+  /**
+   * Phase 1 of shot execution: READY | AIMING -> FIRING (deducts ammunition and locks barrel orientation).
+   */
+  beginFiring({ consumeAmmo = true } = {}) {
     if (this.outcomeEmitted || this.state === LEVEL_STATES.PAUSED) return false;
     if (consumeAmmo) {
       if (this.shotsRemaining <= 0) return false;
@@ -113,11 +143,32 @@ export class LevelStateMachine {
       this.shotsUsed += 1;
     }
 
+    this.firingElapsed = 0;
     this.flightElapsed = 0;
     this.settleQuietElapsed = 0;
     this.settleTotalElapsed = 0;
-    this._transition(LEVEL_STATES.IN_FLIGHT);
+    this._transition(LEVEL_STATES.FIRING);
     return true;
+  }
+
+  /**
+   * Phase 2 of shot execution: FIRING -> PROJECTILE_IN_FLIGHT once projectile body enters physics world.
+   */
+  confirmProjectileLaunched() {
+    if (this.outcomeEmitted || this.state === LEVEL_STATES.PAUSED) return false;
+    if (this.state !== LEVEL_STATES.PROJECTILE_IN_FLIGHT) {
+      this.flightElapsed = 0;
+      this._transition(LEVEL_STATES.PROJECTILE_IN_FLIGHT);
+    }
+    return true;
+  }
+
+  /**
+   * Convenience atomic firing helper (executes FIRING -> PROJECTILE_IN_FLIGHT cleanly).
+   */
+  recordShotFired({ consumeAmmo = true } = {}) {
+    if (!this.beginFiring({ consumeAmmo })) return false;
+    return this.confirmProjectileLaunched();
   }
 
   registerObjectiveCleared({ isMandatory = true } = {}) {
@@ -153,7 +204,12 @@ export class LevelStateMachine {
   setPaused(paused) {
     if (this.outcomeEmitted) return;
     if (paused && this.state !== LEVEL_STATES.PAUSED) {
-      this.resumeState = this.state === LEVEL_STATES.AIMING ? LEVEL_STATES.READY : this.state;
+      this.resumeState =
+        this.state === LEVEL_STATES.AIMING
+          ? LEVEL_STATES.READY
+          : this.state === LEVEL_STATES.FIRING
+          ? LEVEL_STATES.PROJECTILE_IN_FLIGHT
+          : this.state;
       this._transition(LEVEL_STATES.PAUSED);
     } else if (!paused && this.state === LEVEL_STATES.PAUSED) {
       this._transition(this.resumeState || LEVEL_STATES.READY);
@@ -174,19 +230,16 @@ export class LevelStateMachine {
   }
 
   getProjectedStars() {
-    // Project stars assuming player finishes on current or next shot
-    const effectiveShots = Math.max(1, this.shotsUsed + (this.state === LEVEL_STATES.READY || this.state === LEVEL_STATES.AIMING ? 1 : 0));
+    const effectiveShots = Math.max(
+      1,
+      this.shotsUsed + (this.state === LEVEL_STATES.READY || this.state === LEVEL_STATES.AIMING ? 1 : 0)
+    );
     const stars = computeStarRating(effectiveShots, this.initialShots, this.starThresholds);
     return this.continueCount > 0 ? Math.min(2, stars) : stars;
   }
 
   /**
    * Step the deterministic state machine every simulation frame.
-   * @param {number} dt Frame delta in seconds
-   * @param {object} simStatus
-   * @param {number} simStatus.activeProjectiles Count of projectiles still flying or rolling actively
-   * @param {boolean} simStatus.anyBodyMoving True if any un-cleared dynamic target body exceeds settle velocity thresholds
-   * @param {boolean} simStatus.rapidFireActive True if timed rapid-fire booster window is still active
    */
   step(dt, { activeProjectiles = 0, anyBodyMoving = false, rapidFireActive = false } = {}) {
     if (
@@ -199,7 +252,16 @@ export class LevelStateMachine {
       return this.state;
     }
 
-    if (this.state === LEVEL_STATES.IN_FLIGHT) {
+    // Watchdog guard so FIRING always transitions into PROJECTILE_IN_FLIGHT without deadlock
+    if (this.state === LEVEL_STATES.FIRING) {
+      this.firingElapsed += dt;
+      if (activeProjectiles > 0 || this.firingElapsed >= 0.032) {
+        this._transition(LEVEL_STATES.PROJECTILE_IN_FLIGHT);
+      }
+      return this.state;
+    }
+
+    if (this.state === LEVEL_STATES.PROJECTILE_IN_FLIGHT) {
       this.flightElapsed += dt;
       const projectilesDone = activeProjectiles === 0 && !rapidFireActive;
       if (this.flightElapsed >= this.minFlightSec && projectilesDone && this.pendingDetonations === 0) {
@@ -211,9 +273,9 @@ export class LevelStateMachine {
     }
 
     if (this.state === LEVEL_STATES.SETTLING) {
-      // If a delayed multi-shot or rapid-fire projectile launched during settle, return to IN_FLIGHT
+      // If a delayed multi-shot or rapid-fire projectile launched during settle, return to PROJECTILE_IN_FLIGHT
       if (activeProjectiles > 0 || rapidFireActive) {
-        this._transition(LEVEL_STATES.IN_FLIGHT);
+        this._transition(LEVEL_STATES.PROJECTILE_IN_FLIGHT);
         return this.state;
       }
 
@@ -226,9 +288,13 @@ export class LevelStateMachine {
       }
 
       const settledCleanly = this.settleQuietElapsed >= this.settleHoldSec;
-      const hitWatchdog = this.settleTotalElapsed >= this.maxSettleSec && this.pendingDetonations === 0;
+      // Bounded anti-deadlock watchdog (also caps rogue pendingDetonations after 2x maxSettleSec so permanent waiting is impossible)
+      const hitWatchdog =
+        (this.settleTotalElapsed >= this.maxSettleSec && this.pendingDetonations === 0) ||
+        this.settleTotalElapsed >= this.maxSettleSec * 1.5;
 
       if (settledCleanly || hitWatchdog) {
+        this.pendingDetonations = 0;
         this._evaluateOutcome();
       }
     }
@@ -238,7 +304,7 @@ export class LevelStateMachine {
 
   _evaluateOutcome() {
     if (this.outcomeEmitted) return;
-    this._transition(LEVEL_STATES.EVALUATING);
+    this._transition(LEVEL_STATES.OBJECTIVES_EVALUATION);
 
     // 1. Fail conditions take highest priority (e.g. Sacred Relic dropped in Protect mode)
     if (this.failReason) {
@@ -309,8 +375,16 @@ export class LevelStateMachine {
     if (this.state === nextState) return;
     const prev = this.state;
     this.state = nextState;
+    this.transitionHistory.push(nextState);
+    if (this.transitionHistory.length > 128) {
+      this.transitionHistory.shift();
+    }
     if (this.onStateChange) {
       this.onStateChange(nextState, prev);
     }
+  }
+
+  getTransitionHistory() {
+    return [...this.transitionHistory];
   }
 }

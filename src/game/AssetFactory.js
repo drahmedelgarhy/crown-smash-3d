@@ -2333,44 +2333,79 @@ export class AssetFactory {
   createRoyalCannonGroup(skinId = 'giza', upgradeLevel = 1) {
     const skin = CANNON_SKINS.find((s) => s.id === skinId) || CANNON_SKINS[0];
     const root = new THREE.Group();
-    const barrelPivot = new THREE.Group();
-    barrelPivot.name = 'barrelPivot';
+    root.name = 'cannonPlinthRoot';
 
-    const bodyMat = new THREE.MeshPhongMaterial({
-      color: skin.body,
-      specular: 0x8f2234,
-      shininess: 22,
-      emissive: skin.body,
-      emissiveIntensity: 0.14,
-    });
-    const collarMat = new THREE.MeshPhongMaterial({
-      color: skin.collar || skin.accent,
-      specular: 0x9ed4ff,
-      shininess: 46,
-      emissive: skin.collar || skin.accent,
-      emissiveIntensity: 0.1,
-    });
-    const trimMat = new THREE.MeshPhongMaterial({
-      color: skin.trim,
-      specular: 0xfffce0,
-      shininess: 120,
-      emissive: 0x633600,
-      emissiveIntensity: 0.26,
-    });
-    const gemMat = new THREE.MeshPhongMaterial({
-      color: skin.gem,
-      specular: 0xffffff,
-      shininess: 140,
-      emissive: skin.gem,
-      emissiveIntensity: 0.72,
-    });
-    const wheelMat = new THREE.MeshPhongMaterial({
-      color: skin.wheel || 0x1e74f5,
-      specular: 0xd9f0ff,
-      shininess: 85,
-    });
+    // 1. Yaw Turntable Pivot (rotates carriage + wheels + barrel strictly around Y)
+    const yawPivot = new THREE.Group();
+    yawPivot.name = 'cannonYawPivot';
+    root.add(yawPivot);
 
-    // Chunky glossy Pixar belly profile (exact Royal Smash silhouette!)
+    // 2. Pitch Elevation Trunnion Pivot (rotates barrel strictly around X, independent of yaw & recoil)
+    const pitchPivot = new THREE.Group();
+    pitchPivot.name = 'cannonPitchPivot';
+    yawPivot.add(pitchPivot);
+
+    // 3. Dedicated Recoil Group (slides along local +Z barrel axis without touching yaw or pitch rotations)
+    const recoilGroup = new THREE.Group();
+    recoilGroup.name = 'cannonRecoilGroup';
+    pitchPivot.add(recoilGroup);
+
+    const matPrefix = `cannon_skin_${skin.id}`;
+    let bodyMat = this.matCache.get(`${matPrefix}_body`);
+    if (!bodyMat) {
+      bodyMat = new THREE.MeshPhongMaterial({
+        color: skin.body,
+        specular: 0x8f2234,
+        shininess: 28,
+        emissive: skin.body,
+        emissiveIntensity: 0.14,
+      });
+      this.matCache.set(`${matPrefix}_body`, bodyMat);
+    }
+    let collarMat = this.matCache.get(`${matPrefix}_collar`);
+    if (!collarMat) {
+      collarMat = new THREE.MeshPhongMaterial({
+        color: skin.collar || skin.accent,
+        specular: 0x9ed4ff,
+        shininess: 48,
+        emissive: skin.collar || skin.accent,
+        emissiveIntensity: 0.1,
+      });
+      this.matCache.set(`${matPrefix}_collar`, collarMat);
+    }
+    let trimMat = this.matCache.get(`${matPrefix}_trim`);
+    if (!trimMat) {
+      trimMat = new THREE.MeshPhongMaterial({
+        color: skin.trim,
+        specular: 0xfffce0,
+        shininess: 120,
+        emissive: 0x633600,
+        emissiveIntensity: 0.26,
+      });
+      this.matCache.set(`${matPrefix}_trim`, trimMat);
+    }
+    let gemMat = this.matCache.get(`${matPrefix}_gem`);
+    if (!gemMat) {
+      gemMat = new THREE.MeshPhongMaterial({
+        color: skin.gem,
+        specular: 0xffffff,
+        shininess: 140,
+        emissive: skin.gem,
+        emissiveIntensity: 0.72,
+      });
+      this.matCache.set(`${matPrefix}_gem`, gemMat);
+    }
+    let wheelMat = this.matCache.get(`${matPrefix}_wheel`);
+    if (!wheelMat) {
+      wheelMat = new THREE.MeshPhongMaterial({
+        color: skin.wheel || 0x1e74f5,
+        specular: 0xd9f0ff,
+        shininess: 85,
+      });
+      this.matCache.set(`${matPrefix}_wheel`, wheelMat);
+    }
+
+    // Chunky glossy Pixar belly profile
     const bellyPts = [
       new THREE.Vector2(0.01, -1.08),
       new THREE.Vector2(0.68, -1.02),
@@ -2381,59 +2416,63 @@ export class AssetFactory {
     ];
     const bellyGeo = new THREE.LatheGeometry(bellyPts, 28);
     bellyGeo.rotateX(-Math.PI / 2);
-    barrelPivot.add(new THREE.Mesh(bellyGeo, bodyMat));
+    recoilGroup.add(new THREE.Mesh(bellyGeo, bodyMat));
 
-    // Sculpted upper muzzle neck (iconic cobalt-blue neck with golden crown emblem!)
+    // Sculpted upper muzzle neck (extended slightly for crisp visual directionality during yaw/pitch aiming)
     if (skin.silhouette === 'twin') {
       [-0.36, 0.36].forEach((bx) => {
-        const subBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.4, 1.05, 18), collarMat);
+        const subBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.4, 1.12, 18), collarMat);
         subBarrel.rotation.x = Math.PI / 2;
-        subBarrel.position.set(bx, 0.08, -0.82);
-        barrelPivot.add(subBarrel);
+        subBarrel.position.set(bx, 0.08, -0.86);
+        recoilGroup.add(subBarrel);
 
         const subLip = new THREE.Mesh(new THREE.TorusGeometry(0.35, 0.095, 8, 18), trimMat);
-        subLip.position.set(bx, 0.08, -1.32);
-        barrelPivot.add(subLip);
+        subLip.position.set(bx, 0.08, -1.36);
+        recoilGroup.add(subLip);
 
         const subBore = new THREE.Mesh(new THREE.CircleGeometry(0.28, 14), new THREE.MeshBasicMaterial({ color: 0x0b1026 }));
-        subBore.position.set(bx, 0.08, -1.36);
+        subBore.position.set(bx, 0.08, -1.4);
         subBore.rotation.y = Math.PI;
-        barrelPivot.add(subBore);
+        recoilGroup.add(subBore);
       });
     } else {
       const neckPts = [
         new THREE.Vector2(0.66, 0.46),
-        new THREE.Vector2(0.61, 1.08),
-        new THREE.Vector2(0.72, 1.24),
-        new THREE.Vector2(0.72, 1.38),
-        new THREE.Vector2(0.52, 1.38),
+        new THREE.Vector2(0.61, 1.12),
+        new THREE.Vector2(0.72, 1.28),
+        new THREE.Vector2(0.72, 1.44),
+        new THREE.Vector2(0.52, 1.44),
         new THREE.Vector2(0.45, 0.85),
         new THREE.Vector2(0.01, 0.85),
       ];
       const neckGeo = new THREE.LatheGeometry(neckPts, 28);
       neckGeo.rotateX(-Math.PI / 2);
-      barrelPivot.add(new THREE.Mesh(neckGeo, collarMat));
+      recoilGroup.add(new THREE.Mesh(neckGeo, collarMat));
 
       const muzzleRing = new THREE.Mesh(new THREE.TorusGeometry(0.65, 0.14, 12, 28), trimMat);
-      muzzleRing.position.z = -1.3;
-      barrelPivot.add(muzzleRing);
+      muzzleRing.position.z = -1.35;
+      recoilGroup.add(muzzleRing);
 
       const bore = new THREE.Mesh(new THREE.CircleGeometry(0.5, 16), new THREE.MeshBasicMaterial({ color: 0x0b1026 }));
-      bore.position.z = -1.36;
+      bore.position.z = -1.41;
       bore.rotation.y = Math.PI;
-      barrelPivot.add(bore);
+      recoilGroup.add(bore);
     }
 
-    // Gleaming smooth 32-segment golden waist belt rings (zero polygon intersection!)
+    // Golden waist belt rings + top aiming dorsal spine so barrel rotation is unmistakable at every angle
     const midRing = new THREE.Mesh(new THREE.TorusGeometry(0.74, 0.095, 10, 32), trimMat);
     midRing.position.z = -0.48;
-    barrelPivot.add(midRing);
+    recoilGroup.add(midRing);
 
     const rearRing = new THREE.Mesh(new THREE.TorusGeometry(0.915, 0.055, 10, 32), trimMat);
     rearRing.position.z = 0.28;
-    barrelPivot.add(rearRing);
+    recoilGroup.add(rearRing);
 
-    // Sculpted 3D Golden Royal Crown Crest adhered cleanly onto the blue muzzle neck (f_21 / f_24!)
+    const dorsalSight = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.86), trimMat);
+    dorsalSight.position.set(0, 0.86, -0.22);
+    recoilGroup.add(dorsalSight);
+
+    // Sculpted 3D Golden Royal Crown Crest adhered cleanly onto the blue muzzle neck
     const crownShape = new THREE.Shape();
     crownShape.moveTo(-0.24, -0.15);
     crownShape.lineTo(-0.28, 0.12);
@@ -2446,84 +2485,88 @@ export class AssetFactory {
     const crownGeo = new THREE.ExtrudeGeometry(crownShape, { depth: 0.05, bevelEnabled: true, bevelSize: 0.016, bevelThickness: 0.016, bevelSegments: 1 });
     crownGeo.center();
     const crownCrest = new THREE.Mesh(crownGeo, trimMat);
-    crownCrest.position.set(0, 0.65, -0.88);
+    crownCrest.position.set(0, 0.66, -0.92);
     crownCrest.rotation.x = -1.28;
-    barrelPivot.add(crownCrest);
+    recoilGroup.add(crownCrest);
 
-    // Distinct silhouette ornaments per Cannon Skin!
+    // Distinct silhouette ornaments per Cannon Skin
     if (skin.silhouette === 'prism') {
       const fin = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), gemMat);
       fin.scale.set(0.45, 1.2, 1.8);
       fin.position.set(0, 0.88, -0.08);
-      barrelPivot.add(fin);
+      recoilGroup.add(fin);
     } else if (skin.silhouette === 'solar') {
       const sunHalo = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.07, 8, 22), gemMat);
       sunHalo.position.z = -0.22;
-      barrelPivot.add(sunHalo);
+      recoilGroup.add(sunHalo);
     } else if (skin.silhouette === 'anubis') {
       [-0.58, 0.58].forEach((px) => {
         const prong = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.78, 8), trimMat);
         prong.rotation.x = -Math.PI / 2;
         prong.position.set(px, 0.34, -1.06);
-        barrelPivot.add(prong);
+        recoilGroup.add(prong);
       });
       const coreOrb = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), gemMat);
       coreOrb.position.set(0, 0.86, -0.12);
-      barrelPivot.add(coreOrb);
+      recoilGroup.add(coreOrb);
     } else if (skin.silhouette === 'twin') {
       [-0.86, 0.86].forEach((wx) => {
         const wing = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.36, 0.86), trimMat);
         wing.position.set(wx, 0.22, -0.35);
         wing.rotation.z = wx > 0 ? -0.35 : 0.35;
-        barrelPivot.add(wing);
+        recoilGroup.add(wing);
       });
     }
 
-    // ==================== 4-TIER VISUAL CANNON EVOLUTION ON UPGRADE (Lv 10 / Lv 20 / Lv 35!) ====================
+    // 4-Tier Visual Cannon Evolution on Upgrade (Lv 10 / Lv 20 / Lv 35)
     if (upgradeLevel >= 10) {
-      // TIER II (Lv 10+): Swept Golden Pharaoh Wing-Fins + Inlaid Glowing Side Gems!
       [-0.86, 0.86].forEach((sx) => {
         const fin = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.28, 0.92), trimMat);
         fin.position.set(sx, 0.14, -0.14);
         fin.rotation.z = sx > 0 ? -0.45 : 0.45;
-        barrelPivot.add(fin);
+        recoilGroup.add(fin);
         const sideGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.14, 0), gemMat);
         sideGem.position.set(sx * 1.02, 0.2, -0.14);
-        barrelPivot.add(sideGem);
+        recoilGroup.add(sideGem);
       });
     }
     if (upgradeLevel >= 20) {
-      // TIER III (Lv 20+): Twin Armored Golden Barrel Rails + Luminous Muzzle Power Ring!
       const auraRing = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.055, 8, 20), gemMat);
       auraRing.position.z = -0.98;
-      barrelPivot.add(auraRing);
+      recoilGroup.add(auraRing);
       [-0.52, 0.52].forEach((rx) => {
         const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.085, 1.35, 8), trimMat);
         rail.rotation.x = Math.PI / 2;
         rail.position.set(rx, 0.46, -0.48);
-        barrelPivot.add(rail);
+        recoilGroup.add(rail);
       });
     }
     if (upgradeLevel >= 35) {
-      // TIER IV (Lv 35-50 Legendary Sovereign): Crystal Aim Sight Prism + Floating Golden Solar Halo!
       const sightPrism = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), gemMat);
       sightPrism.position.set(0, 1.02, -0.48);
-      barrelPivot.add(sightPrism);
+      recoilGroup.add(sightPrism);
       const sovHalo = new THREE.Mesh(new THREE.TorusGeometry(1.06, 0.05, 8, 24), trimMat);
       sovHalo.position.z = 0.02;
-      barrelPivot.add(sovHalo);
+      recoilGroup.add(sovHalo);
     }
 
     const pommel = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 12), trimMat);
     pommel.position.z = 1.18;
-    barrelPivot.add(pommel);
+    recoilGroup.add(pommel);
 
-    // Bright 3D Muzzle Fire Flash (crisp golden-orange flame burst on every shot!)
+    // Bright 3D Muzzle Fire Flash attached to recoilGroup
     const muzzleFlash = new THREE.Group();
-    muzzleFlash.position.set(0, 0, -1.48);
+    muzzleFlash.position.set(0, 0, -1.52);
     muzzleFlash.visible = false;
-    const flashMatOuter = new THREE.MeshBasicMaterial({ color: 0xff7a14, transparent: true, opacity: 0.92, depthWrite: false });
-    const flashMatCore = new THREE.MeshBasicMaterial({ color: 0xfff599, transparent: true, opacity: 0.96, depthWrite: false });
+    const flashMatOuter =
+      this.matCache.get('muzzle_flash_outer') ||
+      new THREE.MeshBasicMaterial({ color: 0xff7a14, transparent: true, opacity: 0.92, depthWrite: false });
+    this.matCache.set('muzzle_flash_outer', flashMatOuter);
+    const flashMatCore =
+      this.matCache.get('muzzle_flash_core') ||
+      new THREE.MeshBasicMaterial({ color: 0xfff599, transparent: true, opacity: 0.96, depthWrite: false });
+    this.matCache.set('muzzle_flash_core', flashMatCore);
+
     const mainCone = new THREE.Mesh(new THREE.ConeGeometry(0.58, 1.08, 10), flashMatOuter);
     mainCone.rotation.x = -Math.PI / 2;
     mainCone.position.z = -0.48;
@@ -2532,12 +2575,15 @@ export class AssetFactory {
     innerCone.rotation.x = -Math.PI / 2;
     innerCone.position.z = -0.34;
     muzzleFlash.add(innerCone);
-    barrelPivot.add(muzzleFlash);
+    recoilGroup.add(muzzleFlash);
 
-    root.add(barrelPivot);
+    // Carriage Axle + Royal Blue Toy Carriage Wheels parented to yawPivot so wheels turn cleanly with cannon yaw!
+    const axleBar = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 1.88, 12), trimMat);
+    axleBar.rotation.z = Math.PI / 2;
+    axleBar.position.set(0, -0.32, 0.12);
+    yawPivot.add(axleBar);
 
-    // Sleek glossy Royal Blue Toy Carriage Wheels (exact f_21 / f_24 blue rim profile!)
-    [-0.92, 0.92].forEach((sideX) => {
+    [-0.94, 0.94].forEach((sideX) => {
       const wheel = new THREE.Group();
       const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.56, 0.2, 18), wheelMat);
       rim.rotation.z = Math.PI / 2;
@@ -2548,23 +2594,34 @@ export class AssetFactory {
       const hub = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 10), upgradeLevel >= 20 ? gemMat : trimMat);
       hub.position.x = sideX > 0 ? 0.11 : -0.11;
       wheel.add(hub);
-      wheel.position.set(sideX, -0.32, 0.18);
-      root.add(wheel);
+      wheel.position.set(sideX, -0.32, 0.12);
+      yawPivot.add(wheel);
     });
 
-    // Octagonal Golden-Rimmed Wooden Platform Parapet at the Base (exact Royal Smash f_21 & f_24 bottom deck!)
+    // Static Octagonal Golden-Rimmed Wooden Platform Plinth at the Base (stays anchored on ground!)
     const deckWood = new THREE.Mesh(new THREE.CylinderGeometry(1.54, 1.66, 0.22, 8), this.woodMat);
     deckWood.rotation.y = Math.PI / 8;
-    deckWood.position.set(0, -0.62, 0.18);
+    deckWood.position.set(0, -0.62, 0.14);
     root.add(deckWood);
 
     const deckTrim = new THREE.Mesh(new THREE.TorusGeometry(1.58, 0.15, 8, 8), trimMat);
     deckTrim.rotation.x = Math.PI / 2;
     deckTrim.rotation.z = Math.PI / 8;
-    deckTrim.position.set(0, -0.53, 0.18);
+    deckTrim.position.set(0, -0.53, 0.14);
     root.add(deckTrim);
 
-    return { root, barrelPivot, muzzleFlash, bodyMat, accentMat: collarMat, trimMat, gemMat };
+    return {
+      root,
+      yawPivot,
+      pitchPivot,
+      recoilGroup,
+      barrelPivot: pitchPivot,
+      muzzleFlash,
+      bodyMat,
+      accentMat: collarMat,
+      trimMat,
+      gemMat,
+    };
   }
 
   // ==================== PIXAR 3D EGYPTIAN HERO HOLDING & AIMING THE CANNON! ====================
@@ -2912,35 +2969,66 @@ export class AssetFactory {
   createProjectileMesh(mode = 'sniper', radius = 0.22) {
     if (mode === 'rocket') {
       const rocket = new THREE.Group();
-      const bodyPts = [
-        new THREE.Vector2(0.01, -0.42), new THREE.Vector2(0.19, -0.38),
-        new THREE.Vector2(0.23, -0.08), new THREE.Vector2(0.2, 0.28),
-        new THREE.Vector2(0.12, 0.5), new THREE.Vector2(0.001, 0.7),
-      ];
-      const bodyGeo = new THREE.LatheGeometry(bodyPts, 16);
-      bodyGeo.rotateX(Math.PI / 2);
-      rocket.add(new THREE.Mesh(bodyGeo, new THREE.MeshPhongMaterial({ color: 0xfff6e0, specular: 0xffffff, shininess: 90 })));
+      let bodyGeo = this.geoCache.get('proj_rocket_body_geo');
+      if (!bodyGeo) {
+        const bodyPts = [
+          new THREE.Vector2(0.01, -0.42), new THREE.Vector2(0.19, -0.38),
+          new THREE.Vector2(0.23, -0.08), new THREE.Vector2(0.2, 0.28),
+          new THREE.Vector2(0.12, 0.5), new THREE.Vector2(0.001, 0.7),
+        ];
+        bodyGeo = new THREE.LatheGeometry(bodyPts, 16);
+        bodyGeo.rotateX(Math.PI / 2);
+        this.geoCache.set('proj_rocket_body_geo', bodyGeo);
+      }
+      const creamMat =
+        this.matCache.get('proj_rocket_cream') ||
+        new THREE.MeshPhongMaterial({ color: 0xfff6e0, specular: 0xffffff, shininess: 90 });
+      this.matCache.set('proj_rocket_cream', creamMat);
+      const redMat =
+        this.matCache.get('proj_rocket_red') ||
+        new THREE.MeshPhongMaterial({ color: 0xff2244, specular: 0xffffff, shininess: 100 });
+      this.matCache.set('proj_rocket_red', redMat);
+      const flameOuterMat =
+        this.matCache.get('proj_rocket_flame_outer') ||
+        new THREE.MeshBasicMaterial({ color: 0xff8c00, transparent: true, opacity: 0.9 });
+      this.matCache.set('proj_rocket_flame_outer', flameOuterMat);
+      const flameCoreMat =
+        this.matCache.get('proj_rocket_flame_core') ||
+        new THREE.MeshBasicMaterial({ color: 0xfff69e });
+      this.matCache.set('proj_rocket_flame_core', flameCoreMat);
 
-      const nose = new THREE.Mesh(new THREE.ConeGeometry(0.19, 0.38, 14), new THREE.MeshPhongMaterial({ color: 0xff2244, specular: 0xffffff, shininess: 100 }));
+      rocket.add(new THREE.Mesh(bodyGeo, creamMat));
+
+      const noseGeo = this.geoCache.get('proj_rocket_nose') || new THREE.ConeGeometry(0.19, 0.38, 14);
+      this.geoCache.set('proj_rocket_nose', noseGeo);
+      const nose = new THREE.Mesh(noseGeo, redMat);
       nose.rotation.x = Math.PI / 2;
       nose.position.z = 0.5;
       rocket.add(nose);
 
-      const ring1 = new THREE.Mesh(new THREE.TorusGeometry(0.195, 0.036, 6, 16), this.goldMat);
+      const ringGeo = this.geoCache.get('proj_rocket_ring') || new THREE.TorusGeometry(0.195, 0.036, 6, 16);
+      this.geoCache.set('proj_rocket_ring', ringGeo);
+      const ring1 = new THREE.Mesh(ringGeo, this.goldMat);
       ring1.position.z = 0.3;
       rocket.add(ring1);
 
-      const stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.23, 0.16, 14), new THREE.MeshPhongMaterial({ color: 0xe61838, shininess: 85 }));
+      const stripeGeo = this.geoCache.get('proj_rocket_stripe') || new THREE.CylinderGeometry(0.23, 0.23, 0.16, 14);
+      this.geoCache.set('proj_rocket_stripe', stripeGeo);
+      const stripe = new THREE.Mesh(stripeGeo, redMat);
       stripe.rotation.x = Math.PI / 2;
       stripe.position.z = -0.1;
       rocket.add(stripe);
 
-      const flameOuter = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.46, 10), new THREE.MeshBasicMaterial({ color: 0xff8c00, transparent: true, opacity: 0.9 }));
+      const fOuterGeo = this.geoCache.get('proj_rocket_fo_geo') || new THREE.ConeGeometry(0.16, 0.46, 10);
+      this.geoCache.set('proj_rocket_fo_geo', fOuterGeo);
+      const flameOuter = new THREE.Mesh(fOuterGeo, flameOuterMat);
       flameOuter.rotation.x = -Math.PI / 2;
       flameOuter.position.z = -0.6;
       rocket.add(flameOuter);
 
-      const flameCore = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.3, 8), new THREE.MeshBasicMaterial({ color: 0xfff69e }));
+      const fCoreGeo = this.geoCache.get('proj_rocket_fc_geo') || new THREE.ConeGeometry(0.09, 0.3, 8);
+      this.geoCache.set('proj_rocket_fc_geo', fCoreGeo);
+      const flameCore = new THREE.Mesh(fCoreGeo, flameCoreMat);
       flameCore.rotation.x = -Math.PI / 2;
       flameCore.position.z = -0.52;
       rocket.add(flameCore);

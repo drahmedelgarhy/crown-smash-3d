@@ -250,6 +250,13 @@ function syncEngineLoadout() {
   engine.setLoadout(store.getActiveLoadout());
 }
 
+function applySynchronizedScreenShake(dxPx, dyPx) {
+  const isRest = Math.abs(dxPx) < 0.05 && Math.abs(dyPx) < 0.05;
+  const tf = isRest ? '' : `translate3d(${dxPx.toFixed(2)}px, ${dyPx.toFixed(2)}px, 0) scale(1.018)`;
+  if (gameBgImg) gameBgImg.style.transform = tf;
+  if (webglContainer) webglContainer.style.transform = tf;
+}
+
 function ensureEngine() {
   if (engine) {
     syncEngineLoadout();
@@ -258,6 +265,7 @@ function ensureEngine() {
   const cancelStripEl = document.getElementById('aim-cancel-strip');
   engine = new GameEngine(webglContainer, {
     onHudUpdate: (hud) => updateGameHud(hud),
+    onScreenShake: (dx, dy) => applySynchronizedScreenShake(dx, dy),
     onAimStateChange: ({ aiming, inCancelZone }) => {
       if (cancelStripEl) {
         cancelStripEl.classList.toggle('hidden', !aiming);
@@ -279,6 +287,7 @@ function ensureEngine() {
     },
     onLevelWin: (res) => {
       if (cancelStripEl) cancelStripEl.classList.add('hidden');
+      applySynchronizedScreenShake(0, 0);
       const reward = store.recordLevelWin({
         runId: res.runId,
         levelNum: res.levelId,
@@ -295,6 +304,7 @@ function ensureEngine() {
     },
     onLevelFail: (res) => {
       if (cancelStripEl) cancelStripEl.classList.add('hidden');
+      applySynchronizedScreenShake(0, 0);
       store.recordLevelFail(res.piecesSmashed);
       openLoseModal(res);
     },
@@ -389,6 +399,7 @@ function startLevel(rawLevelNum, startBooster = null) {
   splitAirPrompt.classList.add('hidden');
   const cancelStripEl = document.getElementById('aim-cancel-strip');
   if (cancelStripEl) cancelStripEl.classList.add('hidden');
+  applySynchronizedScreenShake(0, 0);
   stopFireworks();
 
   activeLevelId = levelNum;
@@ -410,44 +421,74 @@ function startLevel(rawLevelNum, startBooster = null) {
   });
 }
 
-// ==================== READABLE GAMEPLAY HUD & ADJUSTABLE POWER SYNC ====================
-function updatePowerHudUI(powerRatio) {
-  const pct = Math.round((powerRatio || 0.78) * 100);
-  const pctEl = document.getElementById('power-pct-val');
-  const fillEl = document.getElementById('power-fill-bar');
-  const sliderEl = document.getElementById('launch-power-slider');
-  const tagEl = document.getElementById('power-mode-tag');
+// ==================== READABLE GAMEPLAY HUD & ADJUSTABLE POWER SYNC (CACHED ZERO-REFLOW DOM) ====================
+let hudCache = null;
+function getHudCache() {
+  if (hudCache) return hudCache;
+  hudCache = {
+    pctEl: document.getElementById('power-pct-val'),
+    fillEl: document.getElementById('power-fill-bar'),
+    sliderEl: document.getElementById('launch-power-slider'),
+    tagEl: document.getElementById('power-mode-tag'),
+    stars: [
+      document.getElementById('hud-star-1'),
+      document.getElementById('hud-star-2'),
+      document.getElementById('hud-star-3'),
+    ],
+    objCountEl: document.getElementById('hud-objectives-count'),
+    statePillEl: document.getElementById('hud-state-pill'),
+    tqty: {
+      split: document.getElementById('tqty-split'),
+      heavy: document.getElementById('tqty-heavy'),
+    },
+    tacticalChips: Array.from(document.querySelectorAll('.tactical-chip')),
+    boosterBtns: Array.from(document.querySelectorAll('.booster-btn')),
+    boosterCounts: {
+      star: document.getElementById('count-star'),
+      infinity: document.getElementById('count-infinity'),
+      mega: document.getElementById('count-mega'),
+      rocket: document.getElementById('count-rocket'),
+    },
+  };
+  return hudCache;
+}
 
-  if (pctEl) pctEl.textContent = `${pct}%`;
-  if (sliderEl && Number(sliderEl.value) !== pct) sliderEl.value = String(pct);
-  if (fillEl) {
+function updatePowerHudUI(powerRatio) {
+  const hc = getHudCache();
+  const pct = Math.round((powerRatio || 0.78) * 100);
+
+  if (hc.pctEl) hc.pctEl.textContent = `${pct}%`;
+  if (hc.sliderEl && Number(hc.sliderEl.value) !== pct) hc.sliderEl.value = String(pct);
+  if (hc.fillEl) {
     const norm = Math.max(0, Math.min(100, ((pct - 35) / 65) * 100));
-    fillEl.style.height = `${Math.max(8, Math.round(norm))}%`;
+    hc.fillEl.style.height = `${Math.max(8, Math.round(norm))}%`;
   }
-  if (tagEl) {
-    tagEl.classList.remove('mode-mid', 'mode-max');
+  if (hc.tagEl) {
+    hc.tagEl.classList.remove('mode-mid', 'mode-max');
     if (pct < 60) {
-      tagEl.textContent = t('powerLobTag');
+      hc.tagEl.textContent = t('powerLobTag');
     } else if (pct >= 86) {
-      tagEl.textContent = t('powerMaxTag');
-      tagEl.classList.add('mode-max');
+      hc.tagEl.textContent = t('powerMaxTag');
+      hc.tagEl.classList.add('mode-max');
     } else {
-      tagEl.textContent = t('powerMidTag');
-      tagEl.classList.add('mode-mid');
+      hc.tagEl.textContent = t('powerMidTag');
+      hc.tagEl.classList.add('mode-mid');
     }
   }
 }
 
+let ballsPopTimer = null;
 function updateGameHud(hud) {
   lastHud = hud;
+  const hc = getHudCache();
 
   const isRapid = (hud.rapidFireLeft || 0) > 0;
   const displayBalls = isRapid ? '∞' : String(hud.balls);
   if (gameBallsNum.textContent !== displayBalls) {
     gameBallsNum.textContent = displayBalls;
-    ballsCounterCard.classList.remove('pop');
-    void ballsCounterCard.offsetWidth;
     ballsCounterCard.classList.add('pop');
+    clearTimeout(ballsPopTimer);
+    ballsPopTimer = setTimeout(() => ballsCounterCard.classList.remove('pop'), 220);
   }
   ballsCounterCard.classList.toggle('rapid-active', isRapid);
   ballsCounterCard.classList.toggle('low', !isRapid && hud.balls <= 2 && hud.balls > 0);
@@ -458,33 +499,31 @@ function updateGameHud(hud) {
 
   // Live 3-Star Progress Meter
   const projStars = hud.projectedStars || 3;
-  for (let s = 1; s <= 3; s++) {
-    const starEl = document.getElementById(`hud-star-${s}`);
-    if (starEl) starEl.classList.toggle('lit', s <= projStars);
+  for (let s = 0; s < 3; s++) {
+    const starEl = hc.stars[s];
+    if (starEl) starEl.classList.toggle('lit', s + 1 <= projStars);
   }
 
   // Mandatory Objectives Counter & Progress Bar
   const cleared = hud.mandatoryCleared !== undefined ? hud.mandatoryCleared : Math.max(0, hud.total - hud.remaining);
-  const objCountEl = document.getElementById('hud-objectives-count');
-  if (objCountEl) {
-    objCountEl.textContent = `${cleared} / ${hud.total}`;
+  if (hc.objCountEl) {
+    hc.objCountEl.textContent = `${cleared} / ${hud.total}`;
   }
   const pct = hud.total > 0 ? (cleared / hud.total) * 100 : 0;
   gameProgressFill.style.width = `${Math.min(100, Math.round(pct))}%`;
 
-  // Deterministic Level-State Pill (READY / IN_FLIGHT / SETTLING)
-  const statePillEl = document.getElementById('hud-state-pill');
-  if (statePillEl) {
-    statePillEl.classList.remove('state-ready', 'state-flight', 'state-settling');
-    if (hud.state === 'SETTLING' || hud.state === 'EVALUATING') {
-      statePillEl.classList.add('state-settling');
-      statePillEl.textContent = t('stateSettlingLbl');
-    } else if (hud.state === 'IN_FLIGHT') {
-      statePillEl.classList.add('state-flight');
-      statePillEl.textContent = t('stateFlightLbl');
+  // Deterministic Level-State Pill (READY | AIMING | FIRING | PROJECTILE_IN_FLIGHT | SETTLING | OBJECTIVES_EVALUATION)
+  if (hc.statePillEl) {
+    hc.statePillEl.classList.remove('state-ready', 'state-flight', 'state-settling');
+    if (hud.state === 'SETTLING' || hud.state === 'OBJECTIVES_EVALUATION' || hud.state === 'EVALUATING') {
+      hc.statePillEl.classList.add('state-settling');
+      hc.statePillEl.textContent = t('stateSettlingLbl');
+    } else if (hud.state === 'FIRING' || hud.state === 'PROJECTILE_IN_FLIGHT' || hud.state === 'IN_FLIGHT') {
+      hc.statePillEl.classList.add('state-flight');
+      hc.statePillEl.textContent = t('stateFlightLbl');
     } else {
-      statePillEl.classList.add('state-ready');
-      statePillEl.textContent = t('stateReadyLbl');
+      hc.statePillEl.classList.add('state-ready');
+      hc.statePillEl.textContent = t('stateReadyLbl');
     }
   }
 
@@ -495,21 +534,25 @@ function updateGameHud(hud) {
 
   const counts = hud.tacticalCounts || { split: 0, heavy: 0 };
   ['split', 'heavy'].forEach((orb) => {
-    const qtyEl = document.getElementById(`tqty-${orb}`);
+    const qtyEl = hc.tqty[orb];
     const val = counts[orb] || 0;
     if (qtyEl) qtyEl.textContent = String(val);
-    const btn = document.querySelector(`.tactical-chip[data-orb="${orb}"]`);
-    if (btn) btn.classList.toggle('empty', val <= 0);
   });
 
-  document.querySelectorAll('.tactical-chip').forEach((btn) => {
-    const isSel = !hud.activeBooster && !isRapid && btn.dataset.orb === hud.selectedOrb;
+  for (let i = 0; i < hc.tacticalChips.length; i++) {
+    const btn = hc.tacticalChips[i];
+    const orb = btn.dataset.orb;
+    if (orb === 'split' || orb === 'heavy') {
+      btn.classList.toggle('empty', (counts[orb] || 0) <= 0);
+    }
+    const isSel = !hud.activeBooster && !isRapid && orb === hud.selectedOrb;
     btn.classList.toggle('active', isSel);
-  });
+  }
 
-  document.querySelectorAll('.booster-btn').forEach((btn) => {
+  for (let i = 0; i < hc.boosterBtns.length; i++) {
+    const btn = hc.boosterBtns[i];
     btn.classList.toggle('active', btn.dataset.booster === hud.activeBooster || (isRapid && btn.dataset.booster === 'infinity'));
-  });
+  }
 
   if (isRapid) {
     boosterActiveBanner.textContent = t('rapidFireActive', { n: Math.ceil(hud.rapidFireLeft) });
@@ -531,13 +574,17 @@ function updateGameHud(hud) {
 }
 
 function refreshBoosterBadges() {
+  const hc = getHudCache();
   const b = store.state.boosters;
   ['star', 'infinity', 'mega', 'rocket'].forEach((k) => {
-    const el = document.getElementById(`count-${k}`);
+    const el = hc.boosterCounts[k];
     if (el) el.textContent = String(b[k] || 0);
-    const btn = document.querySelector(`.booster-btn[data-booster="${k}"]`);
-    if (btn) btn.classList.toggle('empty', (b[k] || 0) <= 0);
   });
+  for (let i = 0; i < hc.boosterBtns.length; i++) {
+    const btn = hc.boosterBtns[i];
+    const k = btn.dataset.booster;
+    if (k) btn.classList.toggle('empty', (b[k] || 0) <= 0);
+  }
 }
 
 // ==================== LOBBY REFRESH ====================
@@ -2495,13 +2542,13 @@ function bindUIEvents() {
     aimAtNorm: (nx, ny) => {
       if (!engine) return;
       const rect = engine.renderer.domElement.getBoundingClientRect();
-      engine.updateAimFromClient(rect.left + rect.width * nx, rect.top + rect.height * ny);
+      engine.updateAimFromClient(rect.left + rect.width * nx, rect.top + rect.height * ny, true);
       engine.aimGroup.visible = true;
     },
     fireAtNorm: (nx, ny) => {
       if (!engine) return false;
       const rect = engine.renderer.domElement.getBoundingClientRect();
-      engine.updateAimFromClient(rect.left + rect.width * nx, rect.top + rect.height * ny);
+      engine.updateAimFromClient(rect.left + rect.width * nx, rect.top + rect.height * ny, true);
       return engine.tryShoot();
     },
     aimAtWorld: (x, y, z, power = null) => {
@@ -2509,8 +2556,8 @@ function bindUIEvents() {
       if (power !== null) applyPowerRatio(power, true);
       engine.aimLocked = true;
       engine.aimTarget.set(x, y, z);
-      engine.updateCannonOrientation();
-      engine.updateAimArc();
+      engine.updateCannonOrientation(true);
+      engine.updateAimArc(true);
       engine.aimGroup.visible = true;
       return engine.predictedImpact.clone();
     },
@@ -2519,8 +2566,8 @@ function bindUIEvents() {
       if (power !== null) applyPowerRatio(power, false);
       engine.aimLocked = true;
       engine.aimTarget.set(x, y, z);
-      engine.updateCannonOrientation();
-      engine.updateAimArc();
+      engine.updateCannonOrientation(true);
+      engine.updateAimArc(true);
       return engine.tryShoot();
     },
   };

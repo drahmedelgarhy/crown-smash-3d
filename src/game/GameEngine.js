@@ -20,8 +20,15 @@ import {
 } from './PhysicsMaterials.js';
 
 const GRAVITY = WORLD_GRAVITY;
-const SUBSTEP_DT = 1 / 60; // Fixed 60Hz substep + swept CCD -> locked 60 FPS & zero tunneling
+const FIXED_DT = 1 / 60; // Strict fixed 60Hz physics step + pose interpolation
+const SUBSTEP_DT = FIXED_DT;
+const MAX_FRAME_DT = 0.05;
+const MAX_SUBSTEPS_PER_FRAME = 3;
 const CANNON_POS = new THREE.Vector3(0, -0.58, 5.55); // Foreground cannon plinth with clean line-of-sight over full-depth tabletops
+const CANNON_SCALE = 0.65;
+const LOCAL_MUZZLE_Z = -1.28;
+const MUZZLE_WORLD_LEN = Math.abs(LOCAL_MUZZLE_Z) * CANNON_SCALE;
+const RIBBON_POOL_SIZE = 6;
 const GROUP_SOLID = 1;
 const GROUP_PROJECTILE = 2;
 
@@ -37,13 +44,19 @@ export class GameEngine {
     this._aimFrom = new CANNON.Vec3();
     this._aimTo = new CANNON.Vec3();
     this._projVec = new THREE.Vector3();
+    this._tmpVec3A = new THREE.Vector3();
+    this._tmpVec3B = new THREE.Vector3();
+    this._tmpRayVec2 = new THREE.Vector2();
     this.simElapsed = 0;
+    this.physicsAccumulator = 0;
 
     this.running = false;
     this.paused = false;
     this.rafId = null;
     this.lastFrameTime = 0;
     this.elapsed = 0;
+    this._lastResizeW = 0;
+    this._lastResizeH = 0;
 
     this.levelConfig = null;
     this.currentStageWidth = 5.8;
@@ -55,6 +68,9 @@ export class GameEngine {
     this.launchPower = POWER_CONFIG.defaultRatio;
     this.aimInCancelZone = false;
     this.aimBlockedByCover = false;
+    this._aimArcDirty = false;
+    this._hudDirty = false;
+    this._lastBallisticSolution = null;
 
     this.rapidFireTimer = 0;
     this.muzzleFlashTimer = 0;
@@ -86,30 +102,73 @@ export class GameEngine {
     this.staticWalls = [];
     this.staticMeshes = [];
     this.staticBodies = [];
+    this.platformFoundations = [];
+    this._raycastTargetMeshes = [];
+    this._raycastWallMeshes = [];
+    this.ribbonPool = [];
+    this.projectileMeshPool = new Map();
     this.bossGroup = null;
     this.bossWeakpoints = [];
     this.sacredCatTarget = null;
     this.bodiesToRemove = new Set();
 
+    // Pointer tracking preserved across active shot resolution so touch gestures never drop
     this.isPointerDown = false;
+    this.isPointerContactActive = false;
+    this.activePointerId = null;
+    this.pointerDownClientX = 0;
+    this.pointerDownClientY = 0;
+    this.lastPointerClientX = 0;
+    this.lastPointerClientY = 0;
+    this.lastPointerType = 'mouse';
     this.isHovering = false;
     this.aimLocked = false;
     this.aimTarget = new THREE.Vector3(0, 1.35, 0.0);
     this.predictedImpact = new THREE.Vector3(0, 1.35, 0.0);
+
+    // Separated Aiming & Recoil state
     this.cannonYaw = 0;
     this.cannonPitch = 0.22;
+    this.renderedYaw = 0;
+    this.renderedPitch = 0.22;
     this.cannonRecoil = 0;
     this.shakeAmount = 0;
+    this._shakePhase = 0;
 
     this.recentClears = 0;
     this.comboResetTimer = 0;
+
+    this.perfMetrics = {
+      lastPhysicsStepMs: 0,
+      maxPhysicsStepMs: 0,
+      activeDynamicBodies: 0,
+      sleepingDynamicBodies: 0,
+      contactCount: 0,
+    };
 
     this.stateMachine = new LevelStateMachine({
       settleHoldSec: 0.45,
       maxSettleSec: 4.2,
       minFlightSec: 0.18,
-      onStateChange: () => {
-        this.notifyHud();
+      onStateChange: (nextState) => {
+        // Immediate post-settlement aim recovery if player already holds a touch/mouse drag on screen!
+        if (
+          nextState === LEVEL_STATES.READY &&
+          this.isPointerContactActive &&
+          !this.paused &&
+          !this.outcome &&
+          this.stateMachine.canAimOrShoot()
+        ) {
+          this.isPointerDown = true;
+          this.aimInCancelZone = false;
+          this.stateMachine.beginAiming();
+          this.updateAimFromClient(this.lastPointerClientX, this.lastPointerClientY, true);
+          this.aimGroup.visible = true;
+          if (this.callbacks.onAimStateChange) {
+            this.callbacks.onAimStateChange({ aiming: true, inCancelZone: false, power: this.launchPower });
+          }
+        }
+        this.notifyHud(nextState === LEVEL_STATES.READY || nextState === LEVEL_STATES.WON || nextState === LEVEL_STATES.LOST);
       },
       onWin: (winSummary) => {
         this._handleDeterministicVictory(winSummary);
@@ -125,15 +184,40 @@ export class GameEngine {
     this.initEvents();
   }
 
+  _detectLowTierRenderer() {
+    try {
+      const probe = document.createElement('canvas');
+      probe.width = 1;
+      probe.height = 1;
+      const gl = probe.getContext('webgl2') || probe.getContext('webgl');
+      if (!gl) return true;
+      const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+      const rendererStr = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || '') : String(gl.getParameter(gl.RENDERER) || '');
+      const loseExt = gl.getExtension('WEBGL_lose_context');
+      if (loseExt) loseExt.loseContext();
+      if (/SwiftShader|llvmpipe|Software|Basic Render|Mali-4/i.test(rendererStr)) {
+        return true;
+      }
+      if (typeof navigator !== 'undefined' && navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2) {
+        return true;
+      }
+    } catch {
+      // Ignore probe errors
+    }
+    return false;
+  }
+
   initRenderer() {
+    this.isLowTierGpu = this._detectLowTierRenderer();
+    this.qualityTier = this.isLowTierGpu ? 'low' : 'high';
     this.renderer = new THREE.WebGLRenderer({
-      antialias: true,
+      antialias: !this.isLowTierGpu,
       alpha: true,
       powerPreference: 'high-performance',
     });
-    // Capped at 1.25x DPR & zero real-time shadowMap pass -> silky 60 FPS even on budget phones!
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    const maxDpr = this.isLowTierGpu ? 1.0 : 1.25;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
+    this.renderer.toneMapping = this.isLowTierGpu ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.13;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.shadowMap.enabled = false;
@@ -173,7 +257,7 @@ export class GameEngine {
     this.raycaster = new THREE.Raycaster();
     this.targetPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -0.05);
 
-    this.handleResize();
+    this.handleResize(true);
   }
 
   buildCannonMesh(skinId = 'giza', upgradeLevel = this.cannonLevel || 1) {
@@ -184,13 +268,34 @@ export class GameEngine {
     }
     const cannon = this.assets.createRoyalCannonGroup(skinId, upgradeLevel);
     this.cannonRoot = cannon.root;
-    this.cannonPivot = cannon.barrelPivot;
+    this.cannonYawPivot = cannon.yawPivot;
+    this.cannonPitchPivot = cannon.pitchPivot;
+    this.cannonRecoilGroup = cannon.recoilGroup;
+    // Backward-compatible alias pointing to elevation trunnion
+    this.cannonPivot = cannon.pitchPivot;
     this.muzzleFlash = cannon.muzzleFlash;
 
-    // Centered standalone evolving 3D Royal Cannon (compact Royal Smash toy proportion + 4-tier evolution!)
     this.cannonRoot.position.copy(CANNON_POS);
-    this.cannonRoot.scale.setScalar(0.65);
+    this.cannonRoot.scale.setScalar(CANNON_SCALE);
+    this._applyCannonTransforms();
     this.scene.add(this.cannonRoot);
+  }
+
+  _applyCannonTransforms() {
+    if (this.cannonYawPivot) {
+      this.cannonYawPivot.rotation.set(0, this.renderedYaw, 0);
+    }
+    if (this.cannonPitchPivot) {
+      this.cannonPitchPivot.rotation.set(this.renderedPitch, 0, 0);
+    }
+    if (this.cannonRecoilGroup) {
+      this.cannonRecoilGroup.position.set(0, 0, this.cannonRecoil);
+      this.cannonRecoilGroup.scale.set(
+        1 + this.cannonRecoil * 0.24,
+        1 + this.cannonRecoil * 0.24,
+        1 - this.cannonRecoil * 0.3
+      );
+    }
   }
 
   setCannonSkin(skinId) {
@@ -255,10 +360,59 @@ export class GameEngine {
     }
 
     this.scene.add(this.aimGroup);
+
+    // Pre-allocate pooled trail ribbons (zero per-shot BufferGeometry/Material allocation or shader disposal!)
+    const segs = 10;
+    const baseIndices = [];
+    for (let i = 0; i < segs - 1; i++) {
+      const a = i * 2;
+      const b = i * 2 + 1;
+      const c = (i + 1) * 2;
+      const d = (i + 1) * 2 + 1;
+      baseIndices.push(a, b, c, b, d, c);
+    }
+    this.ribbonPool = [];
+    for (let r = 0; r < RIBBON_POOL_SIZE; r++) {
+      const positions = new Float32Array(segs * 2 * 3);
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      geo.setIndex(baseIndices);
+      const mat = new THREE.MeshBasicMaterial({
+        color: 0xffdf4d,
+        transparent: true,
+        opacity: 0.48,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.frustumCulled = false;
+      mesh.visible = false;
+      this.scene.add(mesh);
+      const history = Array.from({ length: segs }, () => new THREE.Vector3());
+      this.ribbonPool.push({
+        inUse: false,
+        mesh,
+        mat,
+        geo,
+        history,
+        historyCount: 0,
+        segs,
+        width: 0.1,
+      });
+    }
+  }
+
+  _isClientInCancelZone(clientX, clientY, rect) {
+    if (!this.isPointerDown || rect.height <= 0 || rect.width <= 0) return false;
+    const draggedDownward = clientY - this.pointerDownClientY > 18 || this.pointerDownClientY < rect.bottom - 54;
+    if (!draggedDownward) return false;
+    const inBottomStrip = clientY >= rect.bottom - 46;
+    const inCenterSpan = Math.abs(clientX - (rect.left + rect.width * 0.5)) <= rect.width * 0.36;
+    return inBottomStrip && inCenterSpan;
   }
 
   initEvents() {
-    this._onResize = () => this.handleResize();
+    this._onResize = () => this.handleResize(false);
     window.addEventListener('resize', this._onResize);
 
     const dom = this.renderer.domElement;
@@ -266,6 +420,23 @@ export class GameEngine {
       if (!this.running || this.paused || this.outcome) return;
       if (e.button !== undefined && e.button !== 0) return;
       sound.unlock();
+
+      // Always track pointer contact so gestures started just before settlement finishes recover seamlessly
+      this.isPointerContactActive = true;
+      this.activePointerId = e.pointerId !== undefined ? e.pointerId : null;
+      this.pointerDownClientX = e.clientX;
+      this.pointerDownClientY = e.clientY;
+      this.lastPointerClientX = e.clientX;
+      this.lastPointerClientY = e.clientY;
+      this.lastPointerType = e.pointerType || 'mouse';
+
+      try {
+        if (e.pointerId !== undefined && typeof dom.setPointerCapture === 'function') {
+          dom.setPointerCapture(e.pointerId);
+        }
+      } catch {
+        // Synthetic PointerEvents in unit/E2E harnesses may not register an active OS pointerId
+      }
 
       // Interactive Split Orb: tapping mid-air splits it into 3 precision mini-orbs!
       const flyingSplit = this.projectiles.find(
@@ -276,12 +447,14 @@ export class GameEngine {
         return;
       }
 
-      if (!this.stateMachine.canAimOrShoot() && this.rapidFireTimer <= 0) return;
+      if (!this.stateMachine.canAimOrShoot() && this.rapidFireTimer <= 0) {
+        return;
+      }
 
       this.isPointerDown = true;
       this.aimInCancelZone = false;
       this.stateMachine.beginAiming();
-      this.updateAimFromClient(e.clientX, e.clientY);
+      this.updateAimFromClient(e.clientX, e.clientY, true);
       this.aimGroup.visible = true;
       if (this.callbacks.onAimStateChange) {
         this.callbacks.onAimStateChange({ aiming: true, inCancelZone: false, power: this.launchPower });
@@ -289,9 +462,25 @@ export class GameEngine {
     };
 
     this._onPointerMove = (e) => {
+      if (this.activePointerId !== null && e.pointerId !== undefined && e.pointerId !== this.activePointerId && this.isPointerContactActive) {
+        return;
+      }
+      this.lastPointerClientX = e.clientX;
+      this.lastPointerClientY = e.clientY;
+      if (e.pointerType) this.lastPointerType = e.pointerType;
+
       if (!this.running || this.paused || this.outcome) return;
+
+      // Seamless recovery if touch began during SETTLING and state is now READY
+      if (this.isPointerContactActive && !this.isPointerDown && (this.stateMachine.canAimOrShoot() || this.rapidFireTimer > 0)) {
+        this.isPointerDown = true;
+        this.aimInCancelZone = false;
+        this.stateMachine.beginAiming();
+      }
+
       if (this.isPointerDown) {
-        this.updateAimFromClient(e.clientX, e.clientY);
+        if (!this.stateMachine.canRotateCannon() && this.rapidFireTimer <= 0) return;
+        this.updateAimFromClient(e.clientX, e.clientY, false);
         this.aimGroup.visible = true;
         if (this.callbacks.onAimStateChange) {
           this.callbacks.onAimStateChange({
@@ -301,15 +490,29 @@ export class GameEngine {
           });
         }
       } else if (e.pointerType === 'mouse' && (this.stateMachine.canAimOrShoot() || this.rapidFireTimer > 0)) {
-        this.updateAimFromClient(e.clientX, e.clientY);
+        this.updateAimFromClient(e.clientX, e.clientY, false);
         this.aimGroup.visible = true;
       }
     };
 
     this._onPointerUp = (e) => {
+      if (this.activePointerId !== null && e.pointerId !== undefined && e.pointerId !== this.activePointerId) {
+        return;
+      }
+      try {
+        if (e.pointerId !== undefined && typeof dom.releasePointerCapture === 'function' && dom.hasPointerCapture?.(e.pointerId)) {
+          dom.releasePointerCapture(e.pointerId);
+        }
+      } catch {
+        // Ignore synthetic release
+      }
+
+      this.isPointerContactActive = false;
+      this.activePointerId = null;
+
       if (!this.isPointerDown) return;
-      const rect = this.renderer.domElement.getBoundingClientRect();
-      const canceledOnRelease = this.aimInCancelZone || (rect.height > 0 && e.clientY >= rect.bottom - 56);
+      const rect = dom.getBoundingClientRect();
+      const canceledOnRelease = this.aimInCancelZone || this._isClientInCancelZone(e.clientX, e.clientY, rect);
       this.isPointerDown = false;
       this.aimInCancelZone = false;
       if (e.pointerType !== 'mouse') this.aimGroup.visible = false;
@@ -323,7 +526,8 @@ export class GameEngine {
         this.stateMachine.cancelAiming();
         return;
       }
-      this.updateAimFromClient(e.clientX, e.clientY);
+      if (!this.stateMachine.canAimOrShoot() && this.rapidFireTimer <= 0) return;
+      this.updateAimFromClient(e.clientX, e.clientY, true);
       this.tryShoot();
     };
 
@@ -332,6 +536,8 @@ export class GameEngine {
     };
 
     this._onPointerCancel = () => {
+      this.isPointerContactActive = false;
+      this.activePointerId = null;
       this.isPointerDown = false;
       this.aimInCancelZone = false;
       this.aimGroup.visible = false;
@@ -355,7 +561,7 @@ export class GameEngine {
       } else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') {
         e.preventDefault();
         this.setLaunchPower(this.launchPower - 0.05);
-      } else if (e.key === 'Escape' && this.isPointerDown) {
+      } else if (e.key === 'Escape' && (this.isPointerDown || this.isPointerContactActive)) {
         this._onPointerCancel();
       }
     };
@@ -373,9 +579,11 @@ export class GameEngine {
     const clamped = clampPowerRatio(ratio);
     if (Math.abs(clamped - this.launchPower) < 1e-4) return this.launchPower;
     this.launchPower = clamped;
-    this.updateCannonOrientation();
-    this.updateAimArc();
-    this.notifyHud();
+    if (this.stateMachine.canRotateCannon() || this.rapidFireTimer > 0) {
+      this.updateCannonOrientation();
+      this.updateAimArc(true);
+    }
+    this.notifyHud(true);
     return this.launchPower;
   }
 
@@ -383,10 +591,13 @@ export class GameEngine {
     return this.launchPower;
   }
 
-  handleResize() {
+  handleResize(force = false) {
     const w = this.container.clientWidth || window.innerWidth;
     const h = this.container.clientHeight || window.innerHeight;
     if (w <= 0 || h <= 0) return;
+    if (!force && w === this._lastResizeW && h === this._lastResizeH) return;
+    this._lastResizeW = w;
+    this._lastResizeH = h;
 
     this.renderer.setSize(w, h, false);
     const aspect = w / h;
@@ -536,12 +747,7 @@ export class GameEngine {
     this._clearPendingTimers();
     this.targets.forEach((t) => this.scene.remove(t.mesh));
     this.projectiles.forEach((p) => {
-      this.scene.remove(p.mesh);
-      if (p.ribbon) {
-        this.scene.remove(p.ribbon);
-        p.ribbon.geometry.dispose();
-        p.ribbon.material.dispose();
-      }
+      this._releaseProjectileVisuals(p);
     });
     this.obstacles.forEach((o) => this.scene.remove(o.mesh));
     this.movingTables.forEach((mt) => this.scene.remove(mt.mesh));
@@ -569,13 +775,185 @@ export class GameEngine {
     this.staticWalls = [];
     this.staticMeshes = [];
     this.staticBodies = [];
+    this.platformFoundations = [];
+    this._raycastTargetMeshes = [];
+    this._raycastWallMeshes = [];
     this.bossWeakpoints = [];
     this.sacredCatTarget = null;
     this.bodiesToRemove.clear();
     this.particles.clear();
     this.aimGroup.visible = false;
     this.isPointerDown = false;
+    this.isPointerContactActive = false;
+    this.activePointerId = null;
     this.aimInCancelZone = false;
+    this.shakeAmount = 0;
+    if (this.callbacks.onScreenShake) {
+      this.callbacks.onScreenShake(0, 0);
+    }
+  }
+
+  _rebuildAimRaycastTargets() {
+    const tList = [];
+    for (let i = 0; i < this.portals.length; i++) {
+      tList.push(this.portals[i].entryMesh);
+    }
+    for (let i = 0; i < this.bossWeakpoints.length; i++) {
+      const wp = this.bossWeakpoints[i];
+      if (!wp.destroyed) tList.push(wp.mesh);
+    }
+    for (let i = 0; i < this.targets.length; i++) {
+      const t = this.targets[i];
+      if (!t.removed && !t.cleared) tList.push(t.mesh);
+    }
+    this._raycastTargetMeshes = tList;
+
+    const wList = [];
+    for (let i = 0; i < this.staticWalls.length; i++) {
+      wList.push(this.staticWalls[i].mesh);
+    }
+    if (this.bossGroup && this.bossGroup.visible) {
+      wList.push(this.bossGroup);
+    }
+    this._raycastWallMeshes = wList;
+  }
+
+  _acquireProjectileMesh(mode, radius) {
+    const key = `${mode}_${radius.toFixed(2)}`;
+    let bucket = this.projectileMeshPool.get(key);
+    if (!bucket) {
+      bucket = [];
+      this.projectileMeshPool.set(key, bucket);
+    }
+    for (let i = 0; i < bucket.length; i++) {
+      if (!bucket[i].inUse) {
+        bucket[i].inUse = true;
+        bucket[i].mesh.visible = true;
+        return bucket[i];
+      }
+    }
+    const mesh = this.assets.createProjectileMesh(mode, radius);
+    mesh.frustumCulled = false;
+    this.scene.add(mesh);
+    const slot = { inUse: true, mesh, key };
+    bucket.push(slot);
+    return slot;
+  }
+
+  _acquireRibbonSlot(colorHex, width = 0.11) {
+    let slot = null;
+    for (let i = 0; i < this.ribbonPool.length; i++) {
+      if (!this.ribbonPool[i].inUse) {
+        slot = this.ribbonPool[i];
+        break;
+      }
+    }
+    if (!slot && this.ribbonPool.length > 0) {
+      slot = this.ribbonPool[0];
+    }
+    if (!slot) return null;
+    slot.inUse = true;
+    slot.width = width;
+    slot.historyCount = 0;
+    slot.mat.color.setHex(colorHex);
+    slot.mesh.visible = true;
+    return slot;
+  }
+
+  _releaseProjectileVisuals(p) {
+    if (!p) return;
+    if (p.meshSlot) {
+      p.meshSlot.inUse = false;
+      p.meshSlot.mesh.visible = false;
+    } else if (p.mesh) {
+      this.scene.remove(p.mesh);
+    }
+    if (p.ribbonData) {
+      p.ribbonData.inUse = false;
+      p.ribbonData.mesh.visible = false;
+      p.ribbonData.historyCount = 0;
+    }
+  }
+
+  /**
+   * Pre-uploads projectile/cracked/particle textures to VRAM and compiles all WebGL GLSL shader
+   * programs upfront during loadLevel() so firing & explosions never stall the render loop.
+   */
+  _prewarmLevelResources() {
+    if (!this.renderer) return;
+    const initTex = (tex) => {
+      if (tex && typeof this.renderer.initTexture === 'function') {
+        this.renderer.initTexture(tex);
+      }
+    };
+
+    // Pre-generate & upload projectile core textures and cracked block textures
+    ['sniper', 'heavy', 'split', 'mega', 'star', 'ricochet'].forEach((m) => {
+      initTex(this.assets.getPharaohOrbCoreTexture(m));
+    });
+    initTex(this.assets.getAcaciaWoodTexture(false));
+    initTex(this.assets.getAcaciaWoodTexture(true));
+    initTex(this.assets.getPharaohStoneTexture(false));
+    initTex(this.assets.getPharaohStoneTexture(true));
+
+    // Pre-allocate 1 sniper orb slot & 1 rocket slot in camera frustum at sub-pixel scale
+    const sniperSlot = this._acquireProjectileMesh('sniper', 0.21);
+    sniperSlot.mesh.position.set(0, 1.2, -3.5);
+    sniperSlot.mesh.scale.setScalar(0.001);
+
+    const rocketSlot = this._acquireProjectileMesh('rocket', 0.21);
+    rocketSlot.mesh.position.set(0, 1.2, -3.5);
+    rocketSlot.mesh.scale.setScalar(0.001);
+
+    const ribbonSample = this.ribbonPool[0];
+    if (ribbonSample) {
+      this.updateTrailRibbon(ribbonSample, new THREE.Vector3(0, 1.2, -3.5));
+      ribbonSample.mesh.visible = true;
+    }
+
+    const prevAimVis = this.aimGroup.visible;
+    const prevFlashVis = this.muzzleFlash ? this.muzzleFlash.visible : false;
+    const prevFlashScale = this.muzzleFlash ? this.muzzleFlash.scale.clone() : null;
+    this.aimGroup.visible = true;
+    this.reticleMesh.position.set(0, 1.2, -3.5);
+    this.reticleMesh.scale.setScalar(0.001);
+    for (let i = 0; i < this.arcDots.length; i++) {
+      this.arcDots[i].position.set(0, 1.2, -3.5);
+      this.arcDots[i].visible = true;
+    }
+    if (this.muzzleFlash) {
+      this.muzzleFlash.visible = true;
+      this.muzzleFlash.scale.setScalar(0.001);
+    }
+
+    const restoreParticles = this.particles.prepareForPrewarm(this.renderer);
+
+    if (typeof this.renderer.compile === 'function') {
+      this.renderer.compile(this.scene, this.camera);
+    }
+    // Execute 1 real draw pass so ANGLE/Vulkan/OpenGL ES builds all blend-state PSOs and uploads all VBOs upfront!
+    this.renderer.render(this.scene, this.camera);
+
+    restoreParticles();
+    sniperSlot.inUse = false;
+    sniperSlot.mesh.visible = false;
+    sniperSlot.mesh.scale.setScalar(1);
+    rocketSlot.inUse = false;
+    rocketSlot.mesh.visible = false;
+    rocketSlot.mesh.scale.setScalar(1);
+    if (ribbonSample && !ribbonSample.inUse) {
+      ribbonSample.mesh.visible = false;
+      ribbonSample.historyCount = 0;
+    }
+    this.reticleMesh.scale.setScalar(1);
+    this.aimGroup.visible = prevAimVis;
+    if (this.muzzleFlash) {
+      this.muzzleFlash.visible = prevFlashVis;
+      if (prevFlashScale) this.muzzleFlash.scale.copy(prevFlashScale);
+    }
+
+    // Present clean initial level frame
+    this.renderer.render(this.scene, this.camera);
   }
 
   loadLevel(levelNum) {
@@ -588,8 +966,7 @@ export class GameEngine {
     let maxHalfExtent = this.currentStageWidth * 0.5;
     if (cfg.tables && cfg.tables.length > 0) {
       for (const tbl of cfg.tables) {
-        const swing = tbl.motion && tbl.motion.rangeX ? tbl.motion.rangeX : 0;
-        const ext = Math.abs(tbl.x || 0) + (tbl.width || 5.2) * 0.5 + swing;
+        const ext = Math.abs(tbl.x || 0) + (tbl.width || 5.2) * 0.5;
         if (ext > maxHalfExtent) maxHalfExtent = ext;
       }
     }
@@ -611,12 +988,17 @@ export class GameEngine {
     this.failReason = null;
     this.slowMoTimer = 0;
     this.hitStopTimer = 0;
+    this.fireCooldown = 0;
     this.elapsed = 0;
     this.simElapsed = 0;
+    this.physicsAccumulator = 0;
     this.recentClears = 0;
     this.paused = false;
+    this.cannonRecoil = 0;
+    this.perfMetrics.lastPhysicsStepMs = 0;
+    this.perfMetrics.maxPhysicsStepMs = 0;
 
-    this.handleResize();
+    this.handleResize(true);
 
     if (cfg.theme === 'karnak') {
       this.sunLight.color.setHex(0xffe0ad);
@@ -638,63 +1020,62 @@ export class GameEngine {
       this.hemiLight.intensity = 1.08;
     }
 
-    // 1. Static OR Dynamic Moving Stages — FULL visual support collider (no razor-thin 0.64m physics ledge!)
+    // 1. Strictly STATIC Supporting Platform Foundations — immovable under all impacts and radial explosions!
     (cfg.tables || []).forEach((tb) => {
       const thickness = 0.26;
-      const isMoving = Boolean(tb.motion);
-      const mesh = this.assets.createWoodenTableGroup(tb.width, tb.depth, thickness, tb.doubleDeck, isMoving, tb.tableTheme || 'wood');
+      const mesh = this.assets.createWoodenTableGroup(tb.width, tb.depth, thickness, tb.doubleDeck, false, tb.tableTheme || 'wood');
       mesh.position.set(tb.x, tb.y, tb.z);
+      mesh.updateMatrixWorld(true);
       this.scene.add(mesh);
 
       const deckH = tb.doubleDeck ? thickness * 1.9 : thickness;
       const physDepth = Math.max(0.85, tb.depth * 0.94);
       const body = new CANNON.Body({
         mass: 0,
-        type: isMoving ? CANNON.Body.KINEMATIC : CANNON.Body.STATIC,
+        type: CANNON.Body.STATIC,
         material: this.matTable,
         collisionFilterGroup: GROUP_SOLID,
         collisionFilterMask: GROUP_SOLID | GROUP_PROJECTILE,
         shape: new CANNON.Box(new CANNON.Vec3((tb.width * 0.96) / 2, deckH / 2, physDepth / 2)),
         position: new CANNON.Vec3(tb.x, tb.y - deckH / 2, tb.z),
       });
-      body.userData = { type: 'table' };
+      body.velocity.set(0, 0, 0);
+      body.angularVelocity.set(0, 0, 0);
+      body.updateAABB();
+      body.userData = { type: 'table', isFoundation: true };
       this.world.addBody(body);
 
       const pedBody = new CANNON.Body({
         mass: 0,
-        type: isMoving ? CANNON.Body.KINEMATIC : CANNON.Body.STATIC,
+        type: CANNON.Body.STATIC,
         material: this.matWall,
         collisionFilterGroup: 4,
         collisionFilterMask: GROUP_SOLID,
         shape: new CANNON.Cylinder(0.25, 0.5, 2.22, 12),
         position: new CANNON.Vec3(tb.x, tb.y - deckH - 1.11, tb.z),
       });
-      pedBody.userData = { type: 'pedestal' };
+      pedBody.velocity.set(0, 0, 0);
+      pedBody.angularVelocity.set(0, 0, 0);
+      pedBody.updateAABB();
+      pedBody.userData = { type: 'pedestal', isFoundation: true };
       this.world.addBody(pedBody);
 
-      if (isMoving) {
-        this.movingTables.push({
-          cfg: tb,
-          motion: tb.motion,
-          deckH,
-          mesh,
-          body,
-          pedBody,
-          baseX: tb.x,
-          baseY: tb.y,
-          baseZ: tb.z,
-          currX: tb.x,
-          currY: tb.y,
-          minX: tb.x - tb.width / 2 - 0.3,
-          maxX: tb.x + tb.width / 2 + 0.3,
-        });
-      } else {
-        this.staticMeshes.push(mesh);
-        this.staticBodies.push(body, pedBody);
-      }
+      this.staticMeshes.push(mesh);
+      this.staticBodies.push(body, pedBody);
+      this.platformFoundations.push({
+        mesh,
+        body,
+        pedBody,
+        initialBodyPos: body.position.clone(),
+        initialBodyQuat: body.quaternion.clone(),
+        initialPedPos: pedBody.position.clone(),
+        initialPedQuat: pedBody.quaternion.clone(),
+        initialMeshPos: mesh.position.clone(),
+        initialMeshQuat: mesh.quaternion.clone(),
+      });
     });
 
-    // 2. Indestructible Carved Granite Guard Walls
+    // 2. Indestructible Carved Granite Guard Walls (STATIC)
     (cfg.staticWalls || []).forEach((sw) => {
       const mesh = this.assets.createStaticWallMesh(sw.w, sw.h, sw.d);
       mesh.position.set(sw.x, sw.y, sw.z);
@@ -704,6 +1085,7 @@ export class GameEngine {
       const solidD = Math.max(sw.d, 0.46);
       const body = new CANNON.Body({
         mass: 0,
+        type: CANNON.Body.STATIC,
         material: this.matWall,
         collisionFilterGroup: GROUP_SOLID,
         collisionFilterMask: GROUP_SOLID | GROUP_PROJECTILE,
@@ -711,12 +1093,13 @@ export class GameEngine {
         position: new CANNON.Vec3(sw.x, sw.y, sw.z),
       });
       if (sw.rotY) body.quaternion.setFromAxisAngle(new CANNON.Vec3(0, 1, 0), sw.rotY);
-      body.userData = { type: 'wall' };
+      body.updateAABB();
+      body.userData = { type: 'wall', isFoundation: true };
       this.world.addBody(body);
       this.staticWalls.push({ mesh, body });
     });
 
-    // 3. Seesaws + Solid Fulcrum Pedestal Collider
+    // 3. Legacy Seesaw Config Guard: convert any seesaw foundation into a STATIC lintel deck so foundations never swing
     (cfg.seesaws || []).forEach((ss) => {
       const fulcrumMesh = this.assets.createSeesawFulcrumMesh();
       fulcrumMesh.position.set(ss.x, ss.y - 0.45, ss.z);
@@ -726,48 +1109,31 @@ export class GameEngine {
       plankMesh.position.set(ss.x, ss.y, ss.z);
       this.scene.add(plankMesh);
 
-      const pivotBody = new CANNON.Body({
-        mass: 0,
-        collisionFilterGroup: GROUP_SOLID,
-        collisionFilterMask: 0,
-        position: new CANNON.Vec3(ss.x, ss.y, ss.z),
-      });
-      this.world.addBody(pivotBody);
-
-      const fulcrumBody = new CANNON.Body({
-        mass: 0,
-        material: this.matWall,
-        collisionFilterGroup: GROUP_SOLID,
-        collisionFilterMask: GROUP_PROJECTILE,
-        shape: new CANNON.Cylinder(0.46, 0.78, 2.75, 12),
-        position: new CANNON.Vec3(ss.x, ss.y - 1.95, ss.z),
-      });
-      fulcrumBody.userData = { type: 'wall' };
-      this.world.addBody(fulcrumBody);
-      this.staticBodies.push(fulcrumBody);
-
       const plankBody = new CANNON.Body({
-        mass: 7.5,
+        mass: 0,
+        type: CANNON.Body.STATIC,
         material: this.matTable,
         collisionFilterGroup: GROUP_SOLID,
         collisionFilterMask: GROUP_SOLID | GROUP_PROJECTILE,
         shape: new CANNON.Box(new CANNON.Vec3(ss.length / 2, ss.thickness / 2, ss.depth / 2)),
         position: new CANNON.Vec3(ss.x, ss.y, ss.z),
-        angularDamping: 0.42,
-        linearDamping: 0.1,
       });
-      plankBody.userData = { type: 'table' };
+      plankBody.updateAABB();
+      plankBody.userData = { type: 'table', isFoundation: true };
       this.world.addBody(plankBody);
-
-      const hinge = new CANNON.HingeConstraint(pivotBody, plankBody, {
-        pivotA: new CANNON.Vec3(0, 0, 0),
-        axisA: new CANNON.Vec3(0, 0, 1),
-        pivotB: new CANNON.Vec3(0, 0, 0),
-        axisB: new CANNON.Vec3(0, 0, 1),
+      this.staticMeshes.push(plankMesh, fulcrumMesh);
+      this.staticBodies.push(plankBody);
+      this.platformFoundations.push({
+        mesh: plankMesh,
+        body: plankBody,
+        pedBody: plankBody,
+        initialBodyPos: plankBody.position.clone(),
+        initialBodyQuat: plankBody.quaternion.clone(),
+        initialPedPos: plankBody.position.clone(),
+        initialPedQuat: plankBody.quaternion.clone(),
+        initialMeshPos: plankMesh.position.clone(),
+        initialMeshQuat: plankMesh.quaternion.clone(),
       });
-      this.world.addConstraint(hinge);
-      plankBody.sleep();
-      this.seesaws.push({ plankMesh, fulcrumMesh, plankBody, pivotBody });
     });
 
     // 4. Ankh Magic Portals
@@ -798,6 +1164,7 @@ export class GameEngine {
 
       const statueBody = new CANNON.Body({
         mass: 0,
+        type: CANNON.Body.STATIC,
         material: this.matWall,
         collisionFilterGroup: GROUP_SOLID,
         collisionFilterMask: GROUP_SOLID | GROUP_PROJECTILE,
@@ -808,19 +1175,22 @@ export class GameEngine {
       statueBody.addShape(new CANNON.Sphere(0.54), new CANNON.Vec3(-1.48, 2.48, 0.05));
       statueBody.addShape(new CANNON.Sphere(0.54), new CANNON.Vec3(1.48, 2.48, 0.05));
       statueBody.addShape(new CANNON.Box(new CANNON.Vec3(1.04, 0.68, 0.82)), new CANNON.Vec3(0, 3.45, -0.02));
-      statueBody.userData = { type: 'wall' };
+      statueBody.updateAABB();
+      statueBody.userData = { type: 'wall', isFoundation: true };
       this.world.addBody(statueBody);
       this.staticBodies.push(statueBody);
 
       this.bossWeakpoints = weakpoints.map((wp, idx) => {
         const body = new CANNON.Body({
           mass: 0,
+          type: CANNON.Body.STATIC,
           material: this.matStone,
           collisionFilterGroup: GROUP_SOLID,
           collisionFilterMask: GROUP_SOLID | GROUP_PROJECTILE,
           shape: new CANNON.Sphere(0.5),
           position: new CANNON.Vec3(wp.pos.x, wp.pos.y, wp.pos.z),
         });
+        body.updateAABB();
         const entry = {
           id: idx,
           mesh: wp.mesh,
@@ -854,6 +1224,18 @@ export class GameEngine {
     // 6. Dynamic Obstacles
     (cfg.obstacles || []).forEach((obs) => this.spawnObstacle(obs));
 
+    this._rebuildAimRaycastTargets();
+
+    // Reset default forward aim and snap cannon pivots cleanly before first render
+    this.aimLocked = false;
+    this.aimTarget.set(0, 1.35, 0.0);
+    this.updateCannonOrientation(true);
+    this.updateAimArc(true);
+    this.aimGroup.visible = false;
+
+    // Pre-compile all particle, projectile, and ribbon shaders upfront so Shot 1 has ZERO stall
+    this._prewarmLevelResources();
+
     // 7. Reset & arm deterministic LevelStateMachine
     this.stateMachine.reset({
       levelId: cfg.id,
@@ -863,7 +1245,7 @@ export class GameEngine {
     });
     this.stateMachine.markLoaded();
 
-    this.notifyHud();
+    this.notifyHud(true);
     this.start();
   }
 
@@ -1055,7 +1437,9 @@ export class GameEngine {
       isMissionTarget,
       mesh,
       body,
-      homeTable,
+      prevPos: new THREE.Vector3(p.x, p.y, p.z),
+      prevQuat: new THREE.Quaternion(0, 0, 0, 1),
+      homeTable: null,
       hitByPlayer: false,
       cleared: false,
       removed: false,
@@ -1076,9 +1460,13 @@ export class GameEngine {
 
     body.addEventListener('collide', (ev) => {
       if (target.removed) return;
-      const relVel = Math.abs(ev.contact.getImpactVelocityAlongNormal());
       const otherData = ev.body.userData;
       const isProjectile = Boolean(otherData && otherData.type === 'projectile');
+      // Skip duplicate impact processing if swept CCD already resolved this projectile contact on the current substep
+      if (isProjectile && otherData.proj && otherData.proj._ccdHandledStep === this.simElapsed) {
+        return;
+      }
+      const relVel = Math.abs(ev.contact.getImpactVelocityAlongNormal());
       const isObstacle = Boolean(otherData && otherData.type === 'obstacle');
 
       if (isProjectile || isObstacle) {
@@ -1228,15 +1616,21 @@ export class GameEngine {
     if (orbType !== 'sniper' && (this.tacticalCounts[orbType] || 0) <= 0) return false;
     this.selectedOrb = orbType;
     this.activeBooster = null;
-    this.updateAimArc();
-    this.notifyHud();
+    if (this.stateMachine.canRotateCannon() || this.rapidFireTimer > 0) {
+      this.updateCannonOrientation();
+      this.updateAimArc(true);
+    }
+    this.notifyHud(true);
     return true;
   }
 
   setBooster(type) {
     this.activeBooster = this.activeBooster === type ? null : type;
-    this.updateAimArc();
-    this.notifyHud();
+    if (this.stateMachine.canRotateCannon() || this.rapidFireTimer > 0) {
+      this.updateCannonOrientation();
+      this.updateAimArc(true);
+    }
+    this.notifyHud(true);
   }
 
   addBonusBalls(count) {
@@ -1249,7 +1643,7 @@ export class GameEngine {
     this.ballsLeft = this.stateMachine.shotsRemaining;
     this.outcome = null;
     this.failReason = null;
-    this.notifyHud();
+    this.notifyHud(true);
     return true;
   }
 
@@ -1257,82 +1651,81 @@ export class GameEngine {
     this.skillBonusCoins += coins;
   }
 
-  // ==================== RESPONSIVE TOUCH/MOUSE AIMING + ADJUSTABLE LAUNCH POWER BALLISTICS ====================
-  updateAimFromClient(clientX, clientY) {
+  // ==================== RESPONSIVE TOUCH/MOUSE AIMING + ANALYTICAL BALLISTICS ====================
+  updateAimFromClient(clientX, clientY, immediateArc = false) {
+    if (!this.stateMachine.canRotateCannon() && this.rapidFireTimer <= 0) return;
+
     const rect = this.renderer.domElement.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return;
 
-    // Bottom 56px of canvas acts as a touch-friendly Cancel Aim zone while dragging
-    this.aimInCancelZone = this.isPointerDown && clientY >= rect.bottom - 56;
+    this.aimInCancelZone = this._isClientInCancelZone(clientX, clientY, rect);
 
     const ndcX = ((clientX - rect.left) / rect.width) * 2 - 1;
     const ndcY = -((clientY - rect.top) / rect.height) * 2 + 1;
 
-    this.raycaster.setFromCamera(new THREE.Vector2(ndcX, ndcY), this.camera);
+    this._tmpRayVec2.set(ndcX, ndcY);
+    this.raycaster.setFromCamera(this._tmpRayVec2, this.camera);
 
-    const targetMeshes = [
-      ...this.portals.map((pt) => pt.entryMesh),
-      ...this.bossWeakpoints.filter((w) => !w.destroyed).map((w) => w.mesh),
-      ...this.targets.filter((t) => !t.removed && !t.cleared).map((t) => t.mesh),
-    ];
-    const targetHits = this.raycaster.intersectObjects(targetMeshes, true);
-
-    if (targetHits.length > 0) {
-      this.aimLocked = true;
-      this.aimTarget.copy(targetHits[0].point).addScaledVector(this.raycaster.ray.direction, 0.12);
-    } else {
-      this.aimLocked = false;
-      const wallMeshes = this.staticWalls.map((sw) => sw.mesh);
-      if (this.bossGroup && this.bossGroup.visible) wallMeshes.push(this.bossGroup);
-      const wallHits = wallMeshes.length > 0 ? this.raycaster.intersectObjects(wallMeshes, true) : [];
-      if (wallHits.length > 0) {
-        this.aimTarget.copy(wallHits[0].point);
-      } else {
-        const hitPlane = new THREE.Vector3();
-        if (this.raycaster.ray.intersectPlane(this.targetPlane, hitPlane)) {
-          this.aimTarget.copy(hitPlane);
-        }
-      }
+    // Intersect smooth continuous aiming reference plane (z = 0.05) so dragging across 3D block silhouettes
+    // never introduces camera-to-cannon parallax snaps or scene-mesh raycast stalls (~0.02ms per pointermove!).
+    if (this.raycaster.ray.intersectPlane(this.targetPlane, this._tmpVec3A)) {
+      const rawY = this._tmpVec3A.y;
+      const mappedY = rawY >= 0.65 ? rawY : -0.15 + 0.8 * Math.exp((rawY - 0.65) / 3.2);
+      this.aimTarget.set(this._tmpVec3A.x, mappedY, this._tmpVec3A.z);
     }
 
     this.aimTarget.x = THREE.MathUtils.clamp(this.aimTarget.x, -4.3, 4.3);
-    this.aimTarget.y = THREE.MathUtils.clamp(this.aimTarget.y, -0.05, 5.8);
+    this.aimTarget.y = THREE.MathUtils.clamp(this.aimTarget.y, -0.15, 5.8);
     this.aimTarget.z = THREE.MathUtils.clamp(this.aimTarget.z, -1.25, 1.45);
 
-    this.updateCannonOrientation();
-    this.updateAimArc();
+    this.updateCannonOrientation(false);
+    if (immediateArc) {
+      this.updateAimArc(true);
+    } else {
+      this._aimArcDirty = true;
+    }
+  }
+
+  /**
+   * Closed-form analytical world muzzle position for any `(pitch, yaw)` without mutating Three.js pivots!
+   */
+  _computeMuzzleWorldPosForAngles(pitch, yaw, outVec = new THREE.Vector3()) {
+    const cosP = Math.cos(pitch);
+    const sinP = Math.sin(pitch);
+    outVec.set(
+      CANNON_POS.x - MUZZLE_WORLD_LEN * cosP * Math.sin(yaw),
+      CANNON_POS.y + MUZZLE_WORLD_LEN * sinP,
+      CANNON_POS.z - MUZZLE_WORLD_LEN * cosP * Math.cos(yaw)
+    );
+    return outVec;
   }
 
   getMuzzleWorldPos() {
-    const localMuzzle = new THREE.Vector3(0, 0, -1.28);
-    this.cannonPivot.updateMatrixWorld(true);
-    return localMuzzle.applyMatrix4(this.cannonPivot.matrixWorld);
+    return this._computeMuzzleWorldPosForAngles(this.renderedPitch, this.renderedYaw, new THREE.Vector3());
   }
 
   _solveCurrentBallistics(targetPos, mode = 'sniper') {
     const speed = computeLaunchSpeed(this.launchPower, mode, this.powerMult);
     const g = mode === 'rocket' ? 0 : GRAVITY;
 
-    const prevRx = this.cannonPivot.rotation.x;
-    const prevRy = this.cannonPivot.rotation.y;
-
-    // Iteration 1: solve from current cannon pivot estimate
+    // Iteration 1: analytical solve from cannon base
     const firstEst = solveBallisticVelocity(CANNON_POS, targetPos, speed, g);
-    this.cannonPivot.rotation.set(firstEst.pitch, firstEst.yaw, 0, 'YXZ');
-    const muzzle1 = this.getMuzzleWorldPos();
+    const p1 = THREE.MathUtils.clamp(firstEst.pitch, -0.08, 1.05);
+    const y1 = THREE.MathUtils.clamp(firstEst.yaw, -0.95, 0.95);
+    const muzzle1 = this._computeMuzzleWorldPosForAngles(p1, y1, this._tmpVec3B);
 
-    // Iteration 2: refine exact muzzle position after barrel rotation
+    // Iteration 2: analytical refinement from exact rotated muzzle position (ZERO scene-graph mutations!)
     const secondEst = solveBallisticVelocity(muzzle1, targetPos, speed, g);
-    this.cannonPivot.rotation.set(secondEst.pitch, secondEst.yaw, 0, 'YXZ');
-    const muzzle = this.getMuzzleWorldPos();
+    const pitch = THREE.MathUtils.clamp(secondEst.pitch, -0.08, 1.05);
+    const yaw = THREE.MathUtils.clamp(secondEst.yaw, -0.95, 0.95);
+    const muzzle = this._computeMuzzleWorldPosForAngles(pitch, yaw, new THREE.Vector3());
     const solved = solveBallisticVelocity(muzzle, targetPos, speed, g);
 
-    this.cannonPivot.rotation.set(prevRx, prevRy, 0, 'YXZ');
     return {
       muzzle,
       velocity: new THREE.Vector3(solved.vx, solved.vy, solved.vz),
-      pitch: solved.pitch,
-      yaw: solved.yaw,
+      pitch: THREE.MathUtils.clamp(solved.pitch, -0.08, 1.05),
+      yaw: THREE.MathUtils.clamp(solved.yaw, -0.95, 0.95),
       inRange: solved.inRange,
       flightTime: solved.flightTime,
       speed,
@@ -1347,27 +1740,39 @@ export class GameEngine {
     return new THREE.Vector3(solved.vx, solved.vy, solved.vz);
   }
 
-  updateCannonOrientation() {
+  updateCannonOrientation(snapRendered = false) {
     const mode = this.activeBooster || this.selectedOrb;
     const solved = this._solveCurrentBallistics(this.aimTarget, mode);
+    this._lastBallisticSolution = solved;
     this.cannonYaw = solved.yaw;
-    this.cannonPitch = THREE.MathUtils.clamp(solved.pitch, -0.08, 1.05);
+    this.cannonPitch = solved.pitch;
+    if (snapRendered) {
+      this.renderedYaw = this.cannonYaw;
+      this.renderedPitch = this.cannonPitch;
+      this._applyCannonTransforms();
+    }
   }
 
-  updateAimArc() {
-    if (!this.cannonPivot) return;
+  updateAimArc(forceRecompute = false) {
+    if (!this.cannonPitchPivot) return;
+    this._aimArcDirty = false;
     const mode = this.activeBooster || this.selectedOrb;
-    const solved = this._solveCurrentBallistics(this.aimTarget, mode);
+    const solved =
+      !forceRecompute && this._lastBallisticSolution
+        ? this._lastBallisticSolution
+        : this._solveCurrentBallistics(this.aimTarget, mode);
+    this._lastBallisticSolution = solved;
 
-    // Step exact Symplectic Euler trajectory and raycast against physics world so cover/obstacles show honestly!
-    const rawPts = sampleDiscreteTrajectory(solved.muzzle, solved.velocity, solved.gravity, SUBSTEP_DT, 66);
+    // Sample 34 trajectory segments at 30Hz stride (identical quadratic parabola, 50% fewer physics raycasts!)
+    const rawPts = sampleDiscreteTrajectory(solved.muzzle, solved.velocity, solved.gravity, 1 / 30, 34);
     let hitIndex = rawPts.length - 1;
-    let impactPoint = new THREE.Vector3(
+    const impactPoint = this._tmpVec3A.set(
       rawPts[hitIndex].x,
       rawPts[hitIndex].y,
       rawPts[hitIndex].z
     );
     let hitTargetObj = null;
+    let hitBodyType = '';
 
     if (this.world) {
       const rayOpts = { skipBackfaces: true, collisionFilterMask: GROUP_SOLID };
@@ -1383,7 +1788,8 @@ export class GameEngine {
           const hp = this._aimRayResult.hitPointWorld;
           impactPoint.set(hp.x, hp.y, hp.z);
           const ud = this._aimRayResult.body.userData;
-          if (ud && ud.type === 'target') hitTargetObj = ud.target;
+          hitBodyType = ud && ud.type ? ud.type : '';
+          if (hitBodyType === 'target') hitTargetObj = ud.target;
           break;
         }
       }
@@ -1391,19 +1797,22 @@ export class GameEngine {
 
     this.predictedImpact.copy(impactPoint);
     const distFromDesired = impactPoint.distanceTo(this.aimTarget);
-    this.aimBlockedByCover = this.aimLocked && distFromDesired > 0.52;
+    const blockedByForegroundStone =
+      Boolean(hitTargetObj && !hitTargetObj.isMissionTarget && hitTargetObj.materialId === 'stone') &&
+      impactPoint.z - this.aimTarget.z > 0.3 &&
+      distFromDesired > 0.38;
 
-    // Color-coded trajectory feedback:
-    // - Red-coral: finger in Cancel Shot zone
-    // - Amber-orange: shot intercepted early by front stone cover / out of range
-    // - Neon emerald: clean lock onto target
-    // - Royal gold: open-air trajectory
+    this.aimBlockedByCover = hitBodyType === 'wall' || hitBodyType === 'obstacle' || blockedByForegroundStone;
+    this.aimLocked =
+      !this.aimBlockedByCover &&
+      (hitBodyType === 'bossWeakpoint' || Boolean(hitTargetObj && !hitTargetObj.cleared && !hitTargetObj.removed));
+
     let ringHex = 0xffe44d;
     if (this.aimInCancelZone) {
       ringHex = 0xff445a;
     } else if (this.aimBlockedByCover || !solved.inRange) {
       ringHex = 0xff9422;
-    } else if (this.aimLocked || (hitTargetObj && (hitTargetObj.isMissionTarget || hitTargetObj.materialId === 'explosive'))) {
+    } else if (this.aimLocked) {
       ringHex = 0x36ff98;
     }
     if (this.reticleRingMat) this.reticleRingMat.color.setHex(ringHex);
@@ -1444,24 +1853,25 @@ export class GameEngine {
     const isBooster = Boolean(this.activeBooster);
     const mode = isBooster ? this.activeBooster : isRapidActive ? 'infinity' : this.selectedOrb;
 
+    // Phase 1: READY | AIMING -> FIRING
     if (isBooster) {
       const ok = this.callbacks.onConsumeBooster ? this.callbacks.onConsumeBooster(mode) : true;
       if (!ok) {
         this.activeBooster = null;
-        this.notifyHud();
+        this.notifyHud(true);
         return false;
       }
       this.activeBooster = null;
       if (mode === 'infinity') {
         this.rapidFireTimer = 4.5;
       }
-      this.stateMachine.recordShotFired({ consumeAmmo: false });
+      if (!this.stateMachine.beginFiring({ consumeAmmo: false })) return false;
     } else if (!isRapidActive) {
       if (this.stateMachine.shotsRemaining <= 0) return false;
       if (mode !== 'sniper') {
         if ((this.tacticalCounts[mode] || 0) <= 0) {
           this.selectedOrb = 'sniper';
-          this.notifyHud();
+          this.notifyHud(true);
           return false;
         }
         this.tacticalCounts[mode] -= 1;
@@ -1469,12 +1879,12 @@ export class GameEngine {
           this.selectedOrb = 'sniper';
         }
       }
-      if (!this.stateMachine.recordShotFired({ consumeAmmo: true })) {
+      if (!this.stateMachine.beginFiring({ consumeAmmo: true })) {
         return false;
       }
       this.ballsLeft = this.stateMachine.shotsRemaining;
     } else {
-      this.stateMachine.recordShotFired({ consumeAmmo: false });
+      if (!this.stateMachine.beginFiring({ consumeAmmo: false })) return false;
     }
 
     this.fireCooldown = isRapidActive || mode === 'infinity' ? 0.1 : 0.16;
@@ -1497,46 +1907,26 @@ export class GameEngine {
       this.fireProjectile(this.aimTarget.clone(), mode);
     }
 
-    this.notifyHud();
+    // Phase 2: FIRING -> PROJECTILE_IN_FLIGHT
+    this.stateMachine.confirmProjectileLaunched();
+    this.notifyHud(true);
     return true;
   }
 
-  createTrailRibbon(colorHex, width = 0.11) {
-    const segs = 10;
-    const positions = new Float32Array(segs * 2 * 3);
-    const indices = [];
-    for (let i = 0; i < segs - 1; i++) {
-      const a = i * 2;
-      const b = i * 2 + 1;
-      const c = (i + 1) * 2;
-      const d = (i + 1) * 2 + 1;
-      indices.push(a, b, c, b, d, c);
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    geo.setIndex(indices);
-    const mat = new THREE.MeshBasicMaterial({
-      color: colorHex,
-      transparent: true,
-      opacity: 0.48,
-      side: THREE.DoubleSide,
-      depthWrite: false,
-    });
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.frustumCulled = false;
-    this.scene.add(mesh);
-    return { mesh, history: [], segs, width };
-  }
-
   updateTrailRibbon(ribbonData, currentPos) {
-    if (!ribbonData) return;
+    if (!ribbonData || !ribbonData.inUse) return;
     const { mesh, history, segs, width } = ribbonData;
-    history.unshift(currentPos.clone());
-    if (history.length > segs) history.pop();
+
+    for (let i = segs - 1; i > 0; i--) {
+      history[i].copy(history[i - 1]);
+    }
+    history[0].copy(currentPos);
+    ribbonData.historyCount = Math.min(segs, ribbonData.historyCount + 1);
 
     const posAttr = mesh.geometry.attributes.position;
+    const validMax = Math.max(0, ribbonData.historyCount - 1);
     for (let i = 0; i < segs; i++) {
-      const p = history[Math.min(i, history.length - 1)] || currentPos;
+      const p = history[Math.min(i, validMax)];
       const taper = (1 - i / (segs - 1)) * width;
       posAttr.setXYZ(i * 2, p.x - taper, p.y + taper * 0.5, p.z);
       posAttr.setXYZ(i * 2 + 1, p.x + taper, p.y - taper * 0.5, p.z);
@@ -1554,12 +1944,13 @@ export class GameEngine {
       this.aimTarget.copy(targetPos);
       const solved = this._solveCurrentBallistics(targetPos, mode);
       this.cannonYaw = solved.yaw;
-      this.cannonPitch = THREE.MathUtils.clamp(solved.pitch, -0.08, 1.05);
-      this.cannonPivot.position.z = 0;
-      this.cannonPivot.scale.set(1, 1, 1);
-      this.cannonPivot.rotation.set(this.cannonPitch, this.cannonYaw, 0, 'YXZ');
-      muzzle = this.getMuzzleWorldPos();
-      vel = this.computeLaunchVelocity(muzzle, targetPos, mode);
+      this.cannonPitch = solved.pitch;
+      // Snap aim pivots cleanly to exact launch solution without mutating recoilGroup
+      this.renderedYaw = this.cannonYaw;
+      this.renderedPitch = this.cannonPitch;
+      this._applyCannonTransforms();
+      muzzle = solved.muzzle;
+      vel = solved.velocity;
     }
 
     const dir = vel.clone().normalize();
@@ -1591,10 +1982,12 @@ export class GameEngine {
         : 3.8;
     const mass = baseMass * (1 + Math.max(0, (pMult - 1) * 0.35));
 
-    const mesh = this.assets.createProjectileMesh(mode, radius);
+    const meshSlot = this._acquireProjectileMesh(mode, radius);
+    const mesh = meshSlot.mesh;
     mesh.position.copy(muzzle);
+    mesh.scale.setScalar(1);
     if (mode === 'rocket') mesh.lookAt(targetPos);
-    this.scene.add(mesh);
+    else mesh.quaternion.set(0, 0, 0, 1);
 
     const body = new CANNON.Body({
       mass,
@@ -1625,11 +2018,17 @@ export class GameEngine {
         : mode === 'heavy'
         ? 0xffd233
         : 0xffdf4d;
-    const ribbonData = this.createTrailRibbon(ribbonColor, mode === 'mega' ? 0.18 : 0.1);
+    const ribbonData = this._acquireRibbonSlot(ribbonColor, mode === 'mega' ? 0.18 : 0.1);
+    if (ribbonData) {
+      this.updateTrailRibbon(ribbonData, muzzle);
+    }
 
     const proj = {
+      meshSlot,
       mesh,
       body,
+      prevPos: muzzle.clone(),
+      prevQuat: mesh.quaternion.clone(),
       mode,
       radius,
       age: 0,
@@ -1638,19 +2037,21 @@ export class GameEngine {
       warped: false,
       hasSplit: Boolean(customOrigin),
       hasCollided: false,
+      _ccdHandledStep: -1,
       bounces: 0,
       lastBounceTime: -1,
       bankAwarded: false,
       trailTimer: 0,
       ribbonData,
-      ribbon: ribbonData.mesh,
+      ribbon: ribbonData ? ribbonData.mesh : null,
     };
     body.userData = { type: 'projectile', mode, proj };
 
     body.addEventListener('collide', (ev) => {
       proj.hasCollided = true;
-      this.wakeNearby(body.position, mode === 'mega' ? 3.2 : mode === 'heavy' ? 2.6 : 1.9);
-      this.seesaws.forEach((s) => s.plankBody.wakeUp());
+      if (proj._ccdHandledStep !== this.simElapsed) {
+        this.wakeNearby(body.position, mode === 'mega' ? 3.0 : mode === 'heavy' ? 2.4 : 1.8);
+      }
 
       const otherType = ev.body.userData ? ev.body.userData.type : '';
       if (otherType === 'wall' || otherType === 'obstacle') {
@@ -1675,14 +2076,15 @@ export class GameEngine {
     this.projectiles.push(proj);
 
     if (!customOrigin) {
-      const powerShake = 0.025 + this.launchPower * 0.03;
-      this.cannonRecoil = (mode === 'mega' || mode === 'rocket' || mode === 'heavy' ? 0.34 : 0.22) * (0.75 + 0.35 * this.launchPower);
+      const powerShake = 0.02 + this.launchPower * 0.025;
+      this.cannonRecoil = (mode === 'mega' || mode === 'rocket' || mode === 'heavy' ? 0.32 : 0.21) * (0.75 + 0.35 * this.launchPower);
+      this._applyCannonTransforms();
       this.muzzleFlashTimer = 0.085;
       if (this.muzzleFlash) {
         this.muzzleFlash.visible = true;
         this.muzzleFlash.rotation.z = Math.random() * Math.PI * 2;
       }
-      this.shakeAmount = Math.max(this.shakeAmount, mode === 'mega' ? 0.09 : powerShake);
+      this.shakeAmount = Math.max(this.shakeAmount, mode === 'mega' ? 0.075 : powerShake);
       this.particles.burstMuzzle(muzzle, dir);
       sound.playCannonFire(mode);
       if (mode === 'split' && this.callbacks.onSplitPrompt) {
@@ -1747,6 +2149,7 @@ export class GameEngine {
     if (target.isMissionTarget) {
       this.clearedTargets += 1;
     }
+    this._rebuildAimRaycastTargets();
     this.stateMachine.registerObjectiveCleared({ isMandatory: Boolean(target.isMissionTarget) });
     if (worldPos) {
       this.registerClearCombo(worldPos);
@@ -1766,6 +2169,7 @@ export class GameEngine {
       this.piecesSmashedThisRun += 1;
       entry.mesh.visible = false;
       this.queueBodyRemoval(entry.body);
+      this._rebuildAimRaycastTargets();
 
       this.hitStopTimer = 0.04;
       this.particles.burstExplosion(pos, 0.95, 0xff2266);
@@ -1880,6 +2284,7 @@ export class GameEngine {
     target.removed = true;
     this.scene.remove(target.mesh);
     this.queueBodyRemoval(target.body);
+    this._rebuildAimRaycastTargets();
 
     if (this.callbacks.onBlastTriggered) this.callbacks.onBlastTriggered();
     this.hitStopTimer = 0.025;
@@ -1976,10 +2381,11 @@ export class GameEngine {
     if (this.bossGroup) {
       this.particles.burstExplosion(new THREE.Vector3(0, 2.4, 0.4), 1.4, 0xffd233);
       this.bossGroup.visible = false;
+      this._rebuildAimRaycastTargets();
     }
     this.particles.burstConfetti(new THREE.Vector3(0, 2.2, 1.0), 28, 7.5);
     sound.playWinFanfare();
-    this.notifyHud();
+    this.notifyHud(true);
 
     this._scheduleRunTimer(520, () => {
       if (this.outcome === 'won' && this.callbacks.onLevelWin) {
@@ -2005,7 +2411,7 @@ export class GameEngine {
     this.outcome = 'lost';
     this.failReason = loseSummary.reason || 'orbs';
     sound.playLoseJingle();
-    this.notifyHud();
+    this.notifyHud(true);
 
     if (this.callbacks.onLevelFail) {
       this.callbacks.onLevelFail({
@@ -2026,6 +2432,7 @@ export class GameEngine {
       runId: this.stateMachine.runId,
       levelId: this.levelConfig ? this.levelConfig.id : 1,
       state: this.stateMachine.state,
+      canRotateCannon: this.stateMachine.canRotateCannon(),
       shotsRemaining: this.stateMachine.shotsRemaining,
       shotsUsed: this.stateMachine.shotsUsed,
       initialShots: this.stateMachine.initialShots,
@@ -2035,10 +2442,94 @@ export class GameEngine {
       starsEarned: this.stateMachine.starsEarned,
       launchPower: this.launchPower,
       outcome: this.outcome,
+      transitionHistory: this.stateMachine.getTransitionHistory(),
+      perfMetrics: { ...this.perfMetrics },
     };
   }
 
-  notifyHud() {
+  getPlatformStabilityReport() {
+    let maxBodyPosDrift = 0;
+    let maxBodyQuatDrift = 0;
+    let maxMeshPosDrift = 0;
+    let maxMeshQuatDrift = 0;
+    let allStatic = true;
+
+    for (let i = 0; i < this.platformFoundations.length; i++) {
+      const f = this.platformFoundations[i];
+      if (f.body.type !== CANNON.Body.STATIC || f.body.mass !== 0) allStatic = false;
+      if (f.pedBody && (f.pedBody.type !== CANNON.Body.STATIC || f.pedBody.mass !== 0)) allStatic = false;
+
+      const bPosDrift = Math.hypot(
+        f.body.position.x - f.initialBodyPos.x,
+        f.body.position.y - f.initialBodyPos.y,
+        f.body.position.z - f.initialBodyPos.z
+      );
+      const bQuatDrift = Math.hypot(
+        f.body.quaternion.x - f.initialBodyQuat.x,
+        f.body.quaternion.y - f.initialBodyQuat.y,
+        f.body.quaternion.z - f.initialBodyQuat.z,
+        f.body.quaternion.w - f.initialBodyQuat.w
+      );
+      const mPosDrift = f.mesh.position.distanceTo(f.initialMeshPos);
+      const mQuatDrift = Math.hypot(
+        f.mesh.quaternion.x - f.initialMeshQuat.x,
+        f.mesh.quaternion.y - f.initialMeshQuat.y,
+        f.mesh.quaternion.z - f.initialMeshQuat.z,
+        f.mesh.quaternion.w - f.initialMeshQuat.w
+      );
+
+      if (bPosDrift > maxBodyPosDrift) maxBodyPosDrift = bPosDrift;
+      if (bQuatDrift > maxBodyQuatDrift) maxBodyQuatDrift = bQuatDrift;
+      if (mPosDrift > maxMeshPosDrift) maxMeshPosDrift = mPosDrift;
+      if (mQuatDrift > maxMeshQuatDrift) maxMeshQuatDrift = mQuatDrift;
+    }
+
+    return {
+      foundationCount: this.platformFoundations.length,
+      allStatic,
+      maxBodyPosDrift,
+      maxBodyQuatDrift,
+      maxMeshPosDrift,
+      maxMeshQuatDrift,
+      cameraPosDrift: this.camera.position.distanceTo(this.baseCameraPos),
+    };
+  }
+
+  getPerformanceReport() {
+    let activeDynamicBodies = 0;
+    let sleepingDynamicBodies = 0;
+    if (this.world) {
+      for (let i = 0; i < this.world.bodies.length; i++) {
+        const b = this.world.bodies[i];
+        if (b.type === CANNON.Body.DYNAMIC && b.mass > 0) {
+          if (b.sleepState === CANNON.Body.SLEEPING) sleepingDynamicBodies += 1;
+          else activeDynamicBodies += 1;
+        }
+      }
+    }
+    this.perfMetrics.activeDynamicBodies = activeDynamicBodies;
+    this.perfMetrics.sleepingDynamicBodies = sleepingDynamicBodies;
+    this.perfMetrics.contactCount = this.world ? this.world.contacts.length : 0;
+
+    return {
+      ...this.perfMetrics,
+      programsCompiled: this.renderer && this.renderer.info && this.renderer.info.programs ? this.renderer.info.programs.length : 0,
+      drawCalls: this.renderer && this.renderer.info ? this.renderer.info.render.calls : 0,
+      texturesInMemory: this.renderer && this.renderer.info ? this.renderer.info.memory.textures : 0,
+      geometriesInMemory: this.renderer && this.renderer.info ? this.renderer.info.memory.geometries : 0,
+    };
+  }
+
+  notifyHud(immediate = false) {
+    if (immediate) {
+      this._hudDirty = false;
+      this._flushHud();
+    } else {
+      this._hudDirty = true;
+    }
+  }
+
+  _flushHud() {
     if (this.callbacks.onHudUpdate) {
       this.callbacks.onHudUpdate({
         runId: this.stateMachine.runId,
@@ -2072,7 +2563,7 @@ export class GameEngine {
     const tick = (now) => {
       if (!this.running) return;
       this.rafId = requestAnimationFrame(tick);
-      const rawDt = Math.min(0.05, (now - this.lastFrameTime) / 1000);
+      const rawDt = Math.min(MAX_FRAME_DT, (now - this.lastFrameTime) / 1000);
       this.lastFrameTime = now;
       if (!this.paused) this.update(rawDt);
       this.renderer.render(this.scene, this.camera);
@@ -2093,54 +2584,8 @@ export class GameEngine {
     this.stateMachine.setPaused(this.paused);
   }
 
-  // MOVING DYNAMIC STAGES (Lv 51 → 1,000,000): Gliding, Waving, Orbiting & Twin Counter-Moving Platforms!
-  stepMovingTables(simTime, stepDt) {
-    if (this.movingTables.length === 0) return;
-    const invDt = stepDt > 0 ? 1 / stepDt : 0;
-
-    for (const mt of this.movingTables) {
-      const m = mt.motion;
-      const phase = m.phase || 0;
-      const ang = simTime * m.speed + phase;
-
-      let newX = mt.baseX;
-      let newY = mt.baseY;
-
-      if (m.kind === 'slideX') {
-        newX = mt.baseX + Math.sin(ang) * m.rangeX;
-      } else if (m.kind === 'wave') {
-        newX = mt.baseX + Math.sin(ang) * m.rangeX;
-        newY = mt.baseY + Math.sin(ang * 2) * (m.rangeY || 0.25);
-      } else if (m.kind === 'orbit') {
-        newX = mt.baseX + Math.sin(ang) * m.rangeX;
-        newY = mt.baseY + Math.cos(ang) * (m.rangeY || 0.28);
-      }
-
-      const dx = newX - mt.currX;
-      const dy = newY - mt.currY;
-      mt.currX = newX;
-      mt.currY = newY;
-
-      mt.mesh.position.set(newX, newY, mt.baseZ);
-      mt.body.position.set(newX, newY - mt.deckH / 2, mt.baseZ);
-      mt.body.velocity.set(dx * invDt, dy * invDt, 0);
-      mt.body.updateAABB();
-      mt.pedBody.position.set(newX, newY - mt.deckH - 1.25, mt.baseZ);
-      mt.pedBody.velocity.set(dx * invDt, dy * invDt, 0);
-      mt.pedBody.updateAABB();
-
-      // Carry resting unbroken tower pieces smoothly with the moving stage until struck by player!
-      for (let i = 0; i < this.targets.length; i++) {
-        const t = this.targets[i];
-        if (t.removed || t.cleared || t.homeTable !== mt) continue;
-        if (!t.hitByPlayer || t.body.sleepState === CANNON.Body.SLEEPING) {
-          t.body.position.x += dx;
-          t.body.position.y += dy;
-          t.body.updateAABB();
-        }
-      }
-    }
-  }
+  // Supporting level platforms are strictly STATIC foundations; retained as an empty no-op for API compatibility.
+  stepMovingTables() {}
 
   stepObstacles(simTime) {
     for (const obs of this.obstacles) {
@@ -2176,8 +2621,7 @@ export class GameEngine {
     }
   }
 
-  // ==================== ULTRA-FAST SWEPT CCD GUARD (120Hz + Single Center Sweep) ====================
-  // 6x faster CPU than 5-probe 240Hz while maintaining ZERO ball tunneling through walls, shields, hammers, or targets!
+  // ==================== SWEPT CCD ANTI-TUNNELING GUARD (60Hz Fixed Step + Fast Uncollided Orbs Only) ====================
   sweepProjectilesCCD(stepDt) {
     if (!this.world || this.projectiles.length === 0) return;
 
@@ -2188,11 +2632,11 @@ export class GameEngine {
 
     for (let i = 0; i < this.projectiles.length; i++) {
       const p = this.projectiles[i];
-      if (p.age >= 90 || p.exploded || p.body.collisionResponse === false) continue;
+      if (p.age >= 90 || p.exploded || p.hasCollided || p.body.collisionResponse === false) continue;
 
       const vel = p.body.velocity;
       const speed = Math.hypot(vel.x, vel.y, vel.z);
-      if (speed < 3.0) continue;
+      if (speed < 9.5) continue;
 
       const invSpd = 1 / speed;
       const dx = vel.x * invSpd;
@@ -2249,7 +2693,7 @@ export class GameEngine {
           );
 
           p.hasCollided = true;
-          this.seesaws.forEach((s) => s.plankBody.wakeUp());
+          p._ccdHandledStep = this.simElapsed;
 
           if (this.elapsed - p.lastBounceTime > 0.05) {
             p.lastBounceTime = this.elapsed;
@@ -2273,6 +2717,7 @@ export class GameEngine {
         if (clearance <= stepDist + 0.03) {
           const entry = hitData.entry;
           p.hasCollided = true;
+          p._ccdHandledStep = this.simElapsed;
           if (entry && !entry.destroyed && this.elapsed - entry.lastHit >= 0.15) {
             entry.lastHit = this.elapsed;
             const dmg = p.mode === 'heavy' || p.mode === 'mega' || p.mode === 'rocket' || p.mode === 'star' ? 2 : 1;
@@ -2287,14 +2732,15 @@ export class GameEngine {
           }
         }
       } else if (hitType === 'target') {
-        hitBody.wakeUp();
-        this.wakeNearby(hitPt, p.mode === 'mega' ? 3.8 : 2.8);
-
         if (clearance <= stepDist + 0.03) {
+          hitBody.wakeUp();
+          this.wakeNearby(hitPt, p.mode === 'mega' ? 3.2 : 2.1);
+
           const tgt = hitData.target;
           const impactPos = new THREE.Vector3(hitPt.x, hitPt.y, hitPt.z);
 
           if ((p.mode === 'star' || p.mode === 'rocket') && !p.exploded) {
+            p._ccdHandledStep = this.simElapsed;
             p.exploded = true;
             p.hasCollided = true;
             this.applyRadialBlast(
@@ -2313,30 +2759,35 @@ export class GameEngine {
 
             // Brittle glass/ice shatters on real impact speed and absorbs ~48% projectile speed (prevents 1-shot 7-column railgun!)
             if (tgt.kind === 'iceBlock' || tgt.kind === 'glassBlock' || tgt.kind === 'glassBottle') {
+              p._ccdHandledStep = this.simElapsed;
               p.hasCollided = true;
               this.shatterGlassBottle(tgt);
               p.body.velocity.scale(MATERIAL_PROFILES.glass.passThroughScale, p.body.velocity);
               continue;
             }
             if (tgt.kind === 'giftBox') {
+              p._ccdHandledStep = this.simElapsed;
               p.hasCollided = true;
               this.smashGiftBox(tgt);
               p.body.velocity.scale(0.62, p.body.velocity);
               continue;
             }
             if (tgt.materialId === 'explosive' || tgt.kind === 'tnt') {
+              p._ccdHandledStep = this.simElapsed;
               p.hasCollided = true;
               this.detonateTNT(tgt);
               p.body.velocity.scale(0.35, p.body.velocity);
               continue;
             }
             if (tgt.kind === 'scarabTarget') {
+              p._ccdHandledStep = this.simElapsed;
               p.hasCollided = true;
               this.collectScarabTarget(tgt);
               p.body.velocity.scale(0.68, p.body.velocity);
               continue;
             }
             if (tgt.kind === 'crystalPrism') {
+              p._ccdHandledStep = this.simElapsed;
               p.hasCollided = true;
               this.detonateCrystalPrism(tgt);
               p.body.velocity.scale(0.4, p.body.velocity);
@@ -2345,6 +2796,7 @@ export class GameEngine {
 
             // Solid dynamic targets (Wood, Stone, Gold, Rubber): clamp projectile to surface & apply physical momentum transfer
             if (stepDist > 0.32) {
+              p._ccdHandledStep = this.simElapsed;
               const safeTravel = Math.max(0, clearance - 0.01);
               p.body.position.set(
                 p0.x + dx * safeTravel,
@@ -2415,30 +2867,74 @@ export class GameEngine {
           p.body.position.set(pt.exit.x, pt.exit.y, pt.exit.z);
           const spd = Math.max(18, p.body.velocity.length());
           p.body.velocity.set(pt.exitDir.x * spd, pt.exitDir.y * spd, pt.exitDir.z * spd);
-          p.ribbonData.history = [];
+          if (p.ribbonData) p.ribbonData.historyCount = 0;
           break;
         }
       }
     }
   }
 
+  /**
+   * Frame-rate-independent exponential cannon interpolation (`1 - exp(-k * dt)`), strictly
+   * decoupled between `cannonYawPivot`, `cannonPitchPivot`, and `cannonRecoilGroup`, and
+   * gated by `stateMachine.canRotateCannon()` so the cannon stays locked during active shot resolution.
+   */
+  _stepCannonTransforms(rawDt) {
+    const dt = Math.max(0, rawDt);
+    if (this.stateMachine.canRotateCannon() || this.rapidFireTimer > 0) {
+      const aimAlpha = 1 - Math.exp(-34 * dt);
+      this.renderedYaw += (this.cannonYaw - this.renderedYaw) * aimAlpha;
+      this.renderedPitch += (this.cannonPitch - this.renderedPitch) * aimAlpha;
+    }
+
+    if (this.cannonRecoil > 0) {
+      this.cannonRecoil *= Math.exp(-16 * dt);
+      if (this.cannonRecoil < 0.0005) this.cannonRecoil = 0;
+    }
+
+    this._applyCannonTransforms();
+
+    if (this.muzzleFlashTimer > 0) {
+      this.muzzleFlashTimer = Math.max(0, this.muzzleFlashTimer - dt);
+      if (this.muzzleFlash) {
+        const u = this.muzzleFlashTimer / 0.085;
+        this.muzzleFlash.visible = u > 0;
+        const sc = 0.65 + u * 0.72;
+        this.muzzleFlash.scale.set(sc, sc, sc * 1.15);
+      }
+    }
+  }
+
   update(rawDt) {
+    const clampedRawDt = Math.min(MAX_FRAME_DT, Math.max(0, rawDt));
+
+    // Always advance decoupled cannon aiming & recoil transforms smoothly, even during brief hit-stop frames!
+    this._stepCannonTransforms(clampedRawDt);
+
+    if (this._aimArcDirty && (this.stateMachine.canRotateCannon() || this.rapidFireTimer > 0)) {
+      this.updateAimArc(false);
+    }
+
     if (this.hitStopTimer > 0) {
-      this.hitStopTimer -= rawDt;
+      this.hitStopTimer = Math.max(0, this.hitStopTimer - clampedRawDt);
+      if (this._hudDirty) {
+        this._hudDirty = false;
+        this._flushHud();
+      }
       return;
     }
 
     let timeScale = 1.0;
     if (this.slowMoTimer > 0) {
-      this.slowMoTimer -= rawDt;
+      this.slowMoTimer = Math.max(0, this.slowMoTimer - clampedRawDt);
       timeScale = 0.35;
     }
-    const dt = rawDt * timeScale;
+    const dt = clampedRawDt * timeScale;
     this.elapsed += dt;
 
-    if (this.fireCooldown > 0) this.fireCooldown -= rawDt;
+    if (this.fireCooldown > 0) this.fireCooldown = Math.max(0, this.fireCooldown - clampedRawDt);
     if (this.comboResetTimer > 0) {
-      this.comboResetTimer -= rawDt;
+      this.comboResetTimer -= clampedRawDt;
       if (this.comboResetTimer <= 0) this.recentClears = 0;
     }
 
@@ -2448,7 +2944,7 @@ export class GameEngine {
       wp.gem.rotation.y = this.elapsed * 2.8;
       const pulse = 1 + Math.sin(this.elapsed * 6 + wp.id) * 0.1;
       wp.mesh.scale.setScalar(wp.hitFlash > 0 ? 1.28 : pulse);
-      if (wp.hitFlash > 0) wp.hitFlash -= rawDt;
+      if (wp.hitFlash > 0) wp.hitFlash -= clampedRawDt;
     }
 
     for (const pt of this.portals) {
@@ -2456,13 +2952,31 @@ export class GameEngine {
       pt.exitMesh.rotation.z = -this.elapsed * 2.2;
     }
 
-    // Fixed 60Hz Substep Loop with Unified Newtonian Gravity (exact match between trajectory preview & live flight!)
+    // Controlled Fixed 60Hz Physics Accumulator + Pose Snapshot for Render Interpolation
+    let substepsExecuted = 0;
     if (this.world && dt > 0) {
-      const numSubsteps = Math.max(1, Math.min(2, Math.ceil(dt / SUBSTEP_DT)));
-      const stepDt = dt / numSubsteps;
-      for (let s = 0; s < numSubsteps; s++) {
-        this.simElapsed += stepDt;
-        this.stepMovingTables(this.simElapsed, stepDt);
+      this.physicsAccumulator = Math.min(FIXED_DT * MAX_SUBSTEPS_PER_FRAME, this.physicsAccumulator + dt);
+
+      while (this.physicsAccumulator + 1e-6 >= FIXED_DT && substepsExecuted < MAX_SUBSTEPS_PER_FRAME) {
+        // Snapshot pre-step poses on awake dynamic bodies & active projectiles for smooth interpolation
+        for (let i = 0; i < this.targets.length; i++) {
+          const t = this.targets[i];
+          if (t.removed || t.body.sleepState === CANNON.Body.SLEEPING) continue;
+          const bp = t.body.position;
+          const bq = t.body.quaternion;
+          t.prevPos.set(bp.x, bp.y, bp.z);
+          t.prevQuat.set(bq.x, bq.y, bq.z, bq.w);
+        }
+        for (let i = 0; i < this.projectiles.length; i++) {
+          const pr = this.projectiles[i];
+          if (pr.age >= 90) continue;
+          const bp = pr.body.position;
+          const bq = pr.body.quaternion;
+          pr.prevPos.set(bp.x, bp.y, bp.z);
+          pr.prevQuat.set(bq.x, bq.y, bq.z, bq.w);
+        }
+
+        this.simElapsed += FIXED_DT;
         this.stepObstacles(this.simElapsed);
         for (let k = 0; k < this.projectiles.length; k++) {
           const pr = this.projectiles[k];
@@ -2472,28 +2986,60 @@ export class GameEngine {
           }
         }
         this.checkProjectilePortals();
-        this.sweepProjectilesCCD(stepDt);
-        this.world.step(stepDt);
+        this.sweepProjectilesCCD(FIXED_DT);
+
+        const physStart = performance.now();
+        this.world.step(FIXED_DT);
+        const physDuration = performance.now() - physStart;
+        this.perfMetrics.lastPhysicsStepMs = physDuration;
+        if (physDuration > this.perfMetrics.maxPhysicsStepMs) {
+          this.perfMetrics.maxPhysicsStepMs = physDuration;
+        }
+
         this.flushBodyRemovals();
+        this.physicsAccumulator = Math.max(0, this.physicsAccumulator - FIXED_DT);
+        substepsExecuted += 1;
       }
     }
 
-    for (const ss of this.seesaws) {
-      ss.plankMesh.position.copy(ss.plankBody.position);
-      ss.plankMesh.quaternion.copy(ss.plankBody.quaternion);
+    const interpAlpha =
+      this.physicsAccumulator < 1e-5 && substepsExecuted > 0
+        ? 1.0
+        : Math.min(1.0, Math.max(0.0, this.physicsAccumulator / FIXED_DT));
+
+    if (!this._tmpInterpQuat) {
+      this._tmpInterpQuat = new THREE.Quaternion();
     }
 
     const linThreshSq = SETTLE_LINEAR_SPEED * SETTLE_LINEAR_SPEED;
     const angThreshSq = SETTLE_ANGULAR_SPEED * SETTLE_ANGULAR_SPEED;
     let anyBodyMoving = false;
+    let activeDynamicBodies = 0;
+    let sleepingDynamicBodies = 0;
 
     for (const t of this.targets) {
       if (t.removed) continue;
-      t.mesh.position.copy(t.body.position);
-      t.mesh.quaternion.copy(t.body.quaternion);
+
+      const isSleeping = t.body.sleepState === CANNON.Body.SLEEPING;
+      if (isSleeping) {
+        sleepingDynamicBodies += 1;
+        t.mesh.position.set(t.body.position.x, t.body.position.y, t.body.position.z);
+        t.mesh.quaternion.set(t.body.quaternion.x, t.body.quaternion.y, t.body.quaternion.z, t.body.quaternion.w);
+      } else {
+        activeDynamicBodies += 1;
+        if (interpAlpha >= 0.999) {
+          t.mesh.position.set(t.body.position.x, t.body.position.y, t.body.position.z);
+          t.mesh.quaternion.set(t.body.quaternion.x, t.body.quaternion.y, t.body.quaternion.z, t.body.quaternion.w);
+        } else {
+          this._tmpVec3B.set(t.body.position.x, t.body.position.y, t.body.position.z);
+          t.mesh.position.lerpVectors(t.prevPos, this._tmpVec3B, interpAlpha);
+          this._tmpInterpQuat.set(t.body.quaternion.x, t.body.quaternion.y, t.body.quaternion.z, t.body.quaternion.w);
+          t.mesh.quaternion.slerpQuaternions(t.prevQuat, this._tmpInterpQuat, interpAlpha);
+        }
+      }
 
       if (t.whiteFlashTimer > 0) {
-        t.whiteFlashTimer -= rawDt;
+        t.whiteFlashTimer -= clampedRawDt;
         if (t.whiteFlashTimer <= 0 && t.savedMats) {
           for (let m = 0; m < t.savedMats.length; m++) {
             const entry = t.savedMats[m];
@@ -2510,7 +3056,7 @@ export class GameEngine {
       let sy = 1;
       let sz = 1;
       if (t.spawnAge < 0.2) {
-        t.spawnAge += rawDt;
+        t.spawnAge += clampedRawDt;
         if (t.spawnAge <= 0) {
           sx = sy = sz = 0.74;
         } else {
@@ -2519,13 +3065,13 @@ export class GameEngine {
           sx = sy = sz = sc;
         }
       } else if (t.wobble > 0) {
-        t.wobble = Math.max(0, t.wobble - rawDt * 2.5);
+        t.wobble = Math.max(0, t.wobble - clampedRawDt * 2.5);
         const w = Math.sin(t.wobble * Math.PI * 5) * t.wobble * 0.24;
         sx = 1 + w;
         sy = 1 - w * 1.15;
         sz = 1 + w;
       } else if (t.hitFlash > 0) {
-        t.hitFlash -= rawDt;
+        t.hitFlash -= clampedRawDt;
         const f = 1 + Math.sin((Math.max(0, t.hitFlash) / 0.11) * Math.PI) * 0.11;
         sx = sy = sz = f;
       } else if ((t.kind === 'giftBox' || t.kind === 'goldTarget') && !t.cleared) {
@@ -2542,7 +3088,7 @@ export class GameEngine {
       if (!t.cleared) {
         if (t.body.position.y < CLEAR_FALL_Y) {
           this._markTargetCleared(t, new THREE.Vector3(t.body.position.x, -1.5, t.body.position.z));
-        } else if (t.body.sleepState !== CANNON.Body.SLEEPING) {
+        } else if (!isSleeping) {
           const linSq = t.body.velocity.lengthSquared();
           const angSq = t.body.angularVelocity.lengthSquared();
           if (linSq > linThreshSq || angSq > angThreshSq) {
@@ -2563,17 +3109,32 @@ export class GameEngine {
       const p = this.projectiles[i];
       p.age += dt;
       if (p.hasCollided) p.impactAge += dt;
+      activeDynamicBodies += 1;
 
       if (p.mode === 'split' && !p.hasSplit && !p.hasCollided && p.age < 1.1) {
         anySplitAirborne = true;
       }
 
-      p.mesh.position.copy(p.body.position);
-      if (p.mode !== 'rocket') p.mesh.quaternion.copy(p.body.quaternion);
-      this.updateTrailRibbon(p.ribbonData, p.mesh.position);
+      if (interpAlpha >= 0.999) {
+        p.mesh.position.set(p.body.position.x, p.body.position.y, p.body.position.z);
+        if (p.mode !== 'rocket') {
+          p.mesh.quaternion.set(p.body.quaternion.x, p.body.quaternion.y, p.body.quaternion.z, p.body.quaternion.w);
+        }
+      } else {
+        this._tmpVec3B.set(p.body.position.x, p.body.position.y, p.body.position.z);
+        p.mesh.position.lerpVectors(p.prevPos, this._tmpVec3B, interpAlpha);
+        if (p.mode !== 'rocket') {
+          this._tmpInterpQuat.set(p.body.quaternion.x, p.body.quaternion.y, p.body.quaternion.z, p.body.quaternion.w);
+          p.mesh.quaternion.slerpQuaternions(p.prevQuat, this._tmpInterpQuat, interpAlpha);
+        }
+      }
 
-      p.trailTimer += rawDt;
-      if (p.trailTimer > 0.05 && p.age < 1.1) {
+      if (substepsExecuted > 0 && p.ribbonData) {
+        this.updateTrailRibbon(p.ribbonData, p.mesh.position);
+      }
+
+      p.trailTimer += clampedRawDt;
+      if (p.trailTimer > 0.055 && p.age < 1.05) {
         p.trailTimer = 0;
         const sparkCol =
           p.mode === 'rocket' ? 0xff9822 : p.mode === 'split' ? 0x38ff99 : p.mode === 'ricochet' ? 0xff546c : 0xffdf4d;
@@ -2589,44 +3150,26 @@ export class GameEngine {
       }
 
       if (p.age > 3.2 || bp.y < -8 || bp.z < -12) {
-        this.scene.remove(p.mesh);
-        if (p.ribbon) {
-          this.scene.remove(p.ribbon);
-          p.ribbon.geometry.dispose();
-          p.ribbon.material.dispose();
-        }
+        this._releaseProjectileVisuals(p);
         this.world.removeBody(p.body);
         this.projectiles.splice(i, 1);
       }
     }
 
-    if (this.callbacks.onSplitPrompt) {
-      this.callbacks.onSplitPrompt(anySplitAirborne);
-    }
+    this.perfMetrics.activeDynamicBodies = activeDynamicBodies;
+    this.perfMetrics.sleepingDynamicBodies = sleepingDynamicBodies;
+    this.perfMetrics.contactCount = this.world ? this.world.contacts.length : 0;
 
-    this.cannonPivot.rotation.y = THREE.MathUtils.lerp(this.cannonPivot.rotation.y, this.cannonYaw, 0.34);
-    this.cannonPivot.rotation.x = THREE.MathUtils.lerp(this.cannonPivot.rotation.x, this.cannonPitch, 0.34);
-    this.cannonRecoil = THREE.MathUtils.lerp(this.cannonRecoil, 0, 0.22);
-    this.cannonPivot.position.z = this.cannonRecoil;
-    this.cannonPivot.scale.set(
-      1 + this.cannonRecoil * 0.28,
-      1 + this.cannonRecoil * 0.28,
-      1 - this.cannonRecoil * 0.34
-    );
-
-    if (this.muzzleFlashTimer > 0) {
-      this.muzzleFlashTimer = Math.max(0, this.muzzleFlashTimer - rawDt);
-      if (this.muzzleFlash) {
-        const u = this.muzzleFlashTimer / 0.085;
-        this.muzzleFlash.visible = u > 0;
-        const sc = 0.65 + u * 0.72;
-        this.muzzleFlash.scale.set(sc, sc, sc * 1.15);
+    if (this._lastSplitAirborne !== anySplitAirborne) {
+      this._lastSplitAirborne = anySplitAirborne;
+      if (this.callbacks.onSplitPrompt) {
+        this.callbacks.onSplitPrompt(anySplitAirborne);
       }
     }
 
     if (this.rapidFireTimer > 0) {
       const prevSec = Math.ceil(this.rapidFireTimer);
-      this.rapidFireTimer = Math.max(0, this.rapidFireTimer - rawDt);
+      this.rapidFireTimer = Math.max(0, this.rapidFireTimer - clampedRawDt);
       if (Math.ceil(this.rapidFireTimer) !== prevSec) {
         this.notifyHud();
       }
@@ -2636,26 +3179,38 @@ export class GameEngine {
       this.reticleMesh.scale.setScalar(1 + Math.sin(this.elapsed * 12) * 0.08);
     }
 
-    if (this.shakeAmount > 0.002) {
-      this.camera.position.set(
-        this.baseCameraPos.x + (Math.random() - 0.5) * this.shakeAmount,
-        this.baseCameraPos.y + (Math.random() - 0.5) * this.shakeAmount,
-        this.baseCameraPos.z
-      );
-      this.shakeAmount *= 0.85;
-    } else {
-      this.camera.position.copy(this.baseCameraPos);
-    }
+    // Keep 3D camera strictly anchored to baseCameraPos so 3D platforms NEVER shear against the 2D stage ground!
+    // Emit damped viewport shake offsets so 2D backdrop + 3D canvas shake in exact lockstep.
+    this.camera.position.copy(this.baseCameraPos);
     this.camera.lookAt(this.cameraLookAt);
+
+    if (this.shakeAmount > 0.002) {
+      this._shakePhase += clampedRawDt * 58;
+      const pxMag = Math.min(8.5, this.shakeAmount * 36);
+      const dxPx = Math.sin(this._shakePhase * 1.13) * pxMag;
+      const dyPx = Math.cos(this._shakePhase * 1.47) * pxMag * 0.72;
+      this.shakeAmount *= Math.exp(-11.5 * clampedRawDt);
+      if (this.shakeAmount <= 0.002) {
+        this.shakeAmount = 0;
+        if (this.callbacks.onScreenShake) this.callbacks.onScreenShake(0, 0);
+      } else if (this.callbacks.onScreenShake) {
+        this.callbacks.onScreenShake(dxPx, dyPx);
+      }
+    }
 
     this.particles.update(dt);
 
     // Step Deterministic Level-State Machine (waits for projectiles + structures + chain reactions to settle before evaluating!)
-    this.stateMachine.step(rawDt, {
+    this.stateMachine.step(clampedRawDt, {
       activeProjectiles,
       anyBodyMoving,
       rapidFireActive: this.rapidFireTimer > 0,
     });
+
+    if (this._hudDirty) {
+      this._hudDirty = false;
+      this._flushHud();
+    }
   }
 
   dispose() {

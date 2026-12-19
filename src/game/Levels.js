@@ -67,7 +67,8 @@ export function computeDifficultyProfile(lv) {
   const hasRubber = lv >= 21;
   const hasTemple = lv >= 31;
   const hasGold = lv >= 41;
-  const hasMovingStage = lv >= 51;
+  // Supporting level foundations must always remain STATIC; moving platforms will be standalone Phase 3 special objects
+  const hasMovingStage = false;
 
   // Stage width grows larger as player progresses into higher eras!
   const stageWidth =
@@ -78,7 +79,7 @@ export function computeDifficultyProfile(lv) {
     : 5.2 + Math.min(0.6, lv * 0.06);
 
   const stoneHp = lv >= 500 ? 4 : lv >= 40 || isSuperHard || isHard ? 3 : 2;
-  const motionSpeed = hasMovingStage ? Math.min(1.45, 0.72 + tier * 0.85) : 0;
+  const motionSpeed = 0;
   const obstacleSpeed = Math.min(2.25, 1.25 + tier * 1.05);
 
   return {
@@ -92,7 +93,7 @@ export function computeDifficultyProfile(lv) {
     hasMovingStage,
     stageWidth: Number(stageWidth.toFixed(2)),
     stoneHp,
-    motionSpeed: Number(motionSpeed.toFixed(2)),
+    motionSpeed,
     obstacleSpeed: Number(obstacleSpeed.toFixed(2)),
   };
 }
@@ -807,10 +808,9 @@ function buildSignatureLevel(lv) {
     addTallTube(pieces, 0.52, 0, -0.45, 1.65, 'red', 0.3);
     return {
       id: 51, mode: 'clear', balls: 13, tactical: { split: 3, ricochet: 2, heavy: 3 },
-      ...ch, unlock: getCycleUnlock(51), difficulty: 'hard', superHard: false, stageWidth: 6.6, hasMovingStage: true,
+      ...ch, unlock: getCycleUnlock(51), difficulty: 'hard', superHard: false, stageWidth: 6.6, hasMovingStage: false,
       tables: [{
         x: 0, y: 0, z: 0, width: 6.6, depth: 2.75, doubleDeck: true,
-        motion: { kind: 'slideX', rangeX: 1.35, rangeY: 0, speed: 0.78 },
       }],
       staticWalls: [], obstacles: [], portals: [], seesaws: [], pieces,
     };
@@ -1079,18 +1079,17 @@ export function getLevelConfig(rawLevelNum) {
     addTempleBay(pieces, 1.6, 0, -0.1, 'pillar', 1.7, 2.45, rng, 'prism');
     if (hasRubber) addRubberBumper(pieces, 0, 0, 0.56, 0.4, 0.74, 'lime');
   } else if (arch === 'seesawArena') {
-    tables = [];
-    seesaws.push({ x: 0, y: 0.9, z: 0, length: 5.8, depth: 2.1, thickness: 0.32 });
+    tables = [{ x: 0, y: 0, z: 0, width: stageWidth, depth: 2.35, doubleDeck: true, tableTheme: 'purple' }];
     [-2.05, -1.18, 1.18, 2.05].forEach((x, idx) => {
       pieces.push({
         kind: idx % 2 === 0 ? 'glassBottle' : 'canister',
-        x, y: 1.54, z: 0, radius: 0.31, height: 0.92,
+        x, y: 0.48, z: 0, radius: 0.31, height: 0.92,
         color: CAN_COLORS[(idx + lv) % 8], glassColor: GLASS_KEYS[(idx + lv) % 5],
       });
     });
-    pieces.push({ kind: hasGold ? 'goldBlock' : 'pharaohStone', x: -1.6, y: 2.38, z: 0, w: 0.85, h: 0.72, d: 0.72, hp: 2 });
-    pieces.push({ kind: hasGold ? 'goldBlock' : 'pharaohStone', x: 1.6, y: 2.38, z: 0, w: 0.85, h: 0.72, d: 0.72, hp: 2 });
-    addGiftBox(pieces, 0, 1.12, 0, 0.7);
+    pieces.push({ kind: hasGold ? 'goldBlock' : 'pharaohStone', x: -1.6, y: 1.32, z: 0, w: 0.85, h: 0.72, d: 0.72, hp: 2 });
+    pieces.push({ kind: hasGold ? 'goldBlock' : 'pharaohStone', x: 1.6, y: 1.32, z: 0, w: 0.85, h: 0.72, d: 0.72, hp: 2 });
+    addGiftBox(pieces, 0, 0, 0, 0.7);
   } else if (arch === 'portalSanctum') {
     addTempleBay(pieces, 0, 0, -0.35, 'glassBottle', 1.15, 3.0, rng, 'gold');
     pieces.push({ kind: 'tnt', x: 0, y: 0.45, z: -0.35, radius: 0.38, height: 0.84 });
