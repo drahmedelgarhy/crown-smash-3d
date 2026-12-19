@@ -1,0 +1,785 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>EGYSMASH — معرض التصميمات والخطوط الاحترافية</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Baloo+Bhaijaan+2:wght@700;800&family=Changa:wght@700;800&family=Fredoka:wght@600;700&family=Lalezar&family=Lilita+One&family=Luckiest+Guy&family=Marhey:wght@600;700&family=Nunito:wght@800;900&family=Readex+Pro:wght@600;700&family=Rubik:wght@700;800;900&family=Titan+One&family=Vazirmatn:wght@700;900&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #fdf7ec;
+      --card: #ffffff;
+      --ink: #2b1a0e;
+      --muted: #6e523a;
+      --gold: #f5b31a;
+      --gold-deep: #b86a00;
+      --teal: #0ea5b7;
+      --emerald: #22c55e;
+      --border: #ecd9bc;
+    }
+    body {
+      font-family: 'Baloo Bhaijaan 2', 'Readex Pro', system-ui, sans-serif;
+      background: radial-gradient(circle at top center, #fffdf7 0%, #f8ebd4 100%);
+      color: var(--ink);
+      min-height: 100vh;
+      padding-bottom: 110px;
+      -webkit-font-smoothing: antialiased;
+    }
+    .hero-bar {
+      background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 45%, #0f766e 100%);
+      color: #fff;
+      padding: 26px 18px 22px;
+      text-align: center;
+      border-bottom: 4px solid #ffd43b;
+      box-shadow: 0 8px 24px rgba(14, 116, 144, 0.22);
+    }
+    .hero-badge {
+      display: inline-block;
+      background: rgba(255, 255, 255, 0.18);
+      border: 1.5px solid rgba(255, 240, 170, 0.7);
+      border-radius: 999px;
+      padding: 4px 14px;
+      font-size: 0.82rem;
+      font-weight: 800;
+      margin-bottom: 8px;
+      color: #fff6c4;
+    }
+    .hero-bar h1 {
+      font-family: 'Lalezar', 'Baloo Bhaijaan 2', sans-serif;
+      font-size: clamp(1.9rem, 5.5vw, 2.8rem);
+      font-weight: 400;
+      letter-spacing: 0.01em;
+      text-shadow: 0 4px 0 rgba(12, 42, 74, 0.5);
+      margin-bottom: 6px;
+    }
+    .hero-bar p {
+      max-width: 720px;
+      margin: 0 auto;
+      font-size: 0.98rem;
+      line-height: 1.55;
+      color: #e0f7ff;
+      font-weight: 700;
+    }
+    .sticky-tabs {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px 12px;
+      background: rgba(253, 247, 236, 0.94);
+      backdrop-filter: blur(10px);
+      border-bottom: 1.5px solid var(--border);
+      flex-wrap: wrap;
+    }
+    .tab-btn {
+      border: 2px solid #e4c694;
+      background: #fff;
+      color: #4a2a12;
+      font-family: inherit;
+      font-size: 0.92rem;
+      font-weight: 800;
+      padding: 8px 16px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: transform 0.14s, background 0.14s;
+    }
+    .tab-btn.active {
+      background: linear-gradient(180deg, #ffd84d 0%, #f59e0b 100%);
+      color: #3c1a00;
+      border-color: #b45309;
+      box-shadow: 0 3px 0 #b45309;
+    }
+    .tab-btn:active { transform: translateY(2px); }
+
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 20px 14px;
+    }
+    .section-head {
+      text-align: center;
+      margin: 10px 0 22px;
+    }
+    .section-head h2 {
+      font-size: clamp(1.35rem, 3.8vw, 1.9rem);
+      font-weight: 800;
+      color: #2b180a;
+      margin-bottom: 4px;
+    }
+    .section-head p {
+      font-size: 0.94rem;
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    .dir-card {
+      background: var(--card);
+      border: 2.5px solid var(--border);
+      border-radius: 26px;
+      padding: 18px;
+      margin-bottom: 24px;
+      box-shadow: 0 10px 28px rgba(92, 54, 18, 0.08);
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .dir-card.selected {
+      border-color: #16a34a;
+      box-shadow: 0 12px 32px rgba(22, 163, 74, 0.2);
+    }
+    .dir-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .dir-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .dir-letter {
+      width: 42px;
+      height: 42px;
+      border-radius: 14px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Lilita One', sans-serif;
+      font-size: 1.45rem;
+      color: #fff;
+      background: linear-gradient(180deg, #f59e0b, #d97706);
+      box-shadow: 0 3px 0 #92400e;
+    }
+    .dir-title {
+      font-size: 1.2rem;
+      font-weight: 800;
+      color: #281509;
+    }
+    .dir-sub {
+      font-size: 0.88rem;
+      color: var(--muted);
+      font-weight: 700;
+      margin-bottom: 14px;
+      line-height: 1.55;
+    }
+    .pick-btn {
+      border: 2px solid #15803d;
+      background: linear-gradient(180deg, #4ade80 0%, #16a34a 100%);
+      color: #fff;
+      font-family: inherit;
+      font-size: 0.9rem;
+      font-weight: 800;
+      padding: 8px 18px;
+      border-radius: 999px;
+      cursor: pointer;
+      box-shadow: 0 3px 0 #14532d;
+      text-shadow: 0 1.5px 0 rgba(0, 0, 0, 0.35);
+    }
+    .pick-btn.picked {
+      background: linear-gradient(180deg, #ffd84d 0%, #ea8a00 100%);
+      border-color: #9a4700;
+      box-shadow: 0 3px 0 #7c3800;
+      color: #3a1800;
+      text-shadow: none;
+    }
+
+    .pair-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
+    }
+    @media (max-width: 640px) {
+      .pair-grid { grid-template-columns: 1fr; }
+    }
+    .shot-box {
+      background: #faf3e6;
+      border: 2px solid #ebd7b7;
+      border-radius: 20px;
+      overflow: hidden;
+      cursor: zoom-in;
+      transition: transform 0.16s;
+    }
+    .shot-box:hover { transform: translateY(-2px); }
+    .shot-box img {
+      display: block;
+      width: 100%;
+      height: auto;
+      background: #e9dec9;
+    }
+    .shot-cap {
+      padding: 9px 12px;
+      font-size: 0.84rem;
+      font-weight: 800;
+      color: #4b2d16;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .zoom-hint {
+      font-size: 0.72rem;
+      color: #0284c7;
+      background: #e0f2fe;
+      padding: 2px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .board-card {
+      background: #fff;
+      border: 2.5px solid var(--border);
+      border-radius: 24px;
+      padding: 16px;
+      margin-bottom: 20px;
+      box-shadow: 0 10px 24px rgba(92, 54, 18, 0.08);
+    }
+    .board-card h3 {
+      font-size: 1.12rem;
+      font-weight: 800;
+      margin-bottom: 10px;
+      color: #2b180a;
+    }
+    .board-card img {
+      width: 100%;
+      border-radius: 16px;
+      border: 1.5px solid #ead6b5;
+      cursor: zoom-in;
+      display: block;
+    }
+
+    /* LIVE INTERACTIVE FONT PLAYGROUND */
+    .playground {
+      background: linear-gradient(180deg, #dff6ff 0%, #fef8e8 100%);
+      border: 3px solid #f5b31a;
+      border-radius: 28px;
+      padding: 20px 16px;
+      margin-top: 22px;
+      box-shadow: 0 12px 30px rgba(180, 106, 0, 0.14);
+    }
+    .pg-controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    @media (max-width: 720px) {
+      .pg-controls { grid-template-columns: 1fr; }
+    }
+    .pg-group {
+      background: rgba(255, 255, 255, 0.88);
+      border: 1.5px solid #e6cfa9;
+      border-radius: 18px;
+      padding: 12px;
+    }
+    .pg-group-title {
+      font-size: 0.86rem;
+      font-weight: 800;
+      color: #5a3519;
+      margin-bottom: 8px;
+    }
+    .chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+    .font-chip {
+      border: 2px solid #dfcaa7;
+      background: #fff;
+      color: #3b2210;
+      padding: 6px 11px;
+      border-radius: 12px;
+      font-family: inherit;
+      font-size: 0.82rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .font-chip.active {
+      background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+      color: #fff;
+      border-color: #0369a1;
+      box-shadow: 0 2.5px 0 #075985;
+    }
+
+    .live-stage {
+      background: linear-gradient(180deg, #38bdf8 0%, #7dd3fc 52%, #4ade80 53%, #22c55e 100%);
+      border: 3px solid #fff;
+      border-radius: 24px;
+      padding: 18px 14px 22px;
+      max-width: 440px;
+      margin: 0 auto;
+      box-shadow: 0 14px 30px rgba(14, 70, 110, 0.25);
+      text-align: center;
+    }
+    .live-top-pills {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+      direction: ltr;
+    }
+    .cream-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: linear-gradient(180deg, #fffef9 0%, #f5e6cc 100%);
+      border: 2.5px solid #e0a63b;
+      border-radius: 999px;
+      padding: 5px 14px;
+      color: #5b2c0c;
+      font-size: 1.05rem;
+      box-shadow: 0 4px 0 rgba(120, 62, 12, 0.35);
+    }
+    .live-logo {
+      font-size: clamp(2.2rem, 8vw, 3.1rem);
+      color: #ffe24a;
+      -webkit-text-stroke: 2.5px #6b2b00;
+      paint-order: stroke fill;
+      text-shadow: 0 5px 0 #5c2400, 0 8px 16px rgba(0, 0, 0, 0.28);
+      line-height: 1.15;
+      margin: 8px 0 14px;
+    }
+    .live-plaque {
+      display: inline-block;
+      background: linear-gradient(180deg, #fff8e7 0%, #ecd4ab 100%);
+      border: 3px solid #d49c45;
+      border-radius: 18px;
+      padding: 8px 26px;
+      margin-bottom: 14px;
+      box-shadow: 0 5px 0 #9b641c;
+    }
+    .live-level-txt {
+      font-size: 1.65rem;
+      color: #ffffff;
+      -webkit-text-stroke: 2.4px #6b3208;
+      paint-order: stroke fill;
+      text-shadow: 0 3px 0 #592604;
+    }
+    .live-play-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 220px;
+      padding: 13px 34px;
+      border-radius: 999px;
+      border: 3.5px solid #ffe066;
+      background: linear-gradient(180deg, #6ef244 0%, #24c421 55%, #129118 100%);
+      box-shadow: inset 0 4px 0 rgba(255, 255, 255, 0.55), 0 6px 0 #0c5e10, 0 12px 22px rgba(0, 0, 0, 0.28);
+      color: #fff;
+      font-size: 1.65rem;
+      -webkit-text-stroke: 2px #0b590f;
+      paint-order: stroke fill;
+      cursor: pointer;
+      transition: transform 0.1s;
+    }
+    .live-play-btn:active { transform: translateY(4px) scale(0.97); }
+    .live-lang-toggle {
+      margin-top: 14px;
+      display: inline-flex;
+      background: rgba(255, 255, 255, 0.85);
+      border-radius: 999px;
+      padding: 4px;
+      gap: 4px;
+    }
+    .live-lang-toggle button {
+      border: none;
+      background: transparent;
+      padding: 5px 14px;
+      border-radius: 999px;
+      font-family: inherit;
+      font-weight: 800;
+      font-size: 0.82rem;
+      cursor: pointer;
+      color: #3d220e;
+    }
+    .live-lang-toggle button.active {
+      background: #0284c7;
+      color: #fff;
+    }
+
+    /* BOTTOM SELECTION BAR */
+    .summary-dock {
+      position: fixed;
+      bottom: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(96vw, 760px);
+      background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+      color: #fff;
+      border: 2px solid #ffd43b;
+      border-radius: 20px;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      z-index: 60;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+      flex-wrap: wrap;
+    }
+    .summary-txt {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: #fef08a;
+      line-height: 1.4;
+    }
+    .copy-btn {
+      border: none;
+      border-radius: 999px;
+      padding: 8px 18px;
+      background: linear-gradient(180deg, #4ade80, #16a34a);
+      color: #fff;
+      font-family: inherit;
+      font-size: 0.86rem;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+      box-shadow: 0 3px 0 #14532d;
+    }
+
+    /* FULLSCREEN LIGHTBOX */
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      background: rgba(10, 14, 24, 0.92);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      z-index: 100;
+      cursor: zoom-out;
+    }
+    .lightbox.open { display: flex; }
+    .lightbox img {
+      max-width: 96vw;
+      max-height: 92vh;
+      border-radius: 18px;
+      border: 2px solid #ffd43b;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.65);
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <header class="hero-bar">
+    <div class="hero-badge">EGYSMASH • STUDIO ART DIRECTION PITCH</div>
+    <h1>معرض تصميمات وخطوط إيجي سماش الاحترافية</h1>
+    <p>تصفح 4 اتجاهات بصرية كاملة (الرئيسية + تنوع الأدوار المبهجة) وجرّب الخطوط العربية والإنجليزية مباشرة، ثم اختر الاتجاه الذي تريد تنفيذه في اللعبة!</p>
+  </header>
+
+  <nav class="sticky-tabs">
+    <button class="tab-btn active" data-view="directions">🎨 4 اتجاهات تصميم كاملة</button>
+    <button class="tab-btn" data-view="fonts">🔤 مقارنة وتجربة الخطوط الحية</button>
+  </nav>
+
+  <main class="container">
+    <!-- TAB 1: 4 VISUAL DIRECTIONS -->
+    <section id="view-directions">
+      <div class="section-head">
+        <h2>اختر الطابع البصري للعبة (اضغط على أي صورة للتكبير)</h2>
+        <p>ملاحظة مهمة: مهما كان الاتجاه الذي تختاره للواجهة، سنُطبّق <strong>جميع أنماط الأدوار الأربعة الملونة</strong> داخل اللعبة بالتدرج حتى ما بعد الدور 150!</p>
+      </div>
+
+      <!-- DIRECTION A -->
+      <article class="dir-card" id="card-A">
+        <div class="dir-top">
+          <div class="dir-title-wrap">
+            <span class="dir-letter">A</span>
+            <h3 class="dir-title">البهجة الملكية المشمسة — Sunlit Royal Candy</h3>
+          </div>
+          <button class="pick-btn" data-pick-dir="A">✓ اختر الاتجاه A</button>
+        </div>
+        <p class="dir-sub">أزرق سماوي مشرق + بطاقات كريمية ناعمة دافئة + لوحة حجر فرعوني لرقم الدور فوق زر PLAY زمردي لامع ومنتفخ + شريط سفلي كريمي فائق النعومة. ساحة اللعب: طاولات معبد توأم وزجاجات إكسير برتقالية وياقوتية لامعة.</p>
+        <div class="pair-grid">
+          <div class="shot-box" data-zoom="./assets/concepts/concept_a_home.jpg">
+            <img src="./assets/concepts/concept_a_home.jpg" alt="Direction A Home" loading="lazy" />
+            <div class="shot-cap"><span>الشاشة الرئيسية — الاتجاه A</span><span class="zoom-hint">🔍 تكبير</span></div>
+          </div>
+          <div class="shot-box" data-zoom="./assets/concepts/concept_a_gameplay.jpg">
+            <img src="./assets/concepts/concept_a_gameplay.jpg" alt="Direction A Gameplay" loading="lazy" />
+            <div class="shot-cap"><span>الأدوار — طاولات المعبد التوأم وزجاجات الإكسير</span><span class="zoom-hint">🔍 تكبير</span></div>
+          </div>
+        </div>
+      </article>
+
+      <!-- DIRECTION B -->
+      <article class="dir-card" id="card-B">
+        <div class="dir-top">
+          <div class="dir-title-wrap">
+            <span class="dir-letter" style="background:linear-gradient(180deg,#0ea5e9,#0369a1);box-shadow:0 3px 0 #075985">B</span>
+            <h3 class="dir-title">سحر النيل والأبراج الملونة — Turquoise Alexandria</h3>
+          </div>
+          <button class="pick-btn" data-pick-dir="B">✓ اختر الاتجاه B</button>
+        </div>
+        <p class="dir-sub">بحر الإسكندرية الفيروزي + قصر مرمر أبيض وقباب فيروزية + شريط علوي أبيض كريمي خفيف + شريط سفلي أزرق سماوي نظيف. ساحة اللعب: أبراج أسطوانية من برطمانات قوس قزح اللامعة فوق مياه فيروزية وشظايا زجاج متلألئة.</p>
+        <div class="pair-grid">
+          <div class="shot-box" data-zoom="./assets/concepts/concept_b_home.jpg">
+            <img src="./assets/concepts/concept_b_home.jpg" alt="Direction B Home" loading="lazy" />
+            <div class="shot-cap"><span>الشاشة الرئيسية — الاتجاه B</span><span class="zoom-hint">🔍 تكبير</span></div>
+          </div>
+          <div class="shot-box" data-zoom="./assets/concepts/concept_b_gameplay.jpg">
+            <img src="./assets/concepts/concept_b_gameplay.jpg" alt="Direction B Gameplay" loading="lazy" />
+            <div class="shot-cap"><span>الأدوار — برج برطمانات قوس قزح فوق البحيرة</span><span class="zoom-hint">🔍 تكبير</span></div>
+          </div>
+        </div>
+      </article>
+
+      <!-- DIRECTION C -->
+      <article class="dir-card" id="card-C">
+        <div class="dir-top">
+          <div class="dir-title-wrap">
+            <span class="dir-letter" style="background:linear-gradient(180deg,#a855f7,#7e22ce);box-shadow:0 3px 0 #581c87">C</span>
+            <h3 class="dir-title">قصر الفراعنة وقلاع الكريستال — Royal Oasis (معاينة عربية)</h3>
+          </div>
+          <button class="pick-btn" data-pick-dir="C">✓ اختر الاتجاه C</button>
+        </div>
+        <p class="dir-sub">شعار «إيجي سماش» بنفسجي وذهبي مجنّح + بطاقات علوية كريمية دافئة + شريط سفلي مخملي ياقوتي دافئ بروح الألعاب العالمية. ساحة اللعب: قلاع الكريستال الثلجي الفيروزي الشفاف مع أحجار فرعونية منحوتة وأعمدة نيلية.</p>
+        <div class="pair-grid">
+          <div class="shot-box" data-zoom="./assets/concepts/concept_c_home_ar.jpg">
+            <img src="./assets/concepts/concept_c_home_ar.jpg" alt="Direction C Arabic Home" loading="lazy" />
+            <div class="shot-cap"><span>الشاشة الرئيسية بالعربية — الاتجاه C</span><span class="zoom-hint">🔍 تكبير</span></div>
+          </div>
+          <div class="shot-box" data-zoom="./assets/concepts/concept_c_gameplay.jpg">
+            <img src="./assets/concepts/concept_c_gameplay.jpg" alt="Direction C Crystal Fortress" loading="lazy" />
+            <div class="shot-cap"><span>الأدوار — قلعة الكريستال الفيروزي فوق وادي النيل</span><span class="zoom-hint">🔍 تكبير</span></div>
+          </div>
+        </div>
+      </article>
+
+      <!-- DIRECTION D -->
+      <article class="dir-card" id="card-D">
+        <div class="dir-top">
+          <div class="dir-title-wrap">
+            <span class="dir-letter" style="background:linear-gradient(180deg,#10b981,#047857);box-shadow:0 3px 0 #064e3b">D</span>
+            <h3 class="dir-title">واحة الفراعنة الناعمة — Pixar Toy-Craft (معاينة عربية)</h3>
+          </div>
+          <button class="pick-btn" data-pick-dir="D">✓ اختر الاتجاه D</button>
+        </div>
+        <p class="dir-sub">أنعم وأخف تصميم بأسلوب Pixar / Nintendo — إضاءة ذهبية مشمسة، شعار «إيجي سماش» فيروزي ومرجاني مشرق، شريط سفلي أبيض-كريمي عائم بدون أي ازدحام. ساحة اللعب: مسلّات خشب الأرز المنحوتة فوق مكعبات التاج النيلي.</p>
+        <div class="pair-grid">
+          <div class="shot-box" data-zoom="./assets/concepts/concept_d_home_ar.jpg">
+            <img src="./assets/concepts/concept_d_home_ar.jpg" alt="Direction D Arabic Home" loading="lazy" />
+            <div class="shot-cap"><span>الشاشة الرئيسية بالعربية — الاتجاه D</span><span class="zoom-hint">🔍 تكبير</span></div>
+          </div>
+          <div class="shot-box" data-zoom="./assets/concepts/concept_d_gameplay.jpg">
+            <img src="./assets/concepts/concept_d_gameplay.jpg" alt="Direction D Cedar Spires" loading="lazy" />
+            <div class="shot-cap"><span>الأدوار — المسلّات الخشبية ومكعبات التاج النيلي</span><span class="zoom-hint">🔍 تكبير</span></div>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- TAB 2: TYPOGRAPHY BOARDS & LIVE INTERACTIVE FONT TESTER -->
+    <section id="view-fonts" class="hidden">
+      <div class="section-head">
+        <h2>مقارنة الخطوط الاحترافية للألعاب (العربي + الإنجليزي)</h2>
+        <p>شاهد اللوحتين الفنيتين ثم جرّب الخطوط الحقيقية مباشرة على أزرار اللعبة الحية بالأسفل!</p>
+      </div>
+
+      <div class="board-card">
+        <h3>🇸🇦 لوحة مقارنة الخطوط العربية لألعاب الموبايل (اضغط للتكبير)</h3>
+        <img src="./assets/concepts/typography_board_ar.jpg" alt="Arabic Game Typography Board" data-zoom="./assets/concepts/typography_board_ar.jpg" />
+      </div>
+
+      <div class="board-card">
+        <h3>🇬🇧 لوحة مقارنة الخطوط الإنجليزية لألعاب الموبايل (اضغط للتكبير)</h3>
+        <img src="./assets/concepts/typography_board_en.jpg" alt="English Game Typography Board" data-zoom="./assets/concepts/typography_board_en.jpg" />
+      </div>
+
+      <!-- LIVE INTERACTIVE PLAYGROUND -->
+      <div class="playground">
+        <div class="section-head" style="margin-top:0">
+          <h2>⚡ جرّب الخطوط الحقيقية مباشرة الآن!</h2>
+          <p>اضغط على أي خط عربي أو إنجليزي وشاهد شكل الأزرار والأرقام الحية فوراً</p>
+        </div>
+
+        <div class="pg-controls">
+          <div class="pg-group">
+            <div class="pg-group-title">اختر الخط العربي:</div>
+            <div class="chip-row" id="ar-font-chips">
+              <button class="font-chip active" data-ar-font="'Baloo Bhaijaan 2', sans-serif" data-ar-title="'Lalezar', 'Baloo Bhaijaan 2', sans-serif" data-ar-name="خط 1: بالو الكرتوني (Baloo + Lalezar)">1. بالو الكرتوني (Baloo)</button>
+              <button class="font-chip" data-ar-font="'Marhey', sans-serif" data-ar-title="'Marhey', sans-serif" data-ar-name="خط 2: مرحي الناعم (Marhey + Rubik)">2. مرحي الناعم (Marhey)</button>
+              <button class="font-chip" data-ar-font="'Changa', sans-serif" data-ar-title="'Changa', sans-serif" data-ar-name="خط 3: شانجا الأركيد (Changa)">3. شانجا الأركيد (Changa)</button>
+              <button class="font-chip" data-ar-font="'Readex Pro', sans-serif" data-ar-title="'Vazirmatn', sans-serif" data-ar-name="خط 4: ريديكس الناعم (Readex + Vazirmatn)">4. ريديكس الناعم (Readex)</button>
+            </div>
+          </div>
+
+          <div class="pg-group">
+            <div class="pg-group-title">Choose English Game Font:</div>
+            <div class="chip-row" id="en-font-chips">
+              <button class="font-chip active" data-en-font="'Fredoka', sans-serif" data-en-title="'Lilita One', sans-serif" data-en-name="Style 1: Candy Bounce (Lilita + Fredoka)">1. Candy Bounce (Lilita)</button>
+              <button class="font-chip" data-en-font="'Nunito', sans-serif" data-en-title="'Titan One', sans-serif" data-en-name="Style 2: Royal Titan (Titan + Nunito)">2. Royal Titan (Titan One)</button>
+              <button class="font-chip" data-en-font="'Baloo 2', sans-serif" data-en-title="'Luckiest Guy', sans-serif" data-en-name="Style 3: Arcade Punch (Luckiest Guy)">3. Arcade Punch (Luckiest)</button>
+              <button class="font-chip" data-en-font="'Baloo 2', sans-serif" data-en-title="'Fredoka', sans-serif" data-en-name="Style 4: Soft Pixar (Fredoka + Baloo)">4. Soft Pixar (Fredoka)</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="live-stage" id="live-stage">
+          <div class="live-top-pills">
+            <span class="cream-pill">🪙 <b id="live-coins">61,478</b></span>
+            <span class="cream-pill">💎 <b id="live-gems">725</b></span>
+            <span class="cream-pill">❤️ <b id="live-hearts">5/5</b></span>
+          </div>
+          <div class="live-logo" id="live-logo">إيجي سماش</div>
+          <div class="live-plaque">
+            <div class="live-level-txt" id="live-level">الدور 149</div>
+          </div>
+          <br />
+          <button class="live-play-btn" id="live-play" type="button">العب الآن</button>
+          <br />
+          <div class="live-lang-toggle">
+            <button class="active" data-preview-lang="ar">معاينة بالعربي 🇪🇬</button>
+            <button data-preview-lang="en">Preview in English 🇬🇧</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- STICKY CHOICE SUMMARY -->
+  <div class="summary-dock">
+    <div class="summary-txt" id="summary-txt">اختيارك الحالي: الاتجاه A • خط 1: بالو الكرتوني • Style 1: Candy Bounce</div>
+    <button class="copy-btn" id="btn-copy-choice" type="button">📋 نسخ اختياري</button>
+  </div>
+
+  <!-- FULLSCREEN LIGHTBOX -->
+  <div class="lightbox" id="lightbox"><img id="lightbox-img" src="" alt="Preview" /></div>
+
+  <script>
+    const state = {
+      dir: 'A',
+      arName: 'خط 1: بالو الكرتوني (Baloo + Lalezar)',
+      arFont: "'Baloo Bhaijaan 2', sans-serif",
+      arTitle: "'Lalezar', 'Baloo Bhaijaan 2', sans-serif",
+      enName: 'Style 1: Candy Bounce (Lilita + Fredoka)',
+      enFont: "'Fredoka', sans-serif",
+      enTitle: "'Lilita One', sans-serif",
+      previewLang: 'ar',
+    };
+
+    function updateSummary() {
+      document.getElementById('summary-txt').textContent =
+        `اختيارك الحالي: الاتجاه ${state.dir} • ${state.arName} • ${state.enName}`;
+      document.querySelectorAll('.dir-card').forEach(c => c.classList.remove('selected'));
+      const activeCard = document.getElementById('card-' + state.dir);
+      if (activeCard) activeCard.classList.add('selected');
+      document.querySelectorAll('[data-pick-dir]').forEach(b => {
+        const isMe = b.dataset.pickDir === state.dir;
+        b.classList.toggle('picked', isMe);
+        b.textContent = isMe ? `★ تم اختيار الاتجاه ${b.dataset.pickDir}` : `✓ اختر الاتجاه ${b.dataset.pickDir}`;
+      });
+    }
+
+    function updateLiveStage() {
+      const isAr = state.previewLang === 'ar';
+      const titleFont = isAr ? state.arTitle : state.enTitle;
+      const bodyFont = isAr ? state.arFont : state.enFont;
+      const logo = document.getElementById('live-logo');
+      const lv = document.getElementById('live-level');
+      const play = document.getElementById('live-play');
+      const pills = document.querySelectorAll('.cream-pill');
+
+      logo.style.fontFamily = titleFont;
+      logo.textContent = isAr ? 'إيجي سماش' : 'EGYSMASH';
+      lv.style.fontFamily = titleFont;
+      lv.textContent = isAr ? 'الدور 149' : 'Level 149';
+      play.style.fontFamily = bodyFont;
+      play.textContent = isAr ? 'العب الآن' : 'PLAY';
+      pills.forEach(p => { p.style.fontFamily = bodyFont; });
+    }
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const v = btn.dataset.view;
+        document.getElementById('view-directions').classList.toggle('hidden', v !== 'directions');
+        document.getElementById('view-fonts').classList.toggle('hidden', v !== 'fonts');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+    });
+
+    document.querySelectorAll('[data-pick-dir]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.dir = btn.dataset.pickDir;
+        updateSummary();
+      });
+    });
+
+    document.querySelectorAll('#ar-font-chips .font-chip').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#ar-font-chips .font-chip').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.arFont = btn.dataset.arFont;
+        state.arTitle = btn.dataset.arTitle;
+        state.arName = btn.dataset.arName;
+        state.previewLang = 'ar';
+        syncLangBtns();
+        updateLiveStage();
+        updateSummary();
+      });
+    });
+
+    document.querySelectorAll('#en-font-chips .font-chip').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#en-font-chips .font-chip').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.enFont = btn.dataset.enFont;
+        state.enTitle = btn.dataset.enTitle;
+        state.enName = btn.dataset.enName;
+        state.previewLang = 'en';
+        syncLangBtns();
+        updateLiveStage();
+        updateSummary();
+      });
+    });
+
+    function syncLangBtns() {
+      document.querySelectorAll('[data-preview-lang]').forEach(b => {
+        b.classList.toggle('active', b.dataset.previewLang === state.previewLang);
+      });
+    }
+
+    document.querySelectorAll('[data-preview-lang]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.previewLang = btn.dataset.previewLang;
+        syncLangBtns();
+        updateLiveStage();
+      });
+    });
+
+    const lb = document.getElementById('lightbox');
+    const lbImg = document.getElementById('lightbox-img');
+    document.querySelectorAll('[data-zoom]').forEach(el => {
+      el.addEventListener('click', () => {
+        lbImg.src = el.dataset.zoom;
+        lb.classList.add('open');
+      });
+    });
+    lb.addEventListener('click', () => lb.classList.remove('open'));
+
+    document.getElementById('btn-copy-choice').addEventListener('click', async () => {
+      const txt = `اختياري لتطوير EGYSMASH:\n- الاتجاه البصري: ${state.dir}\n- الخط العربي: ${state.arName}\n- الخط الإنجليزي: ${state.enName}`;
+      try {
+        await navigator.clipboard.writeText(txt);
+        const btn = document.getElementById('btn-copy-choice');
+        btn.textContent = '✓ تم النسخ!';
+        setTimeout(() => { btn.textContent = '📋 نسخ اختياري'; }, 1800);
+      } catch {
+        alert(txt);
+      }
+    });
+
+    updateSummary();
+    updateLiveStage();
+  </script>
+</body>
+</html>
