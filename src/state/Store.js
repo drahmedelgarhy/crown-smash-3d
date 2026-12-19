@@ -1,6 +1,12 @@
 import { MAX_LEVEL } from '../game/Levels.js';
 import { CANNON_SKINS, HERO_CATALOG } from '../game/AssetFactory.js';
-import { SEASON_TRACK_SCHEMA, getBallSpec, getLionOutfitSpec } from './SeasonSystem.js';
+import { SEASON_TRACK_SCHEMA, SEASONAL_MISSIONS_DEFAULT, getBallSpec, getLionOutfitSpec } from './SeasonSystem.js';
+import {
+  getIsoWeekKey,
+  createDefaultWeeklyMissions,
+  evaluateAchievements,
+  appendLedgerEntry,
+} from './EconomyEngine.js';
 import {
   CITY_LAND_ZONES,
   CITY_VISUAL_STYLES,
@@ -205,10 +211,16 @@ function createDefaultState() {
     claimedMapChests: [],
     claimedRunIds: [],
     missions: JSON.parse(JSON.stringify(DEFAULT_MISSIONS)),
+    weeklyKey: getIsoWeekKey(),
+    weeklyMissions: createDefaultWeeklyMissions(),
+    seasonalMissions: SEASONAL_MISSIONS_DEFAULT.map((m) => ({ ...m, progress: 0, claimed: false })),
+    claimedAchievements: [],
+    rewardHistory: [],
     settings: {
       sound: true,
       music: true,
       haptics: true,
+      quality: 'auto',
     },
     city: createInitialCityState(Date.now() - 45000),
   };
@@ -347,10 +359,34 @@ export class GameStore {
         };
       }
 
+      const curWeekKey = getIsoWeekKey();
+      const sameWeek = parsed.weeklyKey === curWeekKey && Array.isArray(parsed.weeklyMissions);
+      const mergedWeekly = createDefaultWeeklyMissions().map((wm) => {
+        if (!sameWeek) return wm;
+        const found = parsed.weeklyMissions.find((p) => p && p.id === wm.id);
+        return found ? { ...wm, progress: Math.min(wm.target, Math.max(0, Number(found.progress) || 0)), claimed: Boolean(found.claimed) } : wm;
+      });
+
+      const mergedSeasonalMissions = SEASONAL_MISSIONS_DEFAULT.map((sm) => {
+        const found = Array.isArray(parsed.seasonalMissions)
+          ? parsed.seasonalMissions.find((p) => p && p.id === sm.id)
+          : null;
+        return found
+          ? { ...sm, progress: Math.min(sm.target, Math.max(0, Number(found.progress) || 0)), claimed: Boolean(found.claimed) }
+          : { ...sm, progress: 0, claimed: false };
+      });
+
+      const claimedAchievements = Array.isArray(parsed.claimedAchievements)
+        ? [...new Set(parsed.claimedAchievements.filter((id) => typeof id === 'string'))]
+        : [];
+
+      const rewardHistory = Array.isArray(parsed.rewardHistory) ? parsed.rewardHistory.slice(0, 50) : [];
+
       return {
         ...def,
         ...parsed,
-        diamonds: typeof parsed.diamonds === 'number' ? parsed.diamonds : def.diamonds,
+        coins: Math.max(0, typeof parsed.coins === 'number' && Number.isFinite(parsed.coins) ? Math.floor(parsed.coins) : def.coins),
+        diamonds: Math.max(0, typeof parsed.diamonds === 'number' && Number.isFinite(parsed.diamonds) ? Math.floor(parsed.diamonds) : def.diamonds),
         ownedCannons,
         equippedCannon,
         cannonUpgrades,
@@ -373,6 +409,11 @@ export class GameStore {
         boatRace: parsed.boatRace && Array.isArray(parsed.boatRace.rivals) ? parsed.boatRace : def.boatRace,
         towerTrap: parsed.towerTrap ? { ...def.towerTrap, ...parsed.towerTrap } : def.towerTrap,
         missions: mergedMissions,
+        weeklyKey: curWeekKey,
+        weeklyMissions: mergedWeekly,
+        seasonalMissions: mergedSeasonalMissions,
+        claimedAchievements,
+        rewardHistory,
         city: mergedCity,
       };
     } catch {
@@ -568,16 +609,61 @@ export class GameStore {
     return true;
   }
 
-  // ==================== DAILY GAINS & MILESTONE CHESTS ====================
+  _recordLedger(source, deltaCoins = 0, deltaDiamonds = 0) {
+    if (!deltaCoins && !deltaDiamonds) return;
+    this.state.rewardHistory = appendLedgerEntry(this.state.rewardHistory, {
+      source,
+      deltaCoins,
+      deltaDiamonds,
+      coinsAfter: this.state.coins || 0,
+      diamondsAfter: this.state.diamonds || 0,
+    });
+  }
+
+  getRewardHistory(limit = 25) {
+    const list = Array.isArray(this.state.rewardHistory) ? this.state.rewardHistory : [];
+    return list.slice(0, Math.max(1, limit));
+  }
+
+  // ==================== DAILY, WEEKLY, ACHIEVEMENT & SEASONAL PROGRESSION ====================
   addDailyGainPoints(pts) {
     this.state.dailyGainPoints = Math.min(1000, (this.state.dailyGainPoints || 0) + pts);
   }
 
   incrementMission(id, amount = 1) {
     const m = this.state.missions.find((item) => item.id === id);
-    if (!m || m.claimed) return;
-    m.progress = Math.min(m.target, m.progress + amount);
+    if (m && !m.claimed) {
+      m.progress = Math.min(m.target, m.progress + amount);
+    }
+    // Mirror progress cleanly into Weekly & Seasonal Missions
+    if (id === 'levels') {
+      this._incWeekly('wk_levels', amount);
+      this._incSeasonal('sm_arena_wins', amount);
+    } else if (id === 'smash') {
+      this._incWeekly('wk_smash', amount);
+      this._incSeasonal('sm_smash_pieces', amount);
+    } else if (id === 'upgrade') {
+      this._incWeekly('wk_upgrades', amount);
+      this._incSeasonal('sm_workshop_upg', amount);
+    } else if (id === 'city') {
+      this._incWeekly('wk_city', amount);
+      this._incSeasonal('sm_city_actions', amount);
+    }
     this.save();
+  }
+
+  _incWeekly(id, amount = 1) {
+    if (!Array.isArray(this.state.weeklyMissions)) return;
+    const wm = this.state.weeklyMissions.find((w) => w.id === id);
+    if (!wm || wm.claimed) return;
+    wm.progress = Math.min(wm.target, wm.progress + amount);
+  }
+
+  _incSeasonal(id, amount = 1) {
+    if (!Array.isArray(this.state.seasonalMissions)) return;
+    const sm = this.state.seasonalMissions.find((item) => item.id === id);
+    if (!sm || sm.claimed) return;
+    sm.progress = Math.min(sm.target, sm.progress + amount);
   }
 
   claimMission(id) {
@@ -585,9 +671,50 @@ export class GameStore {
     if (!m || m.claimed || m.progress < m.target) return 0;
     m.claimed = true;
     this.state.coins += m.reward;
+    this._recordLedger(`daily_mission:${id}`, m.reward, 0);
     this.addDailyGainPoints(m.points || 120);
     this.save();
     return m.reward;
+  }
+
+  claimWeeklyMission(id) {
+    if (!Array.isArray(this.state.weeklyMissions)) return null;
+    const wm = this.state.weeklyMissions.find((item) => item.id === id);
+    if (!wm || wm.claimed || wm.progress < wm.target) return null;
+    wm.claimed = true;
+    this.state.coins += wm.coins;
+    this.state.diamonds += wm.diamonds;
+    this._recordLedger(`weekly_mission:${id}`, wm.coins, wm.diamonds);
+    this.save();
+    return { id: wm.id, coins: wm.coins, diamonds: wm.diamonds };
+  }
+
+  getAchievements() {
+    return evaluateAchievements(this.state);
+  }
+
+  claimAchievement(achId) {
+    const list = this.getAchievements();
+    const target = list.find((a) => a.id === achId);
+    if (!target || !target.ready || target.claimed) return null;
+    if (!Array.isArray(this.state.claimedAchievements)) this.state.claimedAchievements = [];
+    if (this.state.claimedAchievements.includes(achId)) return null;
+    this.state.claimedAchievements.push(achId);
+    this.state.coins += target.coins;
+    this.state.diamonds += target.diamonds;
+    this._recordLedger(`achievement:${achId}`, target.coins, target.diamonds);
+    this.save();
+    return { id: target.id, coins: target.coins, diamonds: target.diamonds };
+  }
+
+  claimSeasonalMission(id) {
+    if (!Array.isArray(this.state.seasonalMissions)) return null;
+    const sm = this.state.seasonalMissions.find((item) => item.id === id);
+    if (!sm || sm.claimed || sm.progress < sm.target) return null;
+    sm.claimed = true;
+    this.state.seasonXp = (this.state.seasonXp || 0) + sm.xpReward;
+    this.save();
+    return { id: sm.id, xpReward: sm.xpReward, seasonXp: this.state.seasonXp };
   }
 
   canClaimMilestone(msId) {
@@ -602,14 +729,17 @@ export class GameStore {
     this.state.claimedMilestones.push(msId);
     this.state.coins += ms.coins;
     this.state.diamonds += ms.diamonds;
+    this._recordLedger(`daily_milestone:${msId}`, ms.coins, ms.diamonds);
     this.save();
     return ms;
   }
 
   hasUnclaimedMissions() {
     const anyMission = this.state.missions.some((m) => !m.claimed && m.progress >= m.target);
+    const anyWeekly = Array.isArray(this.state.weeklyMissions) && this.state.weeklyMissions.some((w) => !w.claimed && w.progress >= w.target);
+    const anyAch = this.getAchievements().some((a) => a.ready);
     const anyMs = DAILY_MILESTONES.some((ms) => this.canClaimMilestone(ms.id));
-    return anyMission || anyMs;
+    return anyMission || anyWeekly || anyAch || anyMs;
   }
 
   // ==================== COMPETITIONS: BOAT RACE, TOWER TRAP, STREAK WHEEL, TEAMS ====================
@@ -851,6 +981,7 @@ export class GameStore {
     const totalEarned = baseCoins + bonusBalls + skillBonus;
     this.state.coins += totalEarned;
     this.state.diamonds += diamondsEarned;
+    this._recordLedger(`level_win:${levelNum}`, totalEarned + chestBonus, diamondsEarned + (chestBonus > 0 ? 6 : 0));
     this.state.totalSmashed += Math.max(0, opts.piecesSmashed || 0);
     this.save();
 
@@ -1057,13 +1188,28 @@ export class GameStore {
       if (!Array.isArray(this.state.ownedLionCosmetics)) this.state.ownedLionCosmetics = ['pharaoh_default'];
       if (!this.state.ownedLionCosmetics.includes(rew.itemId)) this.state.ownedLionCosmetics.push(rew.itemId);
       this.state.equippedLionCosmetic = rew.itemId;
+    } else if (rew.kind === 'cityDecor') {
+      const city = this.getCityState();
+      city.inventory.push({ type: rew.itemId, level: 1 });
     } else if (rew.kind === 'grandChest') {
       this.state.coins += rew.coins || 2500;
       this.state.diamonds += rew.diamonds || 25;
+      this._recordLedger(`season_tier:${num}`, rew.coins || 2500, rew.diamonds || 25);
     }
+
+    if (rew.kind === 'coins') this._recordLedger(`season_tier:${num}`, rew.amount || 0, 0);
+    if (rew.kind === 'diamonds') this._recordLedger(`season_tier:${num}`, 0, rew.amount || 0);
 
     this.save();
     return { tier: num, reward: rew };
+  }
+
+  setQualitySetting(tier = 'auto') {
+    const valid = ['auto', 'high', 'eco'].includes(tier) ? tier : 'auto';
+    if (!this.state.settings) this.state.settings = { sound: true, music: true, haptics: true, quality: valid };
+    this.state.settings.quality = valid;
+    this.save();
+    return valid;
   }
 
   // ==================== KINGDOM CITY PERSISTENCE & ATOMIC ECONOMY ====================
@@ -1197,6 +1343,10 @@ export class GameStore {
       lastCollectedAt: Date.now(),
     };
     city.buildings.push(building);
+    if (cost > 0) {
+      this._recordLedger(`city_build:${type}`, currency === 'coins' ? -cost : 0, currency === 'diamonds' ? -cost : 0);
+    }
+    this.incrementMission('city', 1);
     this.save();
     return { ok: true, building, currency, cost, fromInventory: Boolean(fromInventory) };
   }
@@ -1280,6 +1430,7 @@ export class GameStore {
     const cur = info.currency === 'diamonds' ? 'diamonds' : 'coins';
     this.state[cur] = (this.state[cur] || 0) + info.accrued;
     target.lastCollectedAt = nowMs;
+    this._recordLedger(`city_yield:${target.type}`, cur === 'coins' ? info.accrued : 0, cur === 'diamonds' ? info.accrued : 0);
     this.save();
     return { ok: true, currency: cur, amount: info.accrued };
   }

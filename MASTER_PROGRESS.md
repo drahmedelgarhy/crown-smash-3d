@@ -21,13 +21,13 @@
 | **3** | **Smash Arena Evolution** | **COMPLETED & VERIFIED** | `73da201` | `30 / 30` pass + Multi-Arena QA | Live |
 | **4** | **Level Generation & Difficulty Progression** | **COMPLETED & VERIFIED** | `de46a72` | `32 / 32` pass (`21/21` Physics Solvable) | Live |
 | **5** | **Character & Collection System** | **COMPLETED & VERIFIED** | `7c87c9e` | `36 / 36` pass + Live WebGL Collection QA | Live |
-| **6** | **Kingdom World Expansion** | **COMPLETED & VERIFIED** | *(committing)* | `40 / 40` pass + Day/Night & Districts QA | GitHub Pages |
-| **7** | **Free Building System (Full Editor)** | **COMPLETED & VERIFIED** | *(committing)* | `40 / 40` pass + Walkable Roads & Stash QA | GitHub Pages |
-| **8** | **Economy & Rewards** | **IN PROGRESS** | — | — | — |
-| **9** | **Seasons & Live Events** | **IN PROGRESS** | — | — | — |
-| **10** | **Social & Competitive Architecture** | Pending | — | — | — |
-| **11** | **Monetization Readiness (Disabled Pending Approval)** | Pending | — | — | — |
-| **12** | **Mobile Quality & Release Preparation** | Pending | — | — | — |
+| **6** | **Kingdom World Expansion** | **COMPLETED & VERIFIED** | `2ad89ce` | `40 / 40` pass + Day/Night & Districts QA | Live |
+| **7** | **Free Building System (Full Editor)** | **COMPLETED & VERIFIED** | `2ad89ce` | `40 / 40` pass + Walkable Roads & Stash QA | Live |
+| **8** | **Economy & Rewards** | **COMPLETED & VERIFIED** | *(committing)* | `43 / 43` pass (Ledger, Weekly, 10 Achievements) | GitHub Pages |
+| **9** | **Seasons & Live Events** | **COMPLETED & VERIFIED** | *(committing)* | `43 / 43` pass (Multi-Season, Quests, Free Track) | GitHub Pages |
+| **10** | **Social & Competitive Architecture** | **IN PROGRESS** | — | — | — |
+| **11** | **Monetization Readiness (Disabled Pending Approval)** | **IN PROGRESS** | — | — | — |
+| **12** | **Mobile Quality & Release Preparation** | **IN PROGRESS** | — | — | — |
 
 ---
 

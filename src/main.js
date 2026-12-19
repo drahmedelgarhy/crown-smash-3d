@@ -4,7 +4,7 @@ import { GameEngine } from './game/GameEngine.js';
 import { CANNON_SKINS, HERO_CATALOG } from './game/AssetFactory.js';
 import { getLevelConfig, getChapterInfo, getCycleUnlock, MAX_LEVEL } from './game/Levels.js';
 import { LANGUAGES, createTranslator } from './i18n/Translations.js';
-import { BALL_CATALOG, LION_OUTFIT_CATALOG, SEASON_TRACK_SCHEMA, getBallSpec, getLionOutfitSpec } from './state/SeasonSystem.js';
+import { BALL_CATALOG, LION_OUTFIT_CATALOG, SEASON_TRACK_SCHEMA, LIVE_EVENTS_CONFIG, getBallSpec, getLionOutfitSpec } from './state/SeasonSystem.js';
 import { CityEngine } from './city/CityEngine.js';
 import {
   BUILD_CATALOG_ORDER,
@@ -1938,6 +1938,8 @@ function openMissionsModal() {
   modalMissions.classList.remove('hidden');
 }
 
+let activeMissionsTab = 'daily';
+
 function renderMissions() {
   // 1. Render 4 Milestone Chests Bar (20 / 200 / 500 / 1000)
   const msRow = document.getElementById('daily-milestones-row');
@@ -1976,10 +1978,115 @@ function renderMissions() {
     });
   }
 
-  // 2. Render Daily Task Cards
+  document.querySelectorAll('#missions-subtabs .city-btab').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.mtab === activeMissionsTab);
+  });
+
   const list = document.getElementById('missions-list');
   list.innerHTML = '';
 
+  if (activeMissionsTab === 'weekly') {
+    (store.state.weeklyMissions || []).forEach((wm) => {
+      const pct = Math.min(100, Math.round((wm.progress / wm.target) * 100));
+      const ready = !wm.claimed && wm.progress >= wm.target;
+      const card = document.createElement('div');
+      card.className = 'mission-card';
+      card.innerHTML = `
+        <div class="mission-ico-wrap"><img src="${wm.icon}" alt="" /></div>
+        <div class="mission-info">
+          <div class="mission-title">${t(wm.titleKey)}</div>
+          <div class="mission-bar">
+            <div class="mission-bar-fill" style="width:${pct}%"></div>
+            <div class="mission-bar-txt">${wm.progress} / ${wm.target}</div>
+          </div>
+        </div>
+        <button class="${ready ? 'btn-glossy-green' : 'btn-glossy-orange'} shop-buy-btn" ${!ready ? 'disabled style="opacity:0.6;cursor:default;"' : ''}>
+          ${wm.claimed ? t('doneTag') : `🪙${wm.coins} 💎${wm.diamonds}`}
+        </button>
+      `;
+      const btn = card.querySelector('button');
+      if (ready) {
+        btn.addEventListener('click', () => {
+          const earned = store.claimWeeklyMission(wm.id);
+          if (earned) {
+            sound.playGiftOpen();
+            showRewardToast(`+${earned.coins} 🪙 • +${earned.diamonds} 💎`);
+            renderMissions();
+            refreshLobbyUI();
+          }
+        });
+      }
+      list.appendChild(card);
+    });
+    return;
+  }
+
+  if (activeMissionsTab === 'achievements') {
+    store.getAchievements().forEach((ach) => {
+      const pct = Math.min(100, Math.round((ach.progress / ach.target) * 100));
+      const card = document.createElement('div');
+      card.className = 'mission-card';
+      card.innerHTML = `
+        <div class="mission-ico-wrap"><img src="${ach.icon}" alt="" /></div>
+        <div class="mission-info">
+          <div class="mission-title">${t(ach.titleKey)}</div>
+          <div style="font-size:0.68rem;color:#6b3c14;margin-bottom:3px;">${t(ach.descKey)}</div>
+          <div class="mission-bar">
+            <div class="mission-bar-fill" style="width:${pct}%"></div>
+            <div class="mission-bar-txt">${ach.progress} / ${ach.target}</div>
+          </div>
+        </div>
+        <button class="${ach.ready ? 'btn-glossy-green' : 'btn-glossy-orange'} shop-buy-btn" ${!ach.ready ? 'disabled style="opacity:0.6;cursor:default;"' : ''}>
+          ${ach.claimed ? t('doneTag') : `🪙${ach.coins} 💎${ach.diamonds}`}
+        </button>
+      `;
+      const btn = card.querySelector('button');
+      if (ach.ready) {
+        btn.addEventListener('click', () => {
+          const earned = store.claimAchievement(ach.id);
+          if (earned) {
+            sound.playWinFanfare();
+            showRewardToast(`🏆 +${earned.coins} 🪙 • +${earned.diamonds} 💎`);
+            renderMissions();
+            refreshLobbyUI();
+          }
+        });
+      }
+      list.appendChild(card);
+    });
+    return;
+  }
+
+  if (activeMissionsTab === 'history') {
+    const entries = store.getRewardHistory(20);
+    if (!entries.length) {
+      const empty = document.createElement('div');
+      empty.style.cssText = 'text-align:center;color:#e8f1ff;font-size:0.8rem;font-weight:700;padding:18px;';
+      empty.textContent = t('ledgerEmpty');
+      list.appendChild(empty);
+      return;
+    }
+    entries.forEach((e) => {
+      const row = document.createElement('div');
+      row.className = 'mission-card';
+      row.style.padding = '8px 10px';
+      const cTxt = e.deltaCoins ? `${e.deltaCoins > 0 ? '+' : ''}${e.deltaCoins} 🪙` : '';
+      const dTxt = e.deltaDiamonds ? `${e.deltaDiamonds > 0 ? '+' : ''}${e.deltaDiamonds} 💎` : '';
+      row.innerHTML = `
+        <div class="mission-info">
+          <div class="mission-title" style="font-size:0.78rem;">${e.source}</div>
+          <div style="font-size:0.68rem;color:#6b3c14;">Bal: 🪙 ${e.coinsAfter.toLocaleString()} • 💎 ${e.diamondsAfter}</div>
+        </div>
+        <div style="font-weight:900;font-size:0.76rem;color:${(e.deltaCoins + e.deltaDiamonds) >= 0 ? '#118a4e' : '#c92a2a'};white-space:nowrap;">
+          ${cTxt} ${dTxt}
+        </div>
+      `;
+      list.appendChild(row);
+    });
+    return;
+  }
+
+  // 2. Render Daily Task Cards
   store.state.missions.forEach((m) => {
     const pct = Math.min(100, Math.round((m.progress / m.target) * 100));
     const ready = !m.claimed && m.progress >= m.target;
@@ -2544,6 +2651,55 @@ function renderSeasonPassModal() {
     }
 
     list.appendChild(tr);
+  });
+
+  // Render Live Events & Seasonal XP Quests below the track
+  const smHeading = document.createElement('div');
+  smHeading.style.cssText = 'color:#ffd84d;font-weight:900;font-size:0.82rem;margin:10px 4px 4px;';
+  smHeading.textContent = t('seasonMissionsHeading');
+  list.appendChild(smHeading);
+
+  (store.state.seasonalMissions || []).forEach((sm) => {
+    const ready = !sm.claimed && sm.progress >= sm.target;
+    const row = document.createElement('div');
+    row.className = 'egy-proto-card';
+    row.innerHTML = `
+      <div class="egy-pc-ico-wrap"><img src="${sm.icon}" alt="" /></div>
+      <div class="egy-pc-info">
+        <div class="egy-pc-title">${t(sm.titleKey)}</div>
+        <div class="egy-pc-desc">${sm.progress} / ${sm.target} • +${sm.xpReward} XP</div>
+      </div>
+      <div class="egy-pc-action">
+        <button class="egy-proto-btn ${ready ? 'buy' : 'locked'}" type="button" ${!ready ? 'disabled' : ''}>
+          ${sm.claimed ? t('seasonClaimedLbl') : `+${sm.xpReward} XP`}
+        </button>
+      </div>
+    `;
+    const btn = row.querySelector('button');
+    if (ready) {
+      btn.addEventListener('click', () => {
+        const res = store.claimSeasonalMission(sm.id);
+        if (res) {
+          sound.playGiftOpen();
+          showRewardToast(`+${res.xpReward} Season XP`);
+          renderSeasonPassModal();
+        }
+      });
+    }
+    list.appendChild(row);
+  });
+
+  LIVE_EVENTS_CONFIG.forEach((ev) => {
+    const row = document.createElement('div');
+    row.className = 'egy-proto-card is-active';
+    row.innerHTML = `
+      <div class="egy-pc-ico-wrap"><img src="${ev.icon}" alt="" /></div>
+      <div class="egy-pc-info">
+        <div class="egy-pc-title">${t(ev.titleKey)} <span class="egy-mini-tag season">${ev.bonusTag}</span></div>
+        <div class="egy-pc-desc">${t(ev.descKey)}</div>
+      </div>
+    `;
+    list.appendChild(row);
   });
 }
 
@@ -3655,6 +3811,14 @@ function bindUIEvents() {
       showRewardToast(lbl);
     });
   }
+
+  document.querySelectorAll('#missions-subtabs .city-btab').forEach((tab) => {
+    tab.addEventListener('click', () => {
+      sound.playButton();
+      activeMissionsTab = tab.dataset.mtab || 'daily';
+      renderMissions();
+    });
+  });
 
   document.querySelectorAll('#city-build-tabs .city-btab').forEach((tab) => {
     tab.addEventListener('click', () => {

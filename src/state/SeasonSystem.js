@@ -313,6 +313,104 @@ export const SEASON_TRACK_SCHEMA = Object.freeze({
   ],
 });
 
+export const SEASONAL_MISSIONS_DEFAULT = Object.freeze([
+  {
+    id: 'sm_arena_wins',
+    titleKey: 'smArenaWins',
+    icon: './assets/icons/ico_trophy.png',
+    target: 3,
+    xpReward: 120,
+  },
+  {
+    id: 'sm_smash_pieces',
+    titleKey: 'smSmashPieces',
+    icon: './assets/icons/ico_flame.png',
+    target: 30,
+    xpReward: 110,
+  },
+  {
+    id: 'sm_city_actions',
+    titleKey: 'smCityActions',
+    icon: './assets/icons/ico_pyramid.png',
+    target: 2,
+    xpReward: 140,
+  },
+  {
+    id: 'sm_workshop_upg',
+    titleKey: 'smWorkshopUpg',
+    icon: './assets/icons/ico_hammer.png',
+    target: 2,
+    xpReward: 130,
+  },
+]);
+
+export const LIVE_EVENTS_CONFIG = Object.freeze([
+  {
+    id: 'ev_pyramid_rush',
+    titleKey: 'evPyramidRush',
+    descKey: 'evPyramidRushDesc',
+    icon: './assets/icons/ico_pyramid.png',
+    bonusTag: '+25% Season XP',
+    active: true,
+  },
+  {
+    id: 'ev_nile_festival',
+    titleKey: 'evNileFestival',
+    descKey: 'evNileFestivalDesc',
+    icon: './assets/icons/ico_gift.png',
+    bonusTag: 'Free Track Active',
+    active: true,
+  },
+]);
+
+// Config-driven multi-season registry so future seasons require zero core-code rewrites.
+// Premium IAP stays strictly disabled (`premiumEnabled: false`) pending separate owner approval.
+export const SEASONS_REGISTRY = Object.freeze({
+  s1_eye_of_horus: SEASON_TRACK_SCHEMA,
+  s2_sands_of_ra: Object.freeze({
+    seasonId: 's2_sands_of_ra',
+    titleKey: 'seasonTitleSandsOfRa',
+    daysRemaining: 28,
+    premiumEnabled: false,
+    tiers: [
+      {
+        tier: 1,
+        xpRequired: 60,
+        freeReward: { kind: 'coins', amount: 650, labelKey: 'seasonCoins500', icon: './assets/icons/ico_coin.png' },
+        premiumReward: { kind: 'preview', labelKey: 'seasonPremLockedShort', icon: './assets/icons/ico_coin.png' },
+      },
+      {
+        tier: 2,
+        xpRequired: 180,
+        freeReward: { kind: 'ball', itemId: 'fireball', labelKey: 'ballFireball', icon: './assets/icons/ico_flame.png', tag: 'exclusiveBall' },
+        premiumReward: { kind: 'preview', labelKey: 'seasonPremLockedShort', icon: './assets/icons/icon_diamond.png' },
+      },
+      {
+        tier: 3,
+        xpRequired: 360,
+        freeReward: { kind: 'cosmetic', itemId: 'sun_king_gold', labelKey: 'outfitSunKingGold', icon: './assets/icons/hero_karnak_engineer.png', tag: 'exclusiveCosmetic' },
+        premiumReward: { kind: 'preview', labelKey: 'seasonPremLockedShort', icon: './assets/icons/hero_young_pharaoh.png' },
+      },
+      {
+        tier: 4,
+        xpRequired: 560,
+        freeReward: { kind: 'cityDecor', itemId: 'sphinx_monument', labelKey: 'bldSphinxMonument', icon: './assets/icons/ico_flame.png' },
+        premiumReward: { kind: 'preview', labelKey: 'seasonPremLockedShort', icon: './assets/icons/cannon_anubis_shock.png' },
+      },
+      {
+        tier: 5,
+        xpRequired: 900,
+        freeReward: { kind: 'grandChest', coins: 3000, diamonds: 30, labelKey: 'seasonGrandChest', icon: './assets/icons/ico_chest.png', tag: 'finalReward' },
+        premiumReward: { kind: 'preview', labelKey: 'seasonPremLockedShort', icon: './assets/icons/ico_trophy.png' },
+      },
+    ],
+  }),
+});
+
+export function getSeasonConfig(seasonId = 's1_eye_of_horus') {
+  return SEASONS_REGISTRY[seasonId] || SEASON_TRACK_SCHEMA;
+}
+
 export function getBallSpec(ballId = 'royal_blue') {
   return BALL_CATALOG.find((b) => b.id === ballId) || BALL_CATALOG[0];
 }
