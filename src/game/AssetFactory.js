@@ -2492,28 +2492,28 @@ export class AssetFactory {
     recoilGroup.add(wingCrest);
 
     // Sculpted rear brass breech cap & grip handle crossbar attached to pitchPivot (physical anchor for Pharaoh Lion paws!)
-    const handleBar = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.068, 8, 20, Math.PI), trimMat);
+    const handleBar = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.066, 8, 20, Math.PI), trimMat);
     handleBar.rotation.x = -Math.PI * 0.5;
     handleBar.rotation.z = Math.PI;
-    handleBar.position.set(0, 0.06, 0.88);
+    handleBar.position.set(0, 0.22, 0.8);
     pitchPivot.add(handleBar);
 
     const makeGripCollar = (x, y, z) => {
-      const collar = new THREE.Mesh(new THREE.SphereGeometry(0.088, 10, 8), trimMat);
+      const collar = new THREE.Mesh(new THREE.SphereGeometry(0.086, 10, 8), trimMat);
       collar.position.set(x, y, z);
       pitchPivot.add(collar);
     };
-    makeGripCollar(-0.42, 0.06, 1.07);
-    makeGripCollar(-0.08, 0.06, 1.33);
+    makeGripCollar(-0.245, 0.22, 1.14);
+    makeGripCollar(-0.415, 0.22, 0.86);
 
     const leftGripAnchor = new THREE.Object3D();
     leftGripAnchor.name = 'leftGripAnchor';
-    leftGripAnchor.position.set(-0.42, 0.06, 1.07);
+    leftGripAnchor.position.set(-0.245, 0.22, 1.14);
     pitchPivot.add(leftGripAnchor);
 
     const rightGripAnchor = new THREE.Object3D();
     rightGripAnchor.name = 'rightGripAnchor';
-    rightGripAnchor.position.set(-0.08, 0.06, 1.33);
+    rightGripAnchor.position.set(-0.415, 0.22, 0.86);
     pitchPivot.add(rightGripAnchor);
 
     // Distinct silhouette ornaments per Cannon Skin
@@ -3447,6 +3447,86 @@ export class AssetFactory {
       flameCore.position.z = -0.52;
       rocket.add(flameCore);
       return rocket;
+    }
+
+    // Distinct 3D collectible cannon ball variants (cached, zero per-shot disposal)
+    if (mode === 'ball_solar_gold' || mode === 'ball_horus_amethyst' || mode === 'ball_royal_blue' || mode === 'amethyst') {
+      const ballOrb = new THREE.Group();
+      const sphereKey = `proj_geo_v9_${radius.toFixed(3)}`;
+      let bGeo = this.geoCache.get(sphereKey);
+      if (!bGeo) {
+        bGeo = new THREE.SphereGeometry(radius, 18, 16);
+        this.geoCache.set(sphereKey, bGeo);
+      }
+
+      const bMatKey = `proj_mat_v9_${mode}`;
+      let bMat = this.matCache.get(bMatKey);
+      if (!bMat) {
+        if (mode === 'ball_solar_gold') {
+          bMat = new THREE.MeshPhongMaterial({
+            color: 0xffc424,
+            emissive: 0xb85e00,
+            emissiveIntensity: 0.42,
+            specular: 0xfffce0,
+            shininess: 150,
+          });
+        } else if (mode === 'ball_horus_amethyst' || mode === 'amethyst') {
+          bMat = new THREE.MeshPhongMaterial({
+            color: 0xa233ff,
+            emissive: 0x5c0cc2,
+            emissiveIntensity: 0.55,
+            specular: 0xf5c8ff,
+            shininess: 165,
+          });
+        } else {
+          bMat = new THREE.MeshPhongMaterial({
+            map: this.getPharaohOrbCoreTexture('sniper'),
+            color: 0x4ca6ff,
+            emissive: 0x0d38a8,
+            emissiveIntensity: 0.35,
+            specular: 0xffffff,
+            shininess: 145,
+          });
+        }
+        this.matCache.set(bMatKey, bMat);
+      }
+      ballOrb.add(new THREE.Mesh(bGeo, bMat));
+
+      const ringKey = `proj_ring_v9_${radius.toFixed(3)}`;
+      let rGeo = this.geoCache.get(ringKey);
+      if (!rGeo) {
+        rGeo = new THREE.TorusGeometry(radius * 1.07, radius * 0.085, 7, 18);
+        this.geoCache.set(ringKey, rGeo);
+      }
+
+      if (mode === 'ball_solar_gold') {
+        const sunBand = new THREE.Mesh(rGeo, this.goldMat);
+        sunBand.rotation.x = Math.PI / 2;
+        ballOrb.add(sunBand);
+        const haloMat =
+          this.matCache.get('proj_halo_solar') ||
+          new THREE.MeshBasicMaterial({ color: 0xfff28a, transparent: true, opacity: 0.55 });
+        this.matCache.set('proj_halo_solar', haloMat);
+        const sunRing2 = new THREE.Mesh(rGeo, haloMat);
+        sunRing2.scale.setScalar(1.16);
+        ballOrb.add(sunRing2);
+      } else if (mode === 'ball_horus_amethyst' || mode === 'amethyst') {
+        const eyeMat =
+          this.matCache.get('proj_ring_cyan') ||
+          new THREE.MeshBasicMaterial({ color: 0x52f2ff, transparent: true, opacity: 0.9 });
+        this.matCache.set('proj_ring_cyan', eyeMat);
+        const r1 = new THREE.Mesh(rGeo, this.goldMat);
+        r1.rotation.x = Math.PI / 3;
+        ballOrb.add(r1);
+        const r2 = new THREE.Mesh(rGeo, eyeMat);
+        r2.rotation.y = Math.PI / 2;
+        r2.scale.setScalar(1.12);
+        ballOrb.add(r2);
+      } else {
+        const band = new THREE.Mesh(rGeo, this.goldMat);
+        ballOrb.add(band);
+      }
+      return ballOrb;
     }
 
     const orb = new THREE.Group();

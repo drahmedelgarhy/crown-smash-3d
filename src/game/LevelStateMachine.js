@@ -41,6 +41,7 @@ export class LevelStateMachine {
     this.settleHoldSec = options.settleHoldSec ?? 0.45;
     this.maxSettleSec = options.maxSettleSec ?? 4.2;
     this.minFlightSec = options.minFlightSec ?? 0.18;
+    this.continuousFire = options.continuousFire !== undefined ? Boolean(options.continuousFire) : true;
     this.onStateChange = options.onStateChange || null;
     this.onWin = options.onWin || null;
     this.onLose = options.onLose || null;
@@ -85,23 +86,30 @@ export class LevelStateMachine {
     this._transition(LEVEL_STATES.READY);
   }
 
-  canAimOrShoot() {
+  _isTerminalOrInactive() {
     return (
-      !this.outcomeEmitted &&
-      this.shotsRemaining > 0 &&
-      (this.state === LEVEL_STATES.READY || this.state === LEVEL_STATES.AIMING)
+      this.outcomeEmitted ||
+      this.state === LEVEL_STATES.LOADING ||
+      this.state === LEVEL_STATES.PAUSED ||
+      this.state === LEVEL_STATES.WON ||
+      this.state === LEVEL_STATES.LOST
     );
   }
 
+  canAimOrShoot() {
+    if (this._isTerminalOrInactive() || this.shotsRemaining <= 0) return false;
+    if (this.continuousFire) return true;
+    return this.state === LEVEL_STATES.READY || this.state === LEVEL_STATES.AIMING;
+  }
+
   /**
-   * Cannon rotation is allowed strictly in READY and AIMING states so active projectile
-   * resolution (FIRING / PROJECTILE_IN_FLIGHT / SETTLING / OBJECTIVES_EVALUATION) is never disturbed.
+   * With Continuous Fire enabled (default), cannon rotation is never locked by active projectile
+   * flight, explosions, or physics settling. It locks only when paused, loading, or terminal.
    */
   canRotateCannon() {
-    return (
-      !this.outcomeEmitted &&
-      (this.state === LEVEL_STATES.READY || this.state === LEVEL_STATES.AIMING)
-    );
+    if (this._isTerminalOrInactive()) return false;
+    if (this.continuousFire) return true;
+    return this.state === LEVEL_STATES.READY || this.state === LEVEL_STATES.AIMING;
   }
 
   isResolvingShot() {
@@ -115,8 +123,10 @@ export class LevelStateMachine {
 
   beginAiming() {
     if (!this.canAimOrShoot()) return false;
-    if (this.state !== LEVEL_STATES.AIMING) {
-      this._transition(LEVEL_STATES.AIMING);
+    if (!this.continuousFire || this.state === LEVEL_STATES.READY) {
+      if (this.state !== LEVEL_STATES.AIMING) {
+        this._transition(LEVEL_STATES.AIMING);
+      }
     }
     return true;
   }
@@ -130,10 +140,12 @@ export class LevelStateMachine {
   }
 
   /**
-   * Phase 1 of shot execution: READY | AIMING -> FIRING (deducts ammunition and locks barrel orientation).
+   * Phase 1 of shot execution: deducts ammunition safely (never negative) and enters FIRING.
+   * Under Continuous Fire, allows firing again while previous projectiles are still active or settling.
    */
   beginFiring({ consumeAmmo = true } = {}) {
-    if (this.outcomeEmitted || this.state === LEVEL_STATES.PAUSED) return false;
+    if (this._isTerminalOrInactive()) return false;
+    if (!this.continuousFire && this.isResolvingShot()) return false;
     if (consumeAmmo) {
       if (this.shotsRemaining <= 0) return false;
       this.shotsRemaining -= 1;
@@ -155,7 +167,7 @@ export class LevelStateMachine {
    * Phase 2 of shot execution: FIRING -> PROJECTILE_IN_FLIGHT once projectile body enters physics world.
    */
   confirmProjectileLaunched() {
-    if (this.outcomeEmitted || this.state === LEVEL_STATES.PAUSED) return false;
+    if (this._isTerminalOrInactive()) return false;
     if (this.state !== LEVEL_STATES.PROJECTILE_IN_FLIGHT) {
       this.flightElapsed = 0;
       this._transition(LEVEL_STATES.PROJECTILE_IN_FLIGHT);

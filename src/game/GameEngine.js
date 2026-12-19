@@ -30,7 +30,7 @@ const CANNON_POS = new THREE.Vector3(0, -0.58, 5.55); // Foreground cannon plint
 const CANNON_SCALE = 0.65;
 const LOCAL_MUZZLE_Z = -1.28;
 const MUZZLE_WORLD_LEN = Math.abs(LOCAL_MUZZLE_Z) * CANNON_SCALE;
-const RIBBON_POOL_SIZE = 6;
+const RIBBON_POOL_SIZE = 14;
 const GROUP_SOLID = 1;
 const GROUP_PROJECTILE = 2;
 
@@ -66,6 +66,8 @@ export class GameEngine {
     this.cannonLevel = 1;
     this.powerMult = 1.0;
     this.sightDots = 12;
+    this.fireIntervalSec = 0.26;
+    this.recoilRecoveryRate = 14.0;
     this.bonusBalls = 0;
     this.launchPower = POWER_CONFIG.defaultRatio;
     this.aimInCancelZone = false;
@@ -294,10 +296,10 @@ export class GameEngine {
     if (!this.lionRig || this.lionRig.cosmeticId !== (this.lionCosmetic || 'pharaoh_default')) {
       this.lionRig = new PharaohLionRig(this.lionCosmetic || 'pharaoh_default');
     }
-    this.lionRig.root.position.set(-1.38, -0.58, 1.06);
-    this.lionRig.root.rotation.set(0, 0.96, 0);
+    this.lionRig.root.position.set(-1.02, -0.58, 1.0);
+    this.lionRig.root.rotation.set(0, 1.52, 0);
     this.lionRig.root.scale.setScalar(1.04);
-    this.cannonRoot.add(this.lionRig.root);
+    this.cannonYawPivot.add(this.lionRig.root);
 
     this._leftGripWorld = new THREE.Vector3();
     this._rightGripWorld = new THREE.Vector3();
@@ -339,9 +341,21 @@ export class GameEngine {
     this.buildCannonMesh(skinId, this.cannonLevel);
   }
 
-  setLoadout({ cannonId = 'giza', cannonLevel = 1, powerMult = 1.0, sightDots = 11, bonusBalls = 0, lionCosmetic = 'pharaoh_default', equippedBall = 'royal_blue' } = {}) {
+  setLoadout({
+    cannonId = 'giza',
+    cannonLevel = 1,
+    powerMult = 1.0,
+    sightDots = 11,
+    fireIntervalSec = 0.26,
+    recoilRecoveryRate = 14.0,
+    bonusBalls = 0,
+    lionCosmetic = 'pharaoh_default',
+    equippedBall = 'royal_blue',
+  } = {}) {
     this.powerMult = powerMult;
-    this.sightDots = Math.max(8, Math.min(12, Math.round(sightDots)));
+    this.sightDots = Math.max(8, Math.min(16, Math.round(sightDots)));
+    this.fireIntervalSec = Math.max(0.11, Math.min(0.32, Number(fireIntervalSec) || 0.26));
+    this.recoilRecoveryRate = Math.max(10, Math.min(36, Number(recoilRecoveryRate) || 14.0));
     this.bonusBalls = bonusBalls;
     this.setEquippedBall(equippedBall);
     const needsRebuild =
@@ -1791,7 +1805,8 @@ export class GameEngine {
   }
 
   _solveCurrentBallistics(targetPos, mode = 'sniper') {
-    const speed = computeLaunchSpeed(this.launchPower, mode, this.powerMult);
+    const ballSpeedMult = mode === 'sniper' && this.equippedBallSpec ? (this.equippedBallSpec.speedMult || 1.0) : 1.0;
+    const speed = computeLaunchSpeed(this.launchPower, mode, this.powerMult * ballSpeedMult);
     const g = mode === 'rocket' ? 0 : GRAVITY;
 
     // Iteration 1: analytical solve from cannon base
@@ -1820,7 +1835,8 @@ export class GameEngine {
   }
 
   computeLaunchVelocity(startPos, targetPos, mode = 'sniper') {
-    const speed = computeLaunchSpeed(this.launchPower, mode, this.powerMult);
+    const ballSpeedMult = mode === 'sniper' && this.equippedBallSpec ? (this.equippedBallSpec.speedMult || 1.0) : 1.0;
+    const speed = computeLaunchSpeed(this.launchPower, mode, this.powerMult * ballSpeedMult);
     const g = mode === 'rocket' ? 0 : GRAVITY;
     const solved = solveBallisticVelocity(startPos, targetPos, speed, g);
     return new THREE.Vector3(solved.vx, solved.vy, solved.vz);
@@ -1906,7 +1922,7 @@ export class GameEngine {
     this.reticleMesh.position.copy(impactPoint);
     this.reticleMesh.position.z += 0.16;
 
-    const activeDots = Math.min(this.arcDots.length, Math.max(10, this.sightDots || 12));
+    const activeDots = Math.min(this.arcDots.length, Math.max(8, this.sightDots || 12));
     for (let i = 0; i < this.arcDots.length; i++) {
       const visible = i < activeDots && !this.aimInCancelZone;
       this.arcDots[i].visible = visible;
@@ -1973,7 +1989,7 @@ export class GameEngine {
       if (!this.stateMachine.beginFiring({ consumeAmmo: false })) return false;
     }
 
-    this.fireCooldown = isRapidActive || mode === 'infinity' ? 0.1 : 0.16;
+    this.fireCooldown = isRapidActive || mode === 'infinity' ? Math.min(0.1, this.fireIntervalSec || 0.16) : (this.fireIntervalSec || 0.26);
 
     if (mode === 'infinity' && !isRapidActive) {
       const baseTarget = this.aimTarget.clone();
@@ -2040,72 +2056,80 @@ export class GameEngine {
     }
 
     const dir = vel.clone().normalize();
+    const ballSpec = mode === 'sniper' && !customOrigin ? (this.equippedBallSpec || getBallSpec('royal_blue')) : null;
+    const effectiveMode = ballSpec ? ballSpec.coreMode : mode;
+    const meshKey = ballSpec ? `ball_${ballSpec.id}` : effectiveMode;
     const radius =
       customRadius ||
-      (mode === 'mega'
+      (ballSpec
+        ? ballSpec.radius
+        : effectiveMode === 'mega'
         ? 0.36
-        : mode === 'heavy'
+        : effectiveMode === 'heavy'
         ? 0.26
-        : mode === 'star'
+        : effectiveMode === 'star'
         ? 0.25
-        : mode === 'rocket'
+        : effectiveMode === 'rocket'
         ? 0.21
-        : mode === 'split'
+        : effectiveMode === 'split'
         ? 0.2
         : 0.21);
     const pMult = this.powerMult || 1.0;
-    const baseMass =
-      mode === 'mega'
-        ? 14.0
-        : mode === 'heavy'
-        ? 9.5
-        : mode === 'star'
-        ? 4.8
-        : mode === 'rocket'
-        ? 4.2
-        : customRadius
-        ? 2.4
-        : 3.8;
+    const baseMass = ballSpec
+      ? ballSpec.mass
+      : effectiveMode === 'mega'
+      ? 14.0
+      : effectiveMode === 'heavy'
+      ? 9.5
+      : effectiveMode === 'star'
+      ? 4.8
+      : effectiveMode === 'rocket'
+      ? 4.2
+      : customRadius
+      ? 2.4
+      : 3.8;
     const mass = baseMass * (1 + Math.max(0, (pMult - 1) * 0.35));
 
-    const meshSlot = this._acquireProjectileMesh(mode, radius);
+    const meshSlot = this._acquireProjectileMesh(meshKey, radius);
     const mesh = meshSlot.mesh;
     mesh.position.copy(muzzle);
     mesh.scale.setScalar(1);
-    if (mode === 'rocket') mesh.lookAt(targetPos);
+    if (effectiveMode === 'rocket') mesh.lookAt(targetPos);
     else mesh.quaternion.set(0, 0, 0, 1);
 
     const body = new CANNON.Body({
       mass,
-      material: mode === 'ricochet' ? this.matBounceBall : this.matBall,
+      material: effectiveMode === 'ricochet' ? this.matBounceBall : this.matBall,
       collisionFilterGroup: GROUP_PROJECTILE,
       collisionFilterMask: GROUP_SOLID | GROUP_PROJECTILE,
       shape: new CANNON.Sphere(radius),
       position: new CANNON.Vec3(muzzle.x, muzzle.y, muzzle.z),
       linearDamping: 0.0,
     });
-    if (mode === 'rocket') body.allowSleep = false;
+    if (effectiveMode === 'rocket') body.allowSleep = false;
     body.velocity.set(vel.x, vel.y, vel.z);
-    if (mode !== 'rocket') {
+    if (effectiveMode !== 'rocket') {
       body.angularVelocity.set((Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14);
     }
 
-    const activeBallTrail = this.equippedBallSpec ? this.equippedBallSpec.trailHex : 0x3da8ff;
+    const activeBallTrail = ballSpec ? ballSpec.trailHex : (this.equippedBallSpec ? this.equippedBallSpec.trailHex : 0x3da8ff);
     const ribbonColor =
-      mode === 'rocket'
+      effectiveMode === 'rocket'
         ? 0xff9422
-        : mode === 'star'
+        : effectiveMode === 'star'
         ? 0xff62e5
-        : mode === 'split'
+        : effectiveMode === 'split'
         ? 0x26f588
-        : mode === 'ricochet'
+        : effectiveMode === 'ricochet'
         ? 0xff425c
-        : mode === 'infinity'
+        : effectiveMode === 'infinity'
         ? 0xff52c8
-        : mode === 'heavy'
+        : effectiveMode === 'amethyst'
+        ? 0xc24dff
+        : effectiveMode === 'heavy'
         ? 0xffd233
         : activeBallTrail;
-    const ribbonData = this._acquireRibbonSlot(ribbonColor, mode === 'mega' ? 0.18 : 0.11);
+    const ribbonData = this._acquireRibbonSlot(ribbonColor, effectiveMode === 'mega' ? 0.18 : radius > 0.23 ? 0.135 : 0.11);
     if (ribbonData) {
       this.updateTrailRibbon(ribbonData, muzzle);
     }
@@ -2116,11 +2140,13 @@ export class GameEngine {
       body,
       prevPos: muzzle.clone(),
       prevQuat: mesh.quaternion.clone(),
-      mode,
+      mode: effectiveMode,
+      ballId: ballSpec ? ballSpec.id : null,
       radius,
       age: 0,
       impactAge: 0,
       exploded: false,
+      ballPulseDone: false,
       warped: false,
       hasSplit: Boolean(customOrigin),
       hasCollided: false,
@@ -2132,12 +2158,12 @@ export class GameEngine {
       ribbonData,
       ribbon: ribbonData ? ribbonData.mesh : null,
     };
-    body.userData = { type: 'projectile', mode, proj };
+    body.userData = { type: 'projectile', mode: effectiveMode, ballId: proj.ballId, proj };
 
     body.addEventListener('collide', (ev) => {
       proj.hasCollided = true;
       if (proj._ccdHandledStep !== this.simElapsed) {
-        this.wakeNearby(body.position, mode === 'mega' ? 3.0 : mode === 'heavy' ? 2.4 : 1.8);
+        this.wakeNearby(body.position, effectiveMode === 'mega' ? 3.0 : effectiveMode === 'heavy' ? 2.4 : effectiveMode === 'amethyst' ? 2.2 : 1.8);
       }
 
       const otherType = ev.body.userData ? ev.body.userData.type : '';
@@ -2151,10 +2177,23 @@ export class GameEngine {
         }
       }
 
-      if ((mode === 'star' || mode === 'rocket') && !proj.exploded) {
+      // Unique collectible ball impact effects (solar_gold shockwave & horus_amethyst crystal pulse!)
+      if (ballSpec && ballSpec.impactRadius > 0 && !proj.ballPulseDone && otherType !== 'projectile') {
+        proj.ballPulseDone = true;
+        const pos = new THREE.Vector3(body.position.x, body.position.y, body.position.z);
+        this.applyRadialBlast(
+          pos,
+          ballSpec.impactRadius,
+          ballSpec.impactImpulse * pMult,
+          effectiveMode === 'amethyst',
+          ballSpec.trailHex
+        );
+      }
+
+      if ((effectiveMode === 'star' || effectiveMode === 'rocket') && !proj.exploded) {
         proj.exploded = true;
         const pos = new THREE.Vector3(body.position.x, body.position.y, body.position.z);
-        this.applyRadialBlast(pos, mode === 'rocket' ? 2.45 : 2.15, (mode === 'rocket' ? 19 : 16) * pMult, true);
+        this.applyRadialBlast(pos, effectiveMode === 'rocket' ? 2.45 : 2.15, (effectiveMode === 'rocket' ? 19 : 16) * pMult, true);
         proj.age = 99;
       }
     });
@@ -3009,7 +3048,7 @@ export class GameEngine {
   /**
    * Frame-rate-independent exponential cannon interpolation (`1 - exp(-k * dt)`), strictly
    * decoupled between `cannonYawPivot`, `cannonPitchPivot`, and `cannonRecoilGroup`, and
-   * gated by `stateMachine.canRotateCannon()` so the cannon stays locked during active shot resolution.
+   * kept responsive throughout continuous fire (`stateMachine.canRotateCannon()`).
    */
   _stepCannonTransforms(rawDt) {
     const dt = Math.max(0, rawDt);
@@ -3020,7 +3059,7 @@ export class GameEngine {
     }
 
     if (this.cannonRecoil > 0) {
-      this.cannonRecoil *= Math.exp(-16 * dt);
+      this.cannonRecoil *= Math.exp(-(this.recoilRecoveryRate || 16) * dt);
       if (this.cannonRecoil < 0.0005) this.cannonRecoil = 0;
     }
 
@@ -3038,11 +3077,17 @@ export class GameEngine {
         this.rightGripAnchor.getWorldPosition(this._rightGripWorld);
         rightWorld = this._rightGripWorld;
       }
+      const lionGameState =
+        this.stateMachine.state === LEVEL_STATES.WON || this.stateMachine.state === LEVEL_STATES.LOST
+          ? this.stateMachine.state
+          : this.isPointerDown
+          ? 'AIMING'
+          : this.stateMachine.state;
       this.lionRig.update(dt, {
         cannonYaw: this.renderedYaw,
         cannonPitch: this.renderedPitch,
         cannonRecoil: this.cannonRecoil,
-        gameState: this.stateMachine.state,
+        gameState: lionGameState,
         leftGripWorld: leftWorld,
         rightGripWorld: rightWorld,
       });

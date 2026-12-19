@@ -1,5 +1,6 @@
 import { MAX_LEVEL } from '../game/Levels.js';
 import { CANNON_SKINS, HERO_CATALOG } from '../game/AssetFactory.js';
+import { SEASON_TRACK_SCHEMA } from './SeasonSystem.js';
 
 const STORAGE_KEY = 'egy_smash_3d_v6';
 const LEGACY_KEY = 'egy_smash_3d_v3';
@@ -164,7 +165,8 @@ function createDefaultState() {
     ownedLionCosmetics: ['pharaoh_default'],
     equippedBall: 'royal_blue',
     ownedBalls: ['royal_blue'],
-    seasonXp: 120,
+    seasonXp: 0,
+    claimedSeasonFreeTiers: [],
     streak: 0,
     bestStreak: 0,
     streakPoints: 22,
@@ -258,6 +260,25 @@ export class GameStore {
         return found ? { ...dm, ...found } : dm;
       });
 
+      const ownedLionCosmetics =
+        Array.isArray(parsed.ownedLionCosmetics) && parsed.ownedLionCosmetics.length > 0
+          ? [...new Set(['pharaoh_default', ...parsed.ownedLionCosmetics])]
+          : def.ownedLionCosmetics;
+      const equippedLionCosmetic = ownedLionCosmetics.includes(parsed.equippedLionCosmetic)
+        ? parsed.equippedLionCosmetic
+        : 'pharaoh_default';
+
+      const ownedBalls =
+        Array.isArray(parsed.ownedBalls) && parsed.ownedBalls.length > 0
+          ? [...new Set(['royal_blue', ...parsed.ownedBalls])]
+          : def.ownedBalls;
+      const equippedBall = ownedBalls.includes(parsed.equippedBall) ? parsed.equippedBall : 'royal_blue';
+
+      const seasonXp = typeof parsed.seasonXp === 'number' && Number.isFinite(parsed.seasonXp) ? Math.max(0, Math.floor(parsed.seasonXp)) : 0;
+      const claimedSeasonFreeTiers = Array.isArray(parsed.claimedSeasonFreeTiers)
+        ? [...new Set(parsed.claimedSeasonFreeTiers.map((n) => Math.floor(Number(n))).filter((n) => n >= 1))]
+        : [];
+
       return {
         ...def,
         ...parsed,
@@ -267,6 +288,12 @@ export class GameStore {
         cannonUpgrades,
         ownedHeroes,
         equippedHero,
+        ownedLionCosmetics,
+        equippedLionCosmetic,
+        ownedBalls,
+        equippedBall,
+        seasonXp,
+        claimedSeasonFreeTiers,
         boosters: { ...def.boosters, ...(parsed.boosters || {}) },
         settings: { ...def.settings, ...(parsed.settings || {}) },
         levelStars: { ...(parsed.levelStars || {}) },
@@ -338,6 +365,9 @@ export class GameStore {
 
     const powerMult = Number((cannon.basePower * (1 + (up.power - 1) * 0.035) * hero.powerMult).toFixed(2));
     const sightDots = Math.min(16, 8 + Math.floor(up.sight * 0.5) + (hero.sightBonus || 0));
+    const chargeLv = Math.max(1, Math.min(16, up.charge || 1));
+    const fireIntervalSec = Number(Math.max(0.11, 0.26 - (chargeLv - 1) * 0.01).toFixed(3));
+    const recoilRecoveryRate = Number((14 + (chargeLv - 1) * 1.1).toFixed(2));
     const goldMult = hero.goldMult || 1.0;
     const bonusBalls = hero.bonusBalls || 0;
 
@@ -347,8 +377,13 @@ export class GameStore {
       cannonLevel: up.totalLevel,
       powerMult,
       sightDots,
+      chargeLevel: chargeLv,
+      fireIntervalSec,
+      recoilRecoveryRate,
       goldMult,
       bonusBalls,
+      lionCosmetic: this.state.equippedLionCosmetic || 'pharaoh_default',
+      equippedBall: this.state.equippedBall || 'royal_blue',
       upgrades: up,
     };
   }
@@ -628,6 +663,8 @@ export class GameStore {
           totalEarned: 0,
           diamondsEarned: 0,
           chestBonus: 0,
+          seasonXpEarned: 0,
+          seasonXp: this.state.seasonXp || 0,
           stars: earnedStars,
           isFirstClear: false,
           starUpgradeDelta: 0,
@@ -708,6 +745,16 @@ export class GameStore {
       diamondsEarned = starUpgradeDelta;
     }
 
+    let seasonXpEarned = 0;
+    if (isFirstClear) {
+      seasonXpEarned = 60 + earnedStars * 15;
+    } else if (starUpgradeDelta > 0) {
+      seasonXpEarned = 45;
+    } else {
+      seasonXpEarned = 25;
+    }
+    this.state.seasonXp = (this.state.seasonXp || 0) + seasonXpEarned;
+
     const totalEarned = baseCoins + bonusBalls + skillBonus;
     this.state.coins += totalEarned;
     this.state.diamonds += diamondsEarned;
@@ -723,6 +770,8 @@ export class GameStore {
       totalEarned,
       diamondsEarned,
       chestBonus,
+      seasonXpEarned,
+      seasonXp: this.state.seasonXp,
       stars: earnedStars,
       shotsUsed: opts.shotsUsed || 1,
       mandatoryCleared: opts.mandatoryCleared || 0,
@@ -843,12 +892,62 @@ export class GameStore {
     return true;
   }
 
+  unlockLionCosmetic(cosmeticId) {
+    if (!cosmeticId) return false;
+    if (!Array.isArray(this.state.ownedLionCosmetics)) this.state.ownedLionCosmetics = ['pharaoh_default'];
+    if (!this.state.ownedLionCosmetics.includes(cosmeticId)) {
+      this.state.ownedLionCosmetics.push(cosmeticId);
+      this.save();
+    }
+    return true;
+  }
+
   equipLionCosmetic(cosmeticId) {
     if (!Array.isArray(this.state.ownedLionCosmetics)) this.state.ownedLionCosmetics = ['pharaoh_default'];
     if (!this.state.ownedLionCosmetics.includes(cosmeticId)) return false;
     this.state.equippedLionCosmetic = cosmeticId;
     this.save();
     return true;
+  }
+
+  hasClaimableSeasonFreeReward(schema = SEASON_TRACK_SCHEMA) {
+    const xp = this.state.seasonXp || 0;
+    const claimed = Array.isArray(this.state.claimedSeasonFreeTiers) ? this.state.claimedSeasonFreeTiers : [];
+    return schema.tiers.some((t) => xp >= t.xpRequired && !claimed.includes(t.tier));
+  }
+
+  claimSeasonFreeTier(tierNum, schema = SEASON_TRACK_SCHEMA) {
+    const num = Math.floor(Number(tierNum));
+    const tier = schema.tiers.find((t) => t.tier === num);
+    if (!tier || !tier.freeReward) return null;
+    if ((this.state.seasonXp || 0) < tier.xpRequired) return null;
+    if (!Array.isArray(this.state.claimedSeasonFreeTiers)) this.state.claimedSeasonFreeTiers = [];
+    if (this.state.claimedSeasonFreeTiers.includes(num)) return null;
+
+    this.state.claimedSeasonFreeTiers.push(num);
+    const rew = tier.freeReward;
+    if (rew.kind === 'coins') {
+      this.state.coins += rew.amount || 0;
+    } else if (rew.kind === 'diamonds') {
+      this.state.diamonds += rew.amount || 0;
+    } else if (rew.kind === 'booster') {
+      if (!this.state.boosters) this.state.boosters = {};
+      this.state.boosters[rew.itemId] = (this.state.boosters[rew.itemId] || 0) + (rew.amount || 1);
+    } else if (rew.kind === 'ball') {
+      if (!Array.isArray(this.state.ownedBalls)) this.state.ownedBalls = ['royal_blue'];
+      if (!this.state.ownedBalls.includes(rew.itemId)) this.state.ownedBalls.push(rew.itemId);
+      this.state.equippedBall = rew.itemId;
+    } else if (rew.kind === 'cosmetic') {
+      if (!Array.isArray(this.state.ownedLionCosmetics)) this.state.ownedLionCosmetics = ['pharaoh_default'];
+      if (!this.state.ownedLionCosmetics.includes(rew.itemId)) this.state.ownedLionCosmetics.push(rew.itemId);
+      this.state.equippedLionCosmetic = rew.itemId;
+    } else if (rew.kind === 'grandChest') {
+      this.state.coins += rew.coins || 2500;
+      this.state.diamonds += rew.diamonds || 25;
+    }
+
+    this.save();
+    return { tier: num, reward: rew };
   }
 }
 

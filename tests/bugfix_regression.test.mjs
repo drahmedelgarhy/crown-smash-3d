@@ -336,7 +336,7 @@ test('Priority 3: Pooled ParticleSystem executes 10 consecutive explosion/shatte
   }
 });
 
-test('Priority 4: LevelStateMachine enforces READY -> AIMING -> FIRING -> PROJECTILE_IN_FLIGHT -> SETTLING -> OBJECTIVES_EVALUATION -> READY / WON / LOST and locks cannon rotation during resolution', () => {
+test('Priority 4: LevelStateMachine Continuous Fire keeps cannon unlocked during flight/settling, tracks overlapping shots safely, and locks only on terminal/paused states', () => {
   const seenStates = [];
   let wonSummary = null;
   let lostSummary = null;
@@ -344,102 +344,68 @@ test('Priority 4: LevelStateMachine enforces READY -> AIMING -> FIRING -> PROJEC
   const sm = new LevelStateMachine({
     settleHoldSec: 0.3,
     minFlightSec: 0.1,
+    continuousFire: true,
     onStateChange: (next) => seenStates.push(next),
-    onWin: (s) => {
-      wonSummary = s;
-    },
-    onLose: (s) => {
-      lostSummary = s;
-    },
+    onWin: (s) => { wonSummary = s; },
+    onLose: (s) => { lostSummary = s; },
   });
 
-  sm.reset({ totalShots: 2, mandatoryTotal: 2, levelId: 1 });
+  sm.reset({ totalShots: 3, mandatoryTotal: 2, levelId: 86 });
   sm.markLoaded();
   seenStates.length = 0;
 
   assert.equal(sm.state, LEVEL_STATES.READY);
   assert.equal(sm.canRotateCannon(), true);
+  assert.equal(sm.canAimOrShoot(), true);
 
-  // Shot 1: clears 1 of 2 objectives -> must return to READY via full 7-step chain
+  // Fire Shot 1 -> STILL allowed to rotate & fire Shot 2 and Shot 3 while projectiles are flying/settling!
   assert.equal(sm.beginAiming(), true);
-  assert.equal(sm.state, LEVEL_STATES.AIMING);
-  assert.equal(sm.canRotateCannon(), true);
-
   assert.equal(sm.beginFiring({ consumeAmmo: true }), true);
   assert.equal(sm.state, LEVEL_STATES.FIRING);
-  assert.equal(sm.canRotateCannon(), false, 'Cannon must NOT rotate during FIRING');
-
+  assert.equal(sm.canRotateCannon(), true, 'Continuous Fire must keep cannon unlocked during FIRING');
   assert.equal(sm.confirmProjectileLaunched(), true);
   assert.equal(sm.state, LEVEL_STATES.PROJECTILE_IN_FLIGHT);
-  assert.equal(sm.canRotateCannon(), false, 'Cannon must NOT rotate during PROJECTILE_IN_FLIGHT');
-  assert.equal(sm.beginAiming(), false, 'Aiming must be rejected while projectile is resolving');
+  assert.equal(sm.canRotateCannon(), true, 'Continuous Fire must keep cannon unlocked during PROJECTILE_IN_FLIGHT');
+  assert.equal(sm.canAimOrShoot(), true, 'Player must be able to fire again while Shot 1 is mid-air');
 
-  sm.registerObjectiveCleared({ isMandatory: true });
-  sm.step(0.15, { activeProjectiles: 1, anyBodyMoving: true });
+  // Fire Shot 2 while Shot 1 is still active
+  assert.equal(sm.beginFiring({ consumeAmmo: true }), true);
+  assert.equal(sm.confirmProjectileLaunched(), true);
+  assert.equal(sm.shotsRemaining, 1);
+
+  // Fire Shot 3 while Shots 1 & 2 are still active -> ammo hits 0, never negative
+  assert.equal(sm.beginFiring({ consumeAmmo: true }), true);
+  assert.equal(sm.confirmProjectileLaunched(), true);
+  assert.equal(sm.shotsRemaining, 0);
+  assert.equal(sm.beginFiring({ consumeAmmo: true }), false, 'Must NEVER allow negative ammunition');
+
+  // While projectiles are still flying, defeat MUST NOT trigger!
+  sm.step(0.5, { activeProjectiles: 2, anyBodyMoving: true });
   assert.equal(sm.state, LEVEL_STATES.PROJECTILE_IN_FLIGHT);
+  assert.equal(lostSummary, null, 'Must NOT declare defeat while active projectiles can finish objectives');
 
-  // Projectile finishes flight, blocks still settling
-  sm.step(0.05, { activeProjectiles: 0, anyBodyMoving: true });
-  assert.equal(sm.state, LEVEL_STATES.SETTLING);
-  assert.equal(sm.canRotateCannon(), false, 'Cannon must NOT rotate during SETTLING');
-
-  // Blocks come to rest for settleHoldSec (0.30s) -> OBJECTIVES_EVALUATION -> READY
-  sm.step(0.16, { activeProjectiles: 0, anyBodyMoving: false });
-  assert.equal(sm.state, LEVEL_STATES.SETTLING);
-  sm.step(0.16, { activeProjectiles: 0, anyBodyMoving: false });
-
-  assert.equal(sm.state, LEVEL_STATES.READY, 'Must return to READY after Shot 1 settles with 1 objective remaining');
-  assert.equal(sm.canRotateCannon(), true, 'Cannon must become controllable immediately after settlement');
-  assert.deepEqual(seenStates, [
-    'AIMING',
-    'FIRING',
-    'PROJECTILE_IN_FLIGHT',
-    'SETTLING',
-    'OBJECTIVES_EVALUATION',
-    'READY',
-  ]);
-  assert.equal(wonSummary, null);
-  assert.equal(lostSummary, null);
-
-  // Shot 2: clears final objective -> AIMING -> FIRING -> PROJECTILE_IN_FLIGHT -> SETTLING -> OBJECTIVES_EVALUATION -> WON
-  seenStates.length = 0;
-  sm.beginAiming();
-  sm.beginFiring({ consumeAmmo: true });
-  sm.confirmProjectileLaunched();
+  // Clear all mandatory objectives after settling -> WON
   sm.registerObjectiveCleared({ isMandatory: true });
-  sm.step(0.15, { activeProjectiles: 0, anyBodyMoving: true });
+  sm.registerObjectiveCleared({ isMandatory: true });
+  sm.step(0.2, { activeProjectiles: 0, anyBodyMoving: true });
   assert.equal(sm.state, LEVEL_STATES.SETTLING);
+  assert.equal(sm.canRotateCannon(), true, 'Cannon rotation remains unlocked during SETTLING until terminal outcome');
   sm.step(0.32, { activeProjectiles: 0, anyBodyMoving: false });
-
   assert.equal(sm.state, LEVEL_STATES.WON);
-  assert.equal(sm.canRotateCannon(), false);
-  assert.deepEqual(seenStates, [
-    'AIMING',
-    'FIRING',
-    'PROJECTILE_IN_FLIGHT',
-    'SETTLING',
-    'OBJECTIVES_EVALUATION',
-    'WON',
-  ]);
-  assert.ok(wonSummary && wonSummary.mandatoryCleared === 2);
+  assert.equal(sm.canRotateCannon(), false, 'Cannon locks on terminal WON state');
+  assert.equal(wonSummary.mandatoryCleared, 2);
 
-  // Verify exhaustion defeat transition: OBJECTIVES_EVALUATION -> LOST
-  sm.reset({ totalShots: 1, mandatoryTotal: 2, levelId: 1 });
+  // Exhaustion defeat transition: LOST only after all projectiles & motion settle
+  sm.reset({ totalShots: 1, mandatoryTotal: 2, levelId: 86 });
   sm.markLoaded();
-  seenStates.length = 0;
-  sm.beginAiming();
   sm.beginFiring({ consumeAmmo: true });
   sm.confirmProjectileLaunched();
-  sm.step(0.15, { activeProjectiles: 0, anyBodyMoving: false });
+  sm.step(0.4, { activeProjectiles: 1, anyBodyMoving: false });
+  assert.equal(sm.state, LEVEL_STATES.PROJECTILE_IN_FLIGHT);
+  assert.equal(lostSummary, null);
+  sm.step(0.2, { activeProjectiles: 0, anyBodyMoving: false });
   sm.step(0.32, { activeProjectiles: 0, anyBodyMoving: false });
   assert.equal(sm.state, LEVEL_STATES.LOST);
-  assert.deepEqual(seenStates, [
-    'AIMING',
-    'FIRING',
-    'PROJECTILE_IN_FLIGHT',
-    'SETTLING',
-    'OBJECTIVES_EVALUATION',
-    'LOST',
-  ]);
+  assert.equal(sm.canRotateCannon(), false, 'Cannon locks on terminal LOST state');
   assert.ok(lostSummary && lostSummary.reason === 'orbs');
 });

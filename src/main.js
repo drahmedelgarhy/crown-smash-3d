@@ -256,11 +256,7 @@ function closeAllPanels() {
 
 function syncEngineLoadout() {
   if (!engine) return;
-  engine.setLoadout({
-    ...store.getActiveLoadout(),
-    lionCosmetic: store.state.equippedLionCosmetic || 'pharaoh_default',
-    equippedBall: store.state.equippedBall || 'royal_blue',
-  });
+  engine.setLoadout(store.getActiveLoadout());
 }
 
 function applySynchronizedScreenShake(dxPx, dyPx) {
@@ -522,7 +518,7 @@ function updateGameHud(hud) {
   ballsCounterCard.classList.toggle('rapid-active', isRapid);
   ballsCounterCard.classList.toggle('low', !isRapid && hud.balls <= 2 && hud.balls > 0);
 
-  gameLevelBadge.textContent = `${t('levelLabel')} ${hud.levelId.toLocaleString()}`;
+  gameLevelBadge.textContent = `${t('levelLabel')} ${(hud.levelId ?? 1).toLocaleString()}`;
   gameLeftBadge.textContent = `${hud.remaining} ${t('leftLbl')}`;
   gameWorldSub.textContent = t(hud.worldKey);
 
@@ -2022,6 +2018,9 @@ function openWinModal(reward) {
   } else {
     parts.push(t('replayNoDuplicateNote'));
   }
+  if (reward.seasonXpEarned > 0) {
+    parts.push(`+${reward.seasonXpEarned} XP`);
+  }
   document.getElementById('win-breakdown').textContent = parts.join(' • ');
 
   const compPill = document.getElementById('win-comp-pill');
@@ -2197,6 +2196,8 @@ function renderCannonUpgradeModal() {
   if (!list) return;
   list.innerHTML = '';
 
+  const activeLoadout = store.getActiveLoadout();
+
   CANNON_SKINS.forEach((skin) => {
     const owned = store.state.ownedCannons.includes(skin.id);
     const equipped = store.state.equippedCannon === skin.id;
@@ -2204,9 +2205,9 @@ function renderCannonUpgradeModal() {
     const curSym = skin.currency === 'diamonds' ? '💎' : '🪙';
 
     const tracks = [
-      { key: 'power', label: t('trackPower'), lv: up.power, max: 20 },
-      { key: 'sight', label: t('trackSight'), lv: up.sight, max: 16 },
-      { key: 'charge', label: t('trackCharge'), lv: up.charge, max: 16 },
+      { key: 'power', label: t('trackPower'), lv: up.power, max: 20, hint: equipped ? `x${activeLoadout.powerMult}` : '' },
+      { key: 'sight', label: t('trackSight'), lv: up.sight, max: 16, hint: equipped ? `${activeLoadout.sightDots} •` : '' },
+      { key: 'charge', label: t('trackCharge'), lv: up.charge, max: 16, hint: equipped ? `${Math.round(activeLoadout.fireIntervalSec * 1000)}ms` : '' },
     ];
 
     const card = document.createElement('div');
@@ -2239,6 +2240,7 @@ function renderCannonUpgradeModal() {
                   return `
                     <div class="rs-ctrack-box">
                       <span class="rs-ctrack-lbl">${tr.label} ${tr.lv}/${tr.max}</span>
+                      ${tr.hint ? `<small class="egy-stat-hint">${tr.hint}</small>` : ''}
                       <div class="rs-ctrack-bar"><div class="rs-ctrack-fill" style="width:${pct}%"></div></div>
                       <button class="rs-ctrack-btn" data-cup="${skin.id}:${tr.key}" ${maxed ? 'disabled' : ''}>
                         ${maxed ? t('maxTag') : `🪙 ${cost}`}
@@ -2311,7 +2313,9 @@ function renderBallsModal() {
         <div class="egy-pc-desc">${t(b.descKey)}</div>
         <div class="egy-pc-tags">
           <span class="egy-trail-dot" style="background:${trailHex}"></span>
-          ${isSeasonLocked ? `<span class="egy-mini-tag season">${t('exclusiveBall')}</span>` : `<span class="egy-mini-tag">${b.coreMode.toUpperCase()}</span>`}
+          <span class="egy-mini-tag">⚖ ${b.mass}</span>
+          <span class="egy-mini-tag">r ${b.radius}</span>
+          ${b.impactRadius > 0 ? `<span class="egy-mini-tag season">💥 ${b.impactRadius}m</span>` : ''}
         </div>
       </div>
       <div class="egy-pc-action">
@@ -2321,7 +2325,7 @@ function renderBallsModal() {
             : isOwned
             ? `<button class="egy-proto-btn equip" data-ball-act="equip">${t('equipBtn')}</button>`
             : isSeasonLocked
-            ? `<button class="egy-proto-btn locked" disabled>${t('seasonLockedPreview')}</button>`
+            ? `<button class="egy-proto-btn locked" disabled>${t('exclusiveBall')}</button>`
             : `<button class="egy-proto-btn buy" data-ball-act="buy">🪙 ${b.cost.toLocaleString()}</button>`
         }
       </div>
@@ -2355,23 +2359,33 @@ function renderSeasonPassModal() {
   if (!list) return;
   list.innerHTML = '';
 
-  const xp = store.state.seasonXp || 120;
+  const xp = store.state.seasonXp || 0;
+  const claimed = Array.isArray(store.state.claimedSeasonFreeTiers) ? store.state.claimedSeasonFreeTiers : [];
   const maxXp = SEASON_TRACK_SCHEMA.tiers[SEASON_TRACK_SCHEMA.tiers.length - 1].xpRequired;
   const xpLbl = document.getElementById('season-xp-label');
   const xpFill = document.getElementById('season-xp-fill');
-  if (xpLbl) xpLbl.textContent = `XP ${xp} / ${maxXp}`;
+  if (xpLbl) xpLbl.textContent = `${t('seasonXpEarnLbl')}: ${xp} / ${maxXp} XP`;
   if (xpFill) xpFill.style.width = `${Math.min(100, Math.round((xp / maxXp) * 100))}%`;
 
   SEASON_TRACK_SCHEMA.tiers.forEach((row) => {
     const unlocked = xp >= row.xpRequired;
+    const isClaimed = claimed.includes(row.tier);
     const tr = document.createElement('div');
     tr.className = `season-tier-row ${unlocked ? 'unlocked' : ''}`;
+
+    const freeActionHtml = isClaimed
+      ? `<span class="season-claimed-pill">✓ ${t('seasonClaimedLbl')}</span>`
+      : unlocked
+      ? `<button class="season-claim-btn" type="button" data-claim-season-tier="${row.tier}">${t('seasonClaimBtn')}</button>`
+      : `<span class="season-locked-xp">${row.xpRequired} XP</span>`;
+
     tr.innerHTML = `
-      <div class="season-rew-card free ${unlocked ? 'is-ready' : ''}">
+      <div class="season-rew-card free ${unlocked && !isClaimed ? 'is-ready' : ''} ${isClaimed ? 'is-claimed' : ''}">
         <img src="${row.freeReward.icon}" alt="" />
         <div class="season-rew-txt">
           <b>${t(row.freeReward.labelKey)}</b>
           ${row.freeReward.tag ? `<span class="egy-mini-tag">${t(row.freeReward.tag)}</span>` : ''}
+          ${freeActionHtml}
         </div>
       </div>
       <div class="season-tier-badge">
@@ -2383,10 +2397,31 @@ function renderSeasonPassModal() {
         <img src="${row.premiumReward.icon}" alt="" />
         <div class="season-rew-txt">
           <b>${t(row.premiumReward.labelKey)}</b>
-          ${row.premiumReward.tag ? `<span class="egy-mini-tag season">${t(row.premiumReward.tag)}</span>` : ''}
         </div>
       </div>
     `;
+
+    const claimBtn = tr.querySelector('[data-claim-season-tier]');
+    if (claimBtn) {
+      claimBtn.addEventListener('click', (e) => {
+        const res = store.claimSeasonFreeTier(row.tier, SEASON_TRACK_SCHEMA);
+        if (res) {
+          sound.playGiftOpen();
+          const frameRect = appFrame.getBoundingClientRect();
+          const r = e.currentTarget.getBoundingClientRect();
+          spawnFlyingCoins(r.left - frameRect.left + r.width / 2, r.top - frameRect.top + r.height / 2, 7);
+          showRewardToast(`✓ ${t(res.reward.labelKey)}`);
+          syncEngineLoadout();
+          refreshLobbyUI();
+          if (lastHud) {
+            lastHud.equippedBallId = store.state.equippedBall;
+            updateGameHud(lastHud);
+          }
+          renderSeasonPassModal();
+        }
+      });
+    }
+
     list.appendChild(tr);
   });
 }

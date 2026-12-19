@@ -215,16 +215,17 @@ test('Level 86 Grand Temple rests stably with STATIC colonnade and 10 mandatory 
   assert.equal(fallenMandatory, 0, `Level 86 must not self-clear mandatory targets at rest (got ${fallenMandatory})`);
 });
 
-test('SeasonSystem schema and Store ball/cosmetic APIs satisfy prototype contract', () => {
-  assert.equal(SEASON_TRACK_SCHEMA.premiumEnabled, false, 'Live season purchases must remain disabled in prototype');
-  assert.ok(SEASON_TRACK_SCHEMA.tiers.length >= 5, 'Expected 5 prototype tiers');
-  assert.ok(BALL_CATALOG.length >= 3, 'Expected at least 3 cannon balls');
+test('SeasonSystem schema, XP progression, one-time claiming, unlocks, persistence, and upgrades satisfy acceptance contract', () => {
+  assert.equal(SEASON_TRACK_SCHEMA.premiumEnabled, false, 'Live season IAP must remain disabled');
+  assert.equal(SEASON_TRACK_SCHEMA.tiers.length, 5, 'Expected 5 functional Free-track tiers');
+  assert.ok(BALL_CATALOG.length === 3, 'Expected 3 distinct cannon balls');
 
-  const tags = SEASON_TRACK_SCHEMA.tiers.flatMap((t) => [t.freeReward?.tag, t.premiumReward?.tag]).filter(Boolean);
-  assert.ok(tags.includes('exclusiveBall'));
-  assert.ok(tags.includes('exclusiveCosmetic'));
-  assert.ok(tags.includes('exclusiveCannon'));
-  assert.ok(tags.includes('finalReward'));
+  // Every Free-track exclusive unlock must exist and Premium rows must stay preview-only
+  const freeTags = SEASON_TRACK_SCHEMA.tiers.map((t) => t.freeReward?.tag).filter(Boolean);
+  assert.ok(freeTags.includes('exclusiveBall'));
+  assert.ok(freeTags.includes('exclusiveCosmetic'));
+  assert.ok(freeTags.includes('finalReward'));
+  assert.ok(SEASON_TRACK_SCHEMA.tiers.every((t) => t.premiumReward?.kind === 'preview'));
 
   // Confirm all referenced icon assets exist in public/
   const rootPublic = path.resolve(process.cwd(), 'public');
@@ -239,14 +240,67 @@ test('SeasonSystem schema and Store ball/cosmetic APIs satisfy prototype contrac
     assert.ok(fs.existsSync(abs), `Missing asset referenced by SeasonSystem: ${rel}`);
   }
 
-  // Store ball buy/equip flow
-  const store = new GameStore(createMemoryStorage());
-  assert.equal(store.state.equippedBall, 'royal_blue');
-  assert.equal(store.state.equippedLionCosmetic, 'pharaoh_default');
-  assert.equal(store.buyBall('solar_gold', 1200), true);
-  assert.equal(store.state.equippedBall, 'solar_gold');
-  assert.equal(getBallSpec('solar_gold').trailHex, 0xffd238);
-  assert.equal(store.equipBall('royal_blue'), true);
-  assert.equal(store.state.equippedBall, 'royal_blue');
-  assert.equal(store.equipLionCosmetic('scarab_emerald'), false, 'Unowned seasonal cosmetic cannot be equipped');
+  // Distinct real 3D projectile meshes & physics parameters per ball
+  const factory = new AssetFactory();
+  const blueMesh = factory.createProjectileMesh('ball_royal_blue', getBallSpec('royal_blue').radius);
+  const goldMesh = factory.createProjectileMesh('ball_solar_gold', getBallSpec('solar_gold').radius);
+  const amethystMesh = factory.createProjectileMesh('ball_horus_amethyst', getBallSpec('horus_amethyst').radius);
+  assert.notEqual(blueMesh.children[0].material, goldMesh.children[0].material);
+  assert.notEqual(goldMesh.children[0].material, amethystMesh.children[0].material);
+  assert.ok(getBallSpec('solar_gold').mass > getBallSpec('royal_blue').mass);
+  assert.ok(getBallSpec('horus_amethyst').impactRadius > 1.0);
+
+  // Full Season XP -> Unlock -> One-Time Claim -> Persistence cycle
+  const storage = createMemoryStorage();
+  const store = new GameStore(storage);
+  assert.equal(store.state.seasonXp, 0, 'New saves start at honest 0 XP');
+  assert.equal(store.claimSeasonFreeTier(1), null, 'Cannot claim locked tier');
+  assert.equal(store.equipLionCosmetic('scarab_emerald'), false, 'Unowned cosmetic cannot be equipped');
+
+  // Win levels with unique runIds to earn real Season XP (+105 XP each 3-star first clear)
+  for (let lv = 1; lv <= 8; lv++) {
+    store.recordLevelWin({ runId: `s1_test_${lv}`, levelNum: lv, piecesSmashed: 10, ballsLeft: 3, stars: 3 });
+  }
+  assert.ok(store.state.seasonXp >= 800, `Expected >= 800 XP after 8 3-star wins, got ${store.state.seasonXp}`);
+
+  // Duplicate runId must NOT award duplicate Season XP
+  const xpBeforeDup = store.state.seasonXp;
+  store.recordLevelWin({ runId: 's1_test_1', levelNum: 1, piecesSmashed: 10, ballsLeft: 3, stars: 3 });
+  assert.equal(store.state.seasonXp, xpBeforeDup, 'Duplicate runId must not award duplicate Season XP');
+
+  // Claim all 5 Free-track tiers once; verify double-claim is strictly rejected
+  const coinsStart = store.state.coins;
+  assert.ok(store.claimSeasonFreeTier(1));
+  assert.equal(store.claimSeasonFreeTier(1), null, 'Tier 1 double-claim must be rejected');
+  assert.ok(store.claimSeasonFreeTier(2));
+  assert.ok(store.state.ownedBalls.includes('horus_amethyst'), 'Tier 2 must unlock horus_amethyst ball');
+  assert.ok(store.claimSeasonFreeTier(3));
+  assert.ok(store.state.ownedLionCosmetics.includes('scarab_emerald'), 'Tier 3 must unlock scarab_emerald cosmetic');
+  assert.ok(store.claimSeasonFreeTier(4));
+  assert.ok(store.claimSeasonFreeTier(5));
+  assert.ok(store.state.coins >= coinsStart + 3000, 'Tiers 1 + 5 must grant 3,000 Gold total');
+
+  // Verify Charge & Sight upgrades compute real gameplay stats (up to 16 dots, lower fireIntervalSec)
+  store.state.coins = 50000;
+  const baseLoad = store.getActiveLoadout();
+  for (let i = 0; i < 15; i++) store.upgradeCannonTrack('giza', 'sight');
+  for (let i = 0; i < 15; i++) store.upgradeCannonTrack('giza', 'charge');
+  const maxLoad = store.getActiveLoadout();
+  assert.equal(maxLoad.sightDots, 16, 'Max Sight upgrade must reach 16 dots');
+  assert.ok(maxLoad.fireIntervalSec < baseLoad.fireIntervalSec, 'Charge upgrade must reduce fireIntervalSec');
+  assert.ok(maxLoad.recoilRecoveryRate > baseLoad.recoilRecoveryRate, 'Charge upgrade must speed up recoil recovery');
+
+  // Verify reload persistence across a fresh GameStore reading the same storage!
+  const reloaded = new GameStore(storage);
+  assert.ok(reloaded.state.ownedBalls.includes('horus_amethyst'));
+  assert.ok(reloaded.state.ownedLionCosmetics.includes('scarab_emerald'));
+  assert.equal(reloaded.state.claimedSeasonFreeTiers.length, 5);
+  assert.equal(reloaded.getActiveLoadout().sightDots, 16);
+  assert.equal(reloaded.getActiveLoadout().fireIntervalSec, maxLoad.fireIntervalSec);
+
+  // Full Emerald Scarab cosmetic rig instantiates cleanly with emerald textures & reduced draw calls via batching
+  const emeraldLion = new PharaohLionRig('scarab_emerald');
+  assert.equal(emeraldLion.cosmeticId, 'scarab_emerald');
+  assert.equal(emeraldLion.blueMat.color.getHex(), 0x0b9e63);
+  assert.equal(emeraldLion.rubyMat.color.getHex(), 0x2bffb8);
 });

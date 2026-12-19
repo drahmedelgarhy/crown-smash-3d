@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 export const LION_STATES = Object.freeze({
   IDLE: 'IDLE',
@@ -10,9 +11,9 @@ export const LION_STATES = Object.freeze({
 });
 
 /**
- * Procedural striped royal blue & metallic gold Nemes headdress texture.
+ * Procedural striped royal blue (or emerald for Season 1 cosmetic) & metallic gold Nemes headdress texture.
  */
-function makeNemesTexture() {
+function makeNemesTexture(isEmerald = false) {
   const c = document.createElement('canvas');
   c.width = 256;
   c.height = 256;
@@ -27,6 +28,10 @@ function makeNemesTexture() {
       grad.addColorStop(0, '#fff096');
       grad.addColorStop(0.5, '#f5b818');
       grad.addColorStop(1, '#c47b00');
+    } else if (isEmerald) {
+      grad.addColorStop(0, '#36f5a9');
+      grad.addColorStop(0.5, '#0ca367');
+      grad.addColorStop(1, '#045735');
     } else {
       grad.addColorStop(0, '#2a7bff');
       grad.addColorStop(0.5, '#1148c7');
@@ -43,18 +48,24 @@ function makeNemesTexture() {
 }
 
 /**
- * Procedural royal blue & gold winged-scarab cape texture.
+ * Procedural royal blue (or emerald for Season 1 cosmetic) & gold winged-scarab cape texture.
  */
-function makeCapeTexture() {
+function makeCapeTexture(isEmerald = false) {
   const c = document.createElement('canvas');
   c.width = 256;
   c.height = 256;
   const ctx = c.getContext('2d');
 
   const bg = ctx.createLinearGradient(0, 0, 0, 256);
-  bg.addColorStop(0, '#2466f0');
-  bg.addColorStop(0.55, '#123da8');
-  bg.addColorStop(1, '#0a2166');
+  if (isEmerald) {
+    bg.addColorStop(0, '#26d68f');
+    bg.addColorStop(0.55, '#0a8252');
+    bg.addColorStop(1, '#04422a');
+  } else {
+    bg.addColorStop(0, '#2466f0');
+    bg.addColorStop(0.55, '#123da8');
+    bg.addColorStop(1, '#0a2166');
+  }
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, 256, 256);
 
@@ -75,11 +86,11 @@ function makeCapeTexture() {
   ctx.quadraticCurveTo(-64, -52, 0, -14);
   ctx.fill();
 
-  ctx.fillStyle = '#ff9d00';
+  ctx.fillStyle = isEmerald ? '#2bffb8' : '#ff9d00';
   ctx.beginPath();
   ctx.ellipse(0, 0, 18, 26, 0, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = '#00e5ff';
+  ctx.fillStyle = isEmerald ? '#ffe44d' : '#00e5ff';
   ctx.beginPath();
   ctx.arc(0, -24, 9, 0, Math.PI * 2);
   ctx.fill();
@@ -93,6 +104,61 @@ function makeCapeTexture() {
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
+}
+
+/**
+ * Safely merges direct static Mesh children sharing identical material inside a group
+ * to cut WebGL draw calls without losing silhouette detail or animated joint pivots.
+ */
+function batchStaticGroupMeshes(group, excludeSet = new Set()) {
+  if (!group || !Array.isArray(group.children)) return;
+  const byMat = new Map();
+  for (let i = 0; i < group.children.length; i++) {
+    const ch = group.children[i];
+    if (!ch.isMesh || excludeSet.has(ch) || !ch.geometry || !ch.material) continue;
+    let list = byMat.get(ch.material);
+    if (!list) {
+      list = [];
+      byMat.set(ch.material, list);
+    }
+    list.push(ch);
+  }
+  const tmpMatrix = new THREE.Matrix4();
+  byMat.forEach((meshes, mat) => {
+    if (meshes.length < 2) return;
+    const geos = [];
+    let valid = true;
+    for (let i = 0; i < meshes.length; i++) {
+      const m = meshes[i];
+      m.updateMatrix();
+      const cloned = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
+      tmpMatrix.copy(m.matrix);
+      cloned.applyMatrix4(tmpMatrix);
+      if (!cloned.attributes.normal) cloned.computeVertexNormals();
+      // Keep only position, normal, uv attributes consistently across geometries
+      for (const attrName of Object.keys(cloned.attributes)) {
+        if (attrName !== 'position' && attrName !== 'normal' && attrName !== 'uv') {
+          cloned.deleteAttribute(attrName);
+        }
+      }
+      if (!cloned.attributes.position || !cloned.attributes.normal) {
+        valid = false;
+        break;
+      }
+      if (!cloned.attributes.uv) {
+        const count = cloned.attributes.position.count;
+        cloned.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(count * 2), 2));
+      }
+      geos.push(cloned);
+    }
+    if (!valid || geos.length < 2) return;
+    const merged = mergeGeometries(geos, false);
+    if (!merged) return;
+    for (let i = 0; i < meshes.length; i++) group.remove(meshes[i]);
+    const combined = new THREE.Mesh(merged, mat);
+    combined.matrixAutoUpdate = true;
+    group.add(combined);
+  });
 }
 
 /**
@@ -196,13 +262,13 @@ export class PharaohLionRig {
   }
 
   _buildRig() {
-    const nemesTex = makeNemesTexture();
-    const capeTex = makeCapeTexture();
+    const isEmerald = this.cosmeticId === 'scarab_emerald';
+    const nemesTex = makeNemesTexture(isEmerald);
+    const capeTex = makeCapeTexture(isEmerald);
     const furTex = makeFurTexture();
     const kiltTex = makeKiltTexture();
 
-    const isRuby = this.cosmeticId === 'scarab_emerald';
-    const royalBlue = isRuby ? 0x0b9662 : 0x1652d6;
+    const royalAccent = isEmerald ? 0x0b9e63 : 0x1652d6;
 
     this.furMat = new THREE.MeshPhongMaterial({
       map: furTex,
@@ -223,22 +289,22 @@ export class PharaohLionRig {
       emissiveIntensity: 0.24,
     });
     this.blueMat = new THREE.MeshPhongMaterial({
-      color: royalBlue,
-      specular: 0x8cc2ff,
+      color: royalAccent,
+      specular: isEmerald ? 0x9effd6 : 0x8cc2ff,
       shininess: 55,
-      emissive: isRuby ? 0x043320 : 0x071a52,
-      emissiveIntensity: 0.14,
+      emissive: isEmerald ? 0x043320 : 0x071a52,
+      emissiveIntensity: 0.16,
     });
     this.nemesMat = new THREE.MeshPhongMaterial({
       map: nemesTex,
-      color: isRuby ? 0xa3ffd8 : 0xffffff,
+      color: 0xffffff,
       specular: 0xffefc0,
       shininess: 68,
     });
     this.capeMat = new THREE.MeshPhongMaterial({
       map: capeTex,
-      color: isRuby ? 0x85ffc2 : 0xffffff,
-      specular: 0x99caff,
+      color: 0xffffff,
+      specular: isEmerald ? 0x88ffd0 : 0x99caff,
       shininess: 48,
       side: THREE.DoubleSide,
     });
@@ -252,7 +318,7 @@ export class PharaohLionRig {
     this.irisMat = new THREE.MeshPhongMaterial({ color: 0x8f460e, specular: 0xffffff, shininess: 140 });
     this.whiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
     this.tongueMat = new THREE.MeshBasicMaterial({ color: 0xff6e89 });
-    this.rubyMat = new THREE.MeshBasicMaterial({ color: 0xff2244 });
+    this.rubyMat = new THREE.MeshBasicMaterial({ color: isEmerald ? 0x2bffb8 : 0xff2244 });
     this.tuftMat = new THREE.MeshPhongMaterial({ color: 0xc26e12, specular: 0xffd27a, shininess: 25 });
     this.browMat = new THREE.MeshPhongMaterial({ color: 0x8a480d, shininess: 15 });
 
@@ -554,12 +620,12 @@ export class PharaohLionRig {
     uraeus.add(uRuby);
     this.nemesGroup.add(uraeus);
 
-    // Articulated Left & Right Arms (with gold bracers & cute lion paws for handle IK!)
+    // Articulated Left & Right Arms (with gold bracers & cute lion paws for exact two-bone handle IK!)
     const makeArm = (sideX) => {
       const shoulder = new THREE.Group();
-      shoulder.position.set(sideX * 0.37, 0.4, 0.04);
+      shoulder.position.set(sideX * 0.37, 0.4, 0.06);
 
-      const upperLen = 0.48;
+      const upperLen = 0.6;
       const upperPivot = new THREE.Group();
       shoulder.add(upperPivot);
 
@@ -572,7 +638,7 @@ export class PharaohLionRig {
       armlet.position.y = upperLen * 0.42;
       upperPivot.add(armlet);
 
-      const forearmLen = 0.44;
+      const forearmLen = 0.56;
       const elbow = new THREE.Group();
       elbow.position.y = upperLen;
       upperPivot.add(elbow);
@@ -581,7 +647,7 @@ export class PharaohLionRig {
       forearmMesh.position.y = forearmLen * 0.5;
       elbow.add(forearmMesh);
 
-      // Gold & royal blue pharaoh wrist bracer
+      // Gold & royal blue/emerald pharaoh wrist bracer
       const bracer = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.12, 0.14, 12), this.goldMat);
       bracer.position.y = forearmLen - 0.08;
       elbow.add(bracer);
@@ -590,15 +656,38 @@ export class PharaohLionRig {
       elbow.add(bracerStripe);
 
       const paw = new THREE.Mesh(new THREE.SphereGeometry(0.135, 10, 8), this.furMat);
-      paw.scale.set(1.05, 0.85, 1.15);
-      paw.position.y = forearmLen + 0.05;
+      paw.scale.set(1.05, 0.9, 1.15);
+      paw.position.y = forearmLen;
       elbow.add(paw);
 
+      batchStaticGroupMeshes(elbow, new Set([paw]));
       return { shoulder, upperPivot, elbow, upperLen, forearmLen, paw };
     };
     this.leftArm = makeArm(-1);
     this.rightArm = makeArm(1);
     this.torso.add(this.leftArm.shoulder, this.rightArm.shoulder);
+
+    // Performance Optimization: merge static sibling meshes sharing identical material inside non-deforming joints!
+    batchStaticGroupMeshes(this.leftLeg);
+    batchStaticGroupMeshes(this.rightLeg);
+    batchStaticGroupMeshes(this.hips);
+    batchStaticGroupMeshes(this.torso);
+    batchStaticGroupMeshes(this.nemesGroup);
+    batchStaticGroupMeshes(this.head, new Set([this.mouthSmile, this.mouthOpen]));
+    batchStaticGroupMeshes(this.leftEar);
+    batchStaticGroupMeshes(this.rightEar);
+
+    // Reusable IK scratch vectors (zero per-frame heap allocations!)
+    this._ikS = new THREE.Vector3();
+    this._ikToT = new THREE.Vector3();
+    this._ikU = new THREE.Vector3();
+    this._ikPole = new THREE.Vector3();
+    this._ikBend = new THREE.Vector3();
+    this._ikElbow = new THREE.Vector3();
+    this._ikU1 = new THREE.Vector3();
+    this._ikU2 = new THREE.Vector3();
+    this._ikU2Local = new THREE.Vector3();
+    this._ikInvQ = new THREE.Quaternion();
   }
 
   /**
@@ -626,32 +715,55 @@ export class PharaohLionRig {
   }
 
   /**
-   * Orients an articulated arm toward a world-space target point (cannon rear brass handle
-   * OR elevated celebration pose) without allocating objects per frame.
+   * Exact Two-Bone Analytical IK (Law of Cosines + outward/downward elbow pole vector)
+   * placing each paw center precisely onto its target handle with zero heap allocations.
    */
   _poseArmTowardWorldTarget(arm, worldTarget, sideSign) {
     const localTarget = this._tmpA.copy(worldTarget);
     this.torso.worldToLocal(localTarget);
-    localTarget.sub(arm.shoulder.position);
 
-    const dist = Math.max(0.18, localTarget.length());
-    const reach = arm.upperLen + arm.forearmLen;
-    const clampedDist = Math.min(reach * 0.99, dist);
-    const dir = this._tmpDir.copy(localTarget).normalize();
+    const S = this._ikS.copy(arm.shoulder.position);
+    const toT = this._ikToT.copy(localTarget).sub(S);
+    const L1 = arm.upperLen;
+    const L2 = arm.forearmLen;
+    const rawDist = toT.length();
+    const minDist = Math.abs(L1 - L2) + 0.08;
+    const maxDist = L1 + L2 - 0.002;
+    const d = Math.max(minDist, Math.min(maxDist, rawDist));
 
-    // Slight natural elbow bend when within full reach
-    const cosAngle = THREE.MathUtils.clamp(
-      (arm.upperLen * arm.upperLen + clampedDist * clampedDist - arm.forearmLen * arm.forearmLen) /
-        (2 * arm.upperLen * clampedDist),
-      -1,
-      1
-    );
-    const bendAngle = Math.acos(cosAngle) * 0.65;
+    const u = this._ikU.copy(rawDist > 1e-5 ? toT : this._tmpUp).normalize();
+    const cosAlpha = THREE.MathUtils.clamp((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d), -1, 1);
+    const sinAlpha = Math.sqrt(Math.max(0, 1 - cosAlpha * cosAlpha));
 
-    this._tmpQuat.setFromUnitVectors(this._tmpUp, dir);
-    arm.upperPivot.quaternion.copy(this._tmpQuat);
-    arm.upperPivot.rotateZ(sideSign * bendAngle * 0.35);
-    arm.elbow.rotation.set(-bendAngle * 1.15, 0, sideSign * bendAngle * 0.25);
+    // Natural outward & slightly downward elbow bend (prevents upward clipping across Nemes headdress!)
+    this._ikPole.set(sideSign * 0.85, -0.52, -0.35);
+    const proj = this._ikPole.dot(u);
+    this._ikBend.copy(this._ikPole).addScaledVector(u, -proj);
+    if (this._ikBend.lengthSq() < 1e-5) {
+      this._ikBend.set(sideSign, 0, -0.25);
+    }
+    this._ikBend.normalize();
+
+    // Exact elbow position in torso-local space
+    this._ikElbow
+      .copy(S)
+      .addScaledVector(u, L1 * cosAlpha)
+      .addScaledVector(this._ikBend, L1 * sinAlpha);
+
+    // Orient upper arm (+Y -> elbow - shoulder)
+    this._ikU1.copy(this._ikElbow).sub(S).normalize();
+    arm.upperPivot.quaternion.setFromUnitVectors(this._tmpUp, this._ikU1);
+
+    // Orient forearm (+Y in upperPivot-local space -> target - elbow)
+    this._ikU2.copy(S).addScaledVector(u, d).sub(this._ikElbow);
+    if (this._ikU2.lengthSq() < 1e-6) {
+      this._ikU2.copy(this._ikU1);
+    } else {
+      this._ikU2.normalize();
+    }
+    this._ikInvQ.copy(arm.upperPivot.quaternion).invert();
+    this._ikU2Local.copy(this._ikU2).applyQuaternion(this._ikInvQ).normalize();
+    arm.elbow.quaternion.setFromUnitVectors(this._tmpUp, this._ikU2Local);
   }
 
   /**
@@ -693,11 +805,11 @@ export class PharaohLionRig {
 
     // Target pose parameters per animation state
     let tGrip = 1.0;
-    let tLeanX = 0.08;
+    let tLeanX = 0.2 + cannonPitch * 0.48;
     let tLeanZ = 0;
     let tHopY = 0;
     let tHeadPitch = -cannonPitch * 0.65;
-    let tHeadYaw = THREE.MathUtils.clamp(cannonYaw * 0.52 + 0.34, -0.25, 0.85);
+    let tHeadYaw = THREE.MathUtils.clamp(cannonYaw * 0.4 + 0.56, 0.14, 1.08);
     let tHeadRoll = 0;
     let tBrowTilt = 0;
     let tBrowLift = 0;
@@ -711,9 +823,9 @@ export class PharaohLionRig {
     switch (this.state) {
       case LION_STATES.AIMING:
         tGrip = 1.0;
-        tLeanX = 0.18;
+        tLeanX = 0.2 + cannonPitch * 0.48;
         tHeadPitch = -cannonPitch * 0.85 - 0.04;
-        tHeadYaw = THREE.MathUtils.clamp(cannonYaw * 0.6 + 0.36, -0.2, 0.88);
+        tHeadYaw = THREE.MathUtils.clamp(cannonYaw * 0.44 + 0.62, 0.18, 1.12);
         tBrowTilt = -0.22; // Focused concentration brow furrow
         tBrowLift = -0.024;
         tCapeBillow = 0.1 + Math.sin(this.elapsed * 4.2) * 0.05;
@@ -725,8 +837,8 @@ export class PharaohLionRig {
       case LION_STATES.FIRING: {
         const kick = Math.sin(Math.min(1, this.firingTimer / 0.34) * Math.PI);
         tGrip = 1.0;
-        tLeanX = -0.22 * kick;
-        tHopY = -0.06 * kick;
+        tLeanX = 0.2 + cannonPitch * 0.42 - 0.26 * kick;
+        tHopY = -0.05 * kick;
         tHeadPitch = -0.18 * kick;
         tBrowTilt = -0.15;
         tBrowLift = 0.025 * kick;
@@ -792,10 +904,10 @@ export class PharaohLionRig {
       default: {
         const breath = Math.sin(this.elapsed * 2.3);
         tGrip = 1.0;
-        tLeanX = 0.08 + breath * 0.025;
-        tHopY = breath * 0.02;
+        tLeanX = 0.2 + cannonPitch * 0.48 + breath * 0.02;
+        tHopY = breath * 0.016;
         tHeadPitch = -cannonPitch * 0.55 + breath * 0.03;
-        tHeadYaw = THREE.MathUtils.clamp(cannonYaw * 0.48 + 0.34, -0.25, 0.82);
+        tHeadYaw = THREE.MathUtils.clamp(cannonYaw * 0.38 + 0.56, 0.14, 1.04);
         tSmile = 0.45;
         break;
       }

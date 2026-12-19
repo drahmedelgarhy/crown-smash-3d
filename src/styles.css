@@ -6519,3 +6519,50 @@ body {
   border: 1.5px solid rgba(255, 212, 59, 0.5);
 }
 
+.egy-stat-hint {
+  font-family: var(--font-num);
+  font-size: 0.58rem;
+  font-weight: 800;
+  color: #1558cf;
+  line-height: 1;
+}
+
+.season-claim-btn {
+  margin-top: 2px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1.5px solid #e6ffda;
+  background: linear-gradient(180deg, #47e34f 0%, #14961e 100%);
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: 0.58rem;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 2px 0 #0a5910;
+  align-self: flex-start;
+}
+
+.season-claimed-pill {
+  margin-top: 2px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #14961e;
+  color: #fff;
+  font-size: 0.55rem;
+  font-weight: 800;
+  align-self: flex-start;
+}
+
+.season-locked-xp {
+  font-family: var(--font-num);
+  font-size: 0.56rem;
+  font-weight: 800;
+  color: #486494;
+}
+
+.season-rew-card.is-claimed {
+  opacity: 0.8;
+  border-color: #24b838;
+}
+
+

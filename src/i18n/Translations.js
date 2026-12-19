@@ -357,6 +357,12 @@ export const TRANSLATIONS = {
     objGlassLbl: 'زجاج',
     seasonDaysLeft: '8 أيام متبقية',
     tierLbl: 'مستوى',
+    seasonPremLockedShort: 'معاينة قريباً',
+    seasonClaimBtn: 'استلام',
+    seasonClaimedLbl: 'تم الاستلام',
+    seasonXpEarnLbl: 'خبرة السيزون',
+    chargeStatNote: 'فاصل الإطلاق',
+    sightStatNote: 'نقاط المسار',
   },
 
   en: {
@@ -686,6 +692,12 @@ export const TRANSLATIONS = {
     objGlassLbl: 'Glass',
     seasonDaysLeft: '8 days left',
     tierLbl: 'Tier',
+    seasonPremLockedShort: 'Preview Soon',
+    seasonClaimBtn: 'Claim',
+    seasonClaimedLbl: 'Claimed',
+    seasonXpEarnLbl: 'Season XP',
+    chargeStatNote: 'Fire Rate',
+    sightStatNote: 'Aim Dots',
   },
 
   fr: {
