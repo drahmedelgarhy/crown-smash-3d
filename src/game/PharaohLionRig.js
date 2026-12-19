@@ -3,6 +3,8 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 
 export const LION_STATES = Object.freeze({
   IDLE: 'IDLE',
+  WALK: 'WALK',
+  RUN: 'RUN',
   AIMING: 'AIMING',
   FIRING: 'FIRING',
   EXCITED: 'EXCITED',
@@ -247,6 +249,8 @@ export class PharaohLionRig {
     this._shoulderDrop = 0;
     this._capeBillow = 0;
     this._smileWeight = 0.35; // 0 = neutral, 1 = joyful open smile, -1 = cute sad frown
+    this._walkPhase = 0;
+    this._legSwing = 0;
 
     this._tmpA = new THREE.Vector3();
     this._tmpB = new THREE.Vector3();
@@ -443,7 +447,7 @@ export class PharaohLionRig {
 
     // Flowing Royal Blue & Gold Winged-Scarab Cape
     this.capePivot = new THREE.Group();
-    this.capePivot.position.set(0, 0.54, -0.2);
+    this.capePivot.position.set(0, 0.54, -0.3);
     this.torso.add(this.capePivot);
 
     const capeGeo = new THREE.PlaneGeometry(0.98, 1.12, 4, 4);
@@ -457,7 +461,7 @@ export class PharaohLionRig {
     }
     capeGeo.computeVertexNormals();
     const capeMesh = new THREE.Mesh(capeGeo, this.capeMat);
-    capeMesh.position.set(0, -0.5, -0.06);
+    capeMesh.position.set(0, -0.5, -0.09);
     this.capePivot.add(capeMesh);
 
     // Articulated Head Group (Nemes, Uraeus, Expressive Pixar Eyes, Brows, Ears & Mouth)
@@ -770,7 +774,20 @@ export class PharaohLionRig {
    * Main frame-rate-independent animation update. Called every frame by GameEngine;
    * NEVER blocks physics or cannon rotation.
    */
-  update(rawDt, { cannonYaw = 0, cannonPitch = 0.22, cannonRecoil = 0, gameState = 'READY', leftGripWorld = null, rightGripWorld = null } = {}) {
+  update(
+    rawDt,
+    {
+      cannonYaw = 0,
+      cannonPitch = 0.22,
+      cannonRecoil = 0,
+      gameState = 'READY',
+      leftGripWorld = null,
+      rightGripWorld = null,
+      freeRoam = false,
+      moveSpeed = 0,
+      turnRate = 0,
+    } = {}
+  ) {
     const dt = Math.min(0.05, Math.max(0, rawDt));
     this.elapsed += dt;
     this.stateTime += dt;
@@ -804,12 +821,12 @@ export class PharaohLionRig {
     }
 
     // Target pose parameters per animation state
-    let tGrip = 1.0;
-    let tLeanX = 0.2 + cannonPitch * 0.48;
+    let tGrip = freeRoam ? 0.0 : 1.0;
+    let tLeanX = freeRoam ? 0.04 : 0.2 + cannonPitch * 0.48;
     let tLeanZ = 0;
     let tHopY = 0;
-    let tHeadPitch = -cannonPitch * 0.65;
-    let tHeadYaw = THREE.MathUtils.clamp(cannonYaw * 0.4 + 0.56, 0.14, 1.08);
+    let tHeadPitch = freeRoam ? 0.02 : -cannonPitch * 0.65;
+    let tHeadYaw = freeRoam ? 0 : THREE.MathUtils.clamp(cannonYaw * 0.4 + 0.56, 0.14, 1.08);
     let tHeadRoll = 0;
     let tBrowTilt = 0;
     let tBrowLift = 0;
@@ -819,8 +836,50 @@ export class PharaohLionRig {
     let tSmile = 0.3;
     let tailSpeed = 2.2;
     let tailAmp = 0.18;
+    let tLegSwing = 0;
 
     switch (this.state) {
+      case LION_STATES.WALK: {
+        const speedNorm = Math.min(1.2, Math.max(0.25, moveSpeed / 5.5));
+        this._walkPhase += dt * (6.8 + speedNorm * 4.4);
+        const stride = Math.sin(this._walkPhase);
+        const bounce = Math.abs(Math.sin(this._walkPhase));
+        tGrip = 0.0;
+        tLegSwing = stride * 0.56;
+        tLeanX = 0.12 + speedNorm * 0.06;
+        tLeanZ = THREE.MathUtils.clamp(-turnRate * 0.16, -0.22, 0.22);
+        tHopY = bounce * 0.085;
+        tHeadPitch = -0.02 - bounce * 0.03;
+        tHeadYaw = THREE.MathUtils.clamp(turnRate * 0.22, -0.32, 0.32);
+        tHeadRoll = tLeanZ * 0.35;
+        tCapeBillow = 0.18 + speedNorm * 0.16 + bounce * 0.1;
+        tSmile = 0.55;
+        tailSpeed = 6.2;
+        tailAmp = 0.24;
+        break;
+      }
+
+      case LION_STATES.RUN: {
+        const speedNorm = Math.min(1.5, Math.max(0.65, moveSpeed / 7.5));
+        this._walkPhase += dt * (10.5 + speedNorm * 4.5);
+        const stride = Math.sin(this._walkPhase);
+        const bounce = Math.abs(Math.sin(this._walkPhase));
+        tGrip = 0.0;
+        tLegSwing = stride * 0.92;
+        tLeanX = 0.24 + speedNorm * 0.06;
+        tLeanZ = THREE.MathUtils.clamp(-turnRate * 0.24, -0.3, 0.3);
+        tHopY = bounce * 0.15;
+        tHeadPitch = -0.08 - bounce * 0.04;
+        tHeadYaw = THREE.MathUtils.clamp(turnRate * 0.28, -0.38, 0.38);
+        tHeadRoll = tLeanZ * 0.42;
+        tBrowLift = 0.02;
+        tCapeBillow = 0.38 + bounce * 0.24;
+        tSmile = 0.82;
+        tailSpeed = 10.5;
+        tailAmp = 0.34;
+        break;
+      }
+
       case LION_STATES.AIMING:
         tGrip = 1.0;
         tLeanX = 0.2 + cannonPitch * 0.48;
@@ -903,12 +962,22 @@ export class PharaohLionRig {
       case LION_STATES.IDLE:
       default: {
         const breath = Math.sin(this.elapsed * 2.3);
-        tGrip = 1.0;
-        tLeanX = 0.2 + cannonPitch * 0.48 + breath * 0.02;
-        tHopY = breath * 0.016;
-        tHeadPitch = -cannonPitch * 0.55 + breath * 0.03;
-        tHeadYaw = THREE.MathUtils.clamp(cannonYaw * 0.38 + 0.56, 0.14, 1.04);
-        tSmile = 0.45;
+        if (freeRoam) {
+          tGrip = 0.0;
+          tLeanX = 0.03 + breath * 0.02;
+          tHopY = breath * 0.018;
+          tHeadPitch = 0.01 + breath * 0.025;
+          tHeadYaw = Math.sin(this.elapsed * 0.9) * 0.16;
+          tCapeBillow = 0.06 + Math.sin(this.elapsed * 2.1) * 0.04;
+          tSmile = 0.52;
+        } else {
+          tGrip = 1.0;
+          tLeanX = 0.2 + cannonPitch * 0.48 + breath * 0.02;
+          tHopY = breath * 0.016;
+          tHeadPitch = -cannonPitch * 0.55 + breath * 0.03;
+          tHeadYaw = THREE.MathUtils.clamp(cannonYaw * 0.38 + 0.56, 0.14, 1.04);
+          tSmile = 0.45;
+        }
         break;
       }
     }
@@ -927,6 +996,7 @@ export class PharaohLionRig {
     this._shoulderDrop += (tShoulderDrop - this._shoulderDrop) * alpha;
     this._capeBillow += (tCapeBillow - this._capeBillow) * alpha;
     this._smileWeight += (tSmile - this._smileWeight) * alpha;
+    this._legSwing += (tLegSwing - this._legSwing) * (1 - Math.exp(-18 * dt));
 
     // Apply spine, hips, cape, head & tail poses
     this.hips.position.y = 0.56 + this._hopY;
@@ -934,9 +1004,15 @@ export class PharaohLionRig {
     this.torso.rotation.set(this._leanX, 0, this._leanZ);
     this.torso.scale.set(1, 1 + Math.sin(this.elapsed * 2.3) * 0.022, 1);
 
-    // Slight leg crouch / airborne tuck when jumping or sad
-    this.leftLeg.rotation.x = this._hopY > 0.05 ? 0.35 : -this._shoulderDrop * 0.8;
-    this.rightLeg.rotation.x = this._hopY > 0.05 ? -0.18 : -this._shoulderDrop * 0.8;
+    // Legs: smooth alternating stride in WALK/RUN, otherwise jump tuck or standing
+    const isMovingState = this.state === LION_STATES.WALK || this.state === LION_STATES.RUN;
+    if (isMovingState || Math.abs(this._legSwing) > 0.02) {
+      this.leftLeg.rotation.x = this._legSwing;
+      this.rightLeg.rotation.x = -this._legSwing;
+    } else {
+      this.leftLeg.rotation.x = this._hopY > 0.05 ? 0.35 : -this._shoulderDrop * 0.8;
+      this.rightLeg.rotation.x = this._hopY > 0.05 ? -0.18 : -this._shoulderDrop * 0.8;
+    }
 
     this.head.rotation.set(this._headPitch, this._headYaw, this._headRoll);
     this.leftEar.rotation.z = 0.14 + this._earDroop + Math.sin(this.elapsed * 3.1) * 0.025;
@@ -994,6 +1070,18 @@ export class PharaohLionRig {
       this.torso.localToWorld(this._tmpLocalR);
       this._poseArmTowardWorldTarget(this.leftArm, this._tmpLocalL, -1);
       this._poseArmTowardWorldTarget(this.rightArm, this._tmpLocalR, 1);
+    } else if (freeRoam || isMovingState) {
+      // Expressive third-person free-roam arm swing (counter-phase to legs) or relaxed heroic stance
+      const swing = this._legSwing;
+      const runLift = this.state === LION_STATES.RUN ? 0.22 : isMovingState ? 0.1 : 0.0;
+      const armY = isMovingState ? -0.22 + runLift : -0.44;
+      const armX = isMovingState ? 0.5 : 0.44;
+      this._tmpLocalL.set(-armX, armY + Math.max(0, -swing) * 0.24, 0.08 - swing * 0.46);
+      this._tmpLocalR.set(armX, armY + Math.max(0, swing) * 0.24, 0.08 + swing * 0.46);
+      this.torso.localToWorld(this._tmpLocalL);
+      this.torso.localToWorld(this._tmpLocalR);
+      this._poseArmTowardWorldTarget(this.leftArm, this._tmpLocalL, -1);
+      this._poseArmTowardWorldTarget(this.rightArm, this._tmpLocalR, 1);
     } else {
       // Fallback relaxed ready pose pointing toward cannon side
       this._tmpLocalL.set(0.55, 0.36, 0.65);
@@ -1010,6 +1098,8 @@ export class PharaohLionRig {
       state: this.state,
       hopY: +this._hopY.toFixed(4),
       leanX: +this._leanX.toFixed(4),
+      leanZ: +this._leanZ.toFixed(4),
+      legSwing: +this._legSwing.toFixed(4),
       headYaw: +this._headYaw.toFixed(4),
       headPitch: +this._headPitch.toFixed(4),
       gripWeight: +this._gripWeight.toFixed(3),

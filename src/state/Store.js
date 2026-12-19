@@ -1,6 +1,14 @@
 import { MAX_LEVEL } from '../game/Levels.js';
 import { CANNON_SKINS, HERO_CATALOG } from '../game/AssetFactory.js';
 import { SEASON_TRACK_SCHEMA } from './SeasonSystem.js';
+import {
+  CITY_LAND_ZONES,
+  createInitialCityState,
+  getBuildingSpec,
+  getBuildingUpgradeCost,
+  getBuildingYieldRate,
+} from '../city/CitySchema.js';
+import { validateBuildingPlacement } from '../city/CityGrid.js';
 
 const STORAGE_KEY = 'egy_smash_3d_v6';
 const LEGACY_KEY = 'egy_smash_3d_v3';
@@ -199,6 +207,7 @@ function createDefaultState() {
       music: true,
       haptics: true,
     },
+    city: createInitialCityState(Date.now() - 45000),
   };
 }
 
@@ -279,6 +288,44 @@ export class GameStore {
         ? [...new Set(parsed.claimedSeasonFreeTiers.map((n) => Math.floor(Number(n))).filter((n) => n >= 1))]
         : [];
 
+      const defCity = def.city;
+      const rawCity = parsed.city && typeof parsed.city === 'object' ? parsed.city : null;
+      let mergedCity = defCity;
+      if (rawCity && Array.isArray(rawCity.buildings) && rawCity.buildings.length > 0) {
+        const unlockedZones = Array.isArray(rawCity.unlockedZones)
+          ? [...new Set(['core_plaza', ...rawCity.unlockedZones.filter((z) => CITY_LAND_ZONES.some((lz) => lz.id === z))])]
+          : ['core_plaza'];
+        const buildings = rawCity.buildings
+          .filter((b) => b && typeof b.id === 'string' && getBuildingSpec(b.type) && Number.isFinite(Number(b.x)) && Number.isFinite(Number(b.z)))
+          .map((b) => {
+            const spec = getBuildingSpec(b.type);
+            return {
+              id: b.id,
+              type: b.type,
+              x: Number(b.x),
+              z: Number(b.z),
+              rotation: Number.isFinite(Number(b.rotation)) ? Number(b.rotation) : 0,
+              level: Math.max(1, Math.min(spec.maxLevel || 5, Math.floor(Number(b.level) || 1))),
+              lastCollectedAt: Number.isFinite(Number(b.lastCollectedAt)) ? Number(b.lastCollectedAt) : Date.now(),
+            };
+          });
+        const playerPos =
+          rawCity.playerPos && Number.isFinite(Number(rawCity.playerPos.x)) && Number.isFinite(Number(rawCity.playerPos.z))
+            ? {
+                x: Number(rawCity.playerPos.x),
+                z: Number(rawCity.playerPos.z),
+                yaw: Number.isFinite(Number(rawCity.playerPos.yaw)) ? Number(rawCity.playerPos.yaw) : Math.PI,
+              }
+            : defCity.playerPos;
+        mergedCity = {
+          version: 1,
+          unlockedZones,
+          nextBuildingSeq: Math.max(buildings.length + 2, Math.floor(Number(rawCity.nextBuildingSeq) || 12)),
+          buildings: buildings.length > 0 ? buildings : defCity.buildings,
+          playerPos,
+        };
+      }
+
       return {
         ...def,
         ...parsed,
@@ -304,6 +351,7 @@ export class GameStore {
         boatRace: parsed.boatRace && Array.isArray(parsed.boatRace.rivals) ? parsed.boatRace : def.boatRace,
         towerTrap: parsed.towerTrap ? { ...def.towerTrap, ...parsed.towerTrap } : def.towerTrap,
         missions: mergedMissions,
+        city: mergedCity,
       };
     } catch {
       return createDefaultState();
@@ -948,6 +996,165 @@ export class GameStore {
 
     this.save();
     return { tier: num, reward: rew };
+  }
+
+  // ==================== KINGDOM CITY PERSISTENCE & ATOMIC ECONOMY ====================
+  getCityState() {
+    if (!this.state.city || !Array.isArray(this.state.city.buildings)) {
+      this.state.city = createInitialCityState(Date.now() - 45000);
+    }
+    return this.state.city;
+  }
+
+  saveCityPlayerPos(x, z, yaw = Math.PI) {
+    const city = this.getCityState();
+    city.playerPos = {
+      x: +Number(x).toFixed(2),
+      z: +Number(z).toFixed(2),
+      yaw: +Number(yaw).toFixed(3),
+    };
+    this.save();
+  }
+
+  placeCityBuilding({ type, x, z, rotation = 0, extraObstacles = [] }) {
+    const city = this.getCityState();
+    const spec = getBuildingSpec(type);
+    if (!spec || !spec.buildable) {
+      return { ok: false, reason: 'not_buildable' };
+    }
+    const existingCount = city.buildings.filter((b) => b.type === type).length;
+    if (spec.maxCount && existingCount >= spec.maxCount) {
+      return { ok: false, reason: 'max_count_reached' };
+    }
+
+    const check = validateBuildingPlacement({
+      type,
+      x,
+      z,
+      rotation,
+      buildings: city.buildings,
+      unlockedZones: city.unlockedZones,
+      extraObstacles,
+    });
+    if (!check.valid) {
+      return { ok: false, reason: check.reason };
+    }
+
+    const currency = spec.costCurrency === 'diamonds' ? 'diamonds' : 'coins';
+    const cost = Math.max(0, Math.floor(spec.cost || 0));
+    if ((this.state[currency] || 0) < cost) {
+      return { ok: false, reason: 'insufficient_funds', currency, cost };
+    }
+
+    // Atomic deduction ONLY upon valid confirmed placement!
+    this.state[currency] -= cost;
+    const seq = (city.nextBuildingSeq || city.buildings.length + 1) + 1;
+    city.nextBuildingSeq = seq;
+    const building = {
+      id: `bld_${type}_${seq}`,
+      type,
+      x: check.snappedX,
+      z: check.snappedZ,
+      rotation: Number(rotation) || 0,
+      level: 1,
+      lastCollectedAt: Date.now(),
+    };
+    city.buildings.push(building);
+    this.save();
+    return { ok: true, building, currency, cost };
+  }
+
+  moveCityBuilding({ id, x, z, rotation = 0, extraObstacles = [] }) {
+    const city = this.getCityState();
+    const target = city.buildings.find((b) => b.id === id);
+    if (!target) return { ok: false, reason: 'not_found' };
+    const spec = getBuildingSpec(target.type);
+    if (!spec || !spec.movable) return { ok: false, reason: 'not_movable' };
+
+    const check = validateBuildingPlacement({
+      type: target.type,
+      x,
+      z,
+      rotation,
+      buildings: city.buildings,
+      unlockedZones: city.unlockedZones,
+      ignoreBuildingId: id,
+      extraObstacles,
+    });
+    if (!check.valid) {
+      return { ok: false, reason: check.reason };
+    }
+
+    target.x = check.snappedX;
+    target.z = check.snappedZ;
+    target.rotation = Number(rotation) || 0;
+    this.save();
+    return { ok: true, building: target };
+  }
+
+  upgradeCityBuilding(id) {
+    const city = this.getCityState();
+    const target = city.buildings.find((b) => b.id === id);
+    if (!target) return { ok: false, reason: 'not_found' };
+    const costObj = getBuildingUpgradeCost(target.type, target.level);
+    if (!costObj) return { ok: false, reason: 'max_level' };
+
+    const cur = costObj.currency === 'diamonds' ? 'diamonds' : 'coins';
+    if ((this.state[cur] || 0) < costObj.amount) {
+      return { ok: false, reason: 'insufficient_funds', currency: cur, cost: costObj.amount };
+    }
+
+    this.state[cur] -= costObj.amount;
+    target.level += 1;
+    this.incrementMission('upgrade', 1);
+    this.save();
+    return { ok: true, building: target, currency: cur, cost: costObj.amount };
+  }
+
+  getPendingBuildingYield(id, nowMs = Date.now()) {
+    const city = this.getCityState();
+    const target = city.buildings.find((b) => b.id === id);
+    if (!target) return null;
+    const rate = getBuildingYieldRate(target.type, target.level);
+    if (!rate) return null;
+    const elapsedMin = Math.max(0, (nowMs - (target.lastCollectedAt || nowMs)) / 60000);
+    const accrued = Math.min(rate.cap, Math.floor(elapsedMin * rate.perMin));
+    return {
+      currency: rate.currency,
+      accrued,
+      perMin: rate.perMin,
+      cap: rate.cap,
+    };
+  }
+
+  collectBuildingYield(id, nowMs = Date.now()) {
+    const info = this.getPendingBuildingYield(id, nowMs);
+    if (!info || info.accrued <= 0) {
+      return { ok: false, reason: 'nothing_ready', accrued: 0 };
+    }
+    const city = this.getCityState();
+    const target = city.buildings.find((b) => b.id === id);
+    const cur = info.currency === 'diamonds' ? 'diamonds' : 'coins';
+    this.state[cur] = (this.state[cur] || 0) + info.accrued;
+    target.lastCollectedAt = nowMs;
+    this.save();
+    return { ok: true, currency: cur, amount: info.accrued };
+  }
+
+  unlockCityLandZone(zoneId) {
+    const city = this.getCityState();
+    const zone = CITY_LAND_ZONES.find((z) => z.id === zoneId);
+    if (!zone) return { ok: false, reason: 'unknown_zone' };
+    if (city.unlockedZones.includes(zoneId)) return { ok: false, reason: 'already_unlocked' };
+    const cur = zone.costCurrency === 'diamonds' ? 'diamonds' : 'coins';
+    const cost = Math.max(0, Math.floor(zone.cost || 0));
+    if ((this.state[cur] || 0) < cost) {
+      return { ok: false, reason: 'insufficient_funds', currency: cur, cost };
+    }
+    this.state[cur] -= cost;
+    city.unlockedZones.push(zoneId);
+    this.save();
+    return { ok: true, zone, currency: cur, cost };
   }
 }
 

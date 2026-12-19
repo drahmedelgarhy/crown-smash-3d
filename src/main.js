@@ -5,6 +5,14 @@ import { CANNON_SKINS, HERO_CATALOG } from './game/AssetFactory.js';
 import { getLevelConfig, getChapterInfo, getCycleUnlock, MAX_LEVEL } from './game/Levels.js';
 import { LANGUAGES, createTranslator } from './i18n/Translations.js';
 import { BALL_CATALOG, SEASON_TRACK_SCHEMA, getBallSpec } from './state/SeasonSystem.js';
+import { CityEngine } from './city/CityEngine.js';
+import {
+  BUILD_CATALOG_ORDER,
+  CITY_LAND_ZONES,
+  getBuildingSpec,
+  getBuildingUpgradeCost,
+  getBuildingYieldRate,
+} from './city/CitySchema.js';
 
 const t = createTranslator(() => store.state.lang);
 
@@ -27,6 +35,7 @@ const screens = {
   loading: document.getElementById('screen-loading'),
   lobby: document.getElementById('screen-lobby'),
   game: document.getElementById('screen-game'),
+  city: document.getElementById('screen-city'),
 };
 
 const appFrame = document.getElementById('app-frame');
@@ -96,8 +105,14 @@ const modalCharUpgrade = document.getElementById('modal-char-upgrade');
 const modalCannonUpgrade = document.getElementById('modal-cannon-upgrade');
 const modalBalls = document.getElementById('modal-balls');
 const modalSeasonPass = document.getElementById('modal-season-pass');
+const modalCityBuilding = document.getElementById('modal-city-building');
+const cityWebglContainer = document.getElementById('city-webgl-container');
 
 let engine = null;
+let cityEngine = null;
+let cityPlayerRestored = false;
+let activeCityBuildingId = null;
+let activeCityNearest = null;
 let activeScreen = 'loading';
 let activeLevelId = 1;
 let prelevelTargetId = 1;
@@ -210,6 +225,11 @@ function applyLanguage() {
   if (modalCannonUpgrade && !modalCannonUpgrade.classList.contains('hidden')) renderCannonUpgradeModal();
   if (modalBalls && !modalBalls.classList.contains('hidden')) renderBallsModal();
   if (modalSeasonPass && !modalSeasonPass.classList.contains('hidden')) renderSeasonPassModal();
+  if (modalCityBuilding && !modalCityBuilding.classList.contains('hidden') && activeCityBuildingId) {
+    renderCityBuildingModal(activeCityBuildingId);
+  }
+  refreshCityHud();
+  renderCityBuildCatalog();
   if (activeScreen === 'game' && lastHud) {
     updateGameHud(lastHud);
   }
@@ -237,13 +257,31 @@ function renderLanguageGrid() {
 function showScreen(name) {
   activeScreen = name;
   Object.entries(screens).forEach(([key, el]) => {
-    el.classList.toggle('active', key === name);
+    if (el) el.classList.toggle('active', key === name);
   });
+  // Strict mutual rAF exclusion: never run Smash Arena & Kingdom City WebGL loops simultaneously!
+  if (name !== 'game' && engine) {
+    engine.stop();
+  }
+  if (name !== 'city' && cityEngine) {
+    cityEngine.stop();
+  }
   if (name === 'lobby') {
     stopFireworks();
     splitAirPrompt.classList.add('hidden');
-    if (engine) engine.stop();
     refreshLobbyUI();
+  } else if (name === 'city') {
+    stopFireworks();
+    splitAirPrompt.classList.add('hidden');
+    const ce = ensureCityEngine();
+    ce.syncCityState(store.getCityState(), store.state.equippedLionCosmetic);
+    if (!cityPlayerRestored) {
+      cityPlayerRestored = true;
+      ce.restorePlayerPosition(store.getCityState().playerPos);
+    }
+    refreshCityHud();
+    renderCityBuildCatalog();
+    ce.start();
   }
 }
 
@@ -255,8 +293,13 @@ function closeAllPanels() {
 }
 
 function syncEngineLoadout() {
-  if (!engine) return;
-  engine.setLoadout(store.getActiveLoadout());
+  if (engine) {
+    engine.setLoadout(store.getActiveLoadout());
+  }
+  if (cityEngine) {
+    cityEngine.setCosmetic(store.state.equippedLionCosmetic || 'pharaoh_default');
+  }
+  refreshCityHud();
 }
 
 function applySynchronizedScreenShake(dxPx, dyPx) {
@@ -682,6 +725,7 @@ function refreshLobbyUI() {
   if (dotTowerTrap) dotTowerTrap.classList.toggle('hidden', !(s.towerTrap && s.towerTrap.step >= s.towerTrap.maxSteps));
 
   refreshSettingsButtons();
+  refreshCityHud();
 }
 
 // ==================== 3D PIXAR CARTOON SVG MEDALLION, MECHANIC BADGE & 3D STAR BUILDERS ====================
@@ -2426,6 +2470,466 @@ function renderSeasonPassModal() {
   });
 }
 
+// ==================== KINGDOM WORLD — THIRD-PERSON PLAYABLE CITY CONTROLLER ====================
+function refreshCityHud() {
+  const s = store.state;
+  const coinsEl = document.getElementById('city-coins-val');
+  const gemsEl = document.getElementById('city-gems-val');
+  const energyEl = document.getElementById('city-energy-val');
+  const lvEl = document.getElementById('city-player-lv');
+  const avEl = document.getElementById('city-avatar-img');
+  if (coinsEl) coinsEl.textContent = (s.coins || 0).toLocaleString();
+  if (gemsEl) gemsEl.textContent = (s.diamonds || 0).toLocaleString();
+  if (energyEl) energyEl.textContent = `${s.lives !== undefined ? s.lives : 5}/5`;
+  if (lvEl) lvEl.textContent = String(s.currentLevel || 1);
+  if (avEl) {
+    const heroSpec = HERO_CATALOG.find((h) => h.id === s.equippedHero) || HERO_CATALOG[0];
+    avEl.src = heroSpec.icon;
+  }
+}
+
+function setCityNavActive(navKey) {
+  document.querySelectorAll('#city-bottom-nav .city-nav-item').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.citynav === navKey);
+  });
+}
+
+function updateCityProximityUI(nearest) {
+  activeCityNearest = nearest || null;
+  const promptEl = document.getElementById('city-interact-prompt');
+  if (!promptEl) return;
+  if (!nearest || (cityEngine && cityEngine.buildMode)) {
+    promptEl.classList.add('hidden');
+    return;
+  }
+  const icoEl = document.getElementById('city-ip-icon');
+  const nameEl = document.getElementById('city-ip-name');
+  const lvEl = document.getElementById('city-ip-lv');
+  if (icoEl) icoEl.src = nearest.spec.icon;
+  if (nameEl) nameEl.textContent = t(nearest.spec.nameKey);
+  if (lvEl) lvEl.textContent = `Lv ${nearest.building.level || 1}`;
+  promptEl.classList.remove('hidden');
+}
+
+function updateCityBuildUI(preview, isBuildMode) {
+  const buildPanel = document.getElementById('city-build-panel');
+  const previewActions = document.getElementById('city-preview-actions');
+  const buildBanner = document.getElementById('city-build-banner');
+  const statusTxt = document.getElementById('city-build-status-txt');
+  const confirmBtn = document.getElementById('btn-city-confirm');
+  const joyZone = document.getElementById('city-joystick-zone');
+  const orbitChip = document.getElementById('city-orbit-chip');
+
+  if (buildPanel) buildPanel.classList.toggle('hidden', !isBuildMode);
+  if (buildBanner) buildBanner.classList.toggle('hidden', !isBuildMode);
+  if (joyZone) joyZone.classList.toggle('hidden', Boolean(isBuildMode));
+  if (orbitChip) orbitChip.classList.toggle('hidden', Boolean(isBuildMode));
+  setCityNavActive(isBuildMode ? 'build' : 'explore');
+
+  if (!isBuildMode) {
+    if (previewActions) previewActions.classList.add('hidden');
+    updateCityProximityUI(activeCityNearest);
+    return;
+  }
+
+  updateCityProximityUI(null);
+  if (!preview) {
+    if (previewActions) previewActions.classList.add('hidden');
+    if (buildBanner) buildBanner.classList.remove('is-valid', 'is-invalid');
+    if (statusTxt) statusTxt.textContent = t('cityBuildHint');
+    document.querySelectorAll('#city-build-catalog .city-cat-card').forEach((c) => c.classList.remove('selected'));
+    return;
+  }
+
+  if (previewActions) previewActions.classList.remove('hidden');
+  document.querySelectorAll('#city-build-catalog .city-cat-card').forEach((c) => {
+    c.classList.toggle('selected', preview.mode === 'new' && c.dataset.bldtype === preview.type);
+  });
+
+  const spec = getBuildingSpec(preview.type);
+  let canAfford = true;
+  if (preview.mode === 'new' && spec) {
+    const cur = spec.costCurrency === 'diamonds' ? 'diamonds' : 'coins';
+    canAfford = (store.state[cur] || 0) >= (spec.cost || 0);
+  }
+  const canConfirm = Boolean(preview.valid && canAfford);
+
+  if (confirmBtn) confirmBtn.disabled = !canConfirm;
+  if (buildBanner) {
+    buildBanner.classList.toggle('is-valid', canConfirm);
+    buildBanner.classList.toggle('is-invalid', !canConfirm);
+  }
+  if (statusTxt) {
+    if (!preview.valid) {
+      statusTxt.textContent =
+        preview.reason === 'locked_or_out_of_bounds'
+          ? t('cityBuildInvalidLocked')
+          : t('cityBuildInvalidOverlap');
+    } else if (!canAfford) {
+      statusTxt.textContent = t('cityBuildInsufficient');
+    } else {
+      statusTxt.textContent = t('cityBuildValid');
+    }
+  }
+}
+
+function renderCityBuildCatalog() {
+  const el = document.getElementById('city-build-catalog');
+  if (!el) return;
+  el.innerHTML = '';
+  const activePreview = cityEngine ? cityEngine.getPreviewState() : null;
+
+  BUILD_CATALOG_ORDER.forEach((type) => {
+    const spec = getBuildingSpec(type);
+    if (!spec) return;
+    const isGems = spec.costCurrency === 'diamonds';
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = `city-cat-card ${activePreview && activePreview.mode === 'new' && activePreview.type === type ? 'selected' : ''}`;
+    card.dataset.bldtype = type;
+    card.innerHTML = `
+      <img src="${spec.icon}" alt="" />
+      <span class="city-cat-name">${t(spec.nameKey)}</span>
+      <span class="city-cat-price ${isGems ? 'gems' : ''}">${isGems ? '💎' : '🪙'} ${spec.cost}</span>
+    `;
+    card.addEventListener('click', () => {
+      sound.playButton();
+      const ce = ensureCityEngine();
+      ce.startNewPlacement(type);
+    });
+    el.appendChild(card);
+  });
+}
+
+function confirmCityPreview() {
+  if (!cityEngine) return { ok: false, reason: 'no_engine' };
+  const pv = cityEngine.getPreviewState();
+  if (!pv) return { ok: false, reason: 'no_preview' };
+
+  if (pv.mode === 'new') {
+    const res = store.placeCityBuilding({
+      type: pv.type,
+      x: pv.x,
+      z: pv.z,
+      rotation: pv.rotation,
+      extraObstacles: pv.extraObstacles,
+    });
+    if (!res.ok) {
+      sound.playLoseJingle();
+      updateCityBuildUI(cityEngine.getPreviewState(), cityEngine.buildMode);
+      return res;
+    }
+    sound.playGiftOpen();
+    cityEngine.cancelPreview();
+    cityEngine.syncCityState(store.getCityState(), store.state.equippedLionCosmetic);
+    cityEngine.triggerBurstEffect(res.building.x, res.building.z, 0.9);
+    const spec = getBuildingSpec(res.building.type);
+    showRewardToast(t('cityBuildPlacedToast', { name: spec ? t(spec.nameKey) : res.building.type }));
+    refreshLobbyUI();
+    renderCityBuildCatalog();
+    return res;
+  }
+
+  // Move & rotate existing building (zero currency cost)
+  const res = store.moveCityBuilding({
+    id: pv.buildingId,
+    x: pv.x,
+    z: pv.z,
+    rotation: pv.rotation,
+    extraObstacles: pv.extraObstacles,
+  });
+  if (!res.ok) {
+    sound.playLoseJingle();
+    updateCityBuildUI(cityEngine.getPreviewState(), cityEngine.buildMode);
+    return res;
+  }
+  sound.playGiftOpen();
+  cityEngine.cancelPreview();
+  cityEngine.syncCityState(store.getCityState(), store.state.equippedLionCosmetic);
+  cityEngine.triggerBurstEffect(res.building.x, res.building.z, 0.9);
+  showRewardToast(t('cityBuildMovedToast'));
+  return res;
+}
+
+function closeCityBuildingModal() {
+  activeCityBuildingId = null;
+  if (modalCityBuilding) modalCityBuilding.classList.add('hidden');
+}
+
+function renderCityBuildingModal(buildingId) {
+  if (!modalCityBuilding) return;
+  const city = store.getCityState();
+  const bld = city.buildings.find((b) => b.id === buildingId);
+  if (!bld) {
+    closeCityBuildingModal();
+    return;
+  }
+  const spec = getBuildingSpec(bld.type);
+  if (!spec) return;
+
+  activeCityBuildingId = bld.id;
+  document.getElementById('city-bm-icon').src = spec.icon;
+  document.getElementById('city-bm-title').textContent = t(spec.nameKey);
+  document.getElementById('city-bm-lv').textContent = `Lv ${bld.level} / ${spec.maxLevel || 1}`;
+  document.getElementById('city-bm-desc').textContent = t(spec.descKey);
+
+  const dynEl = document.getElementById('city-bm-dynamic');
+  const actEl = document.getElementById('city-bm-actions');
+  dynEl.innerHTML = '';
+  actEl.innerHTML = '';
+
+  // 1. Gold Mine / Gem Temple Production & Collection Card
+  const yieldRate = getBuildingYieldRate(bld.type, bld.level);
+  if (yieldRate) {
+    const pending = store.getPendingBuildingYield(bld.id);
+    const isGems = yieldRate.currency === 'diamonds';
+    const curUnit = isGems ? t('cityGemUnit') : t('cityGoldUnit');
+    const card = document.createElement('div');
+    card.className = 'city-bs-card';
+    card.innerHTML = `
+      <div>
+        <b>${isGems ? '💎' : '🪙'} ${pending.accrued} / ${pending.cap} ${curUnit}</b>
+        <small>+${pending.perMin} ${curUnit} ${t('cityRatePerMin')}</small>
+      </div>
+      <button class="city-bs-mini-btn ${isGems ? 'gems' : ''}" id="btn-city-collect-yield" type="button" ${pending.accrued <= 0 ? 'disabled' : ''}>
+        ${pending.accrued > 0 ? t('cityCollectBtn') : t('cityNothingReadyLbl')}
+      </button>
+    `;
+    dynEl.appendChild(card);
+    const colBtn = card.querySelector('#btn-city-collect-yield');
+    if (colBtn) {
+      colBtn.addEventListener('click', () => {
+        const res = store.collectBuildingYield(bld.id);
+        if (res.ok) {
+          sound.playCoin();
+          if (cityEngine) cityEngine.triggerBurstEffect(bld.x, bld.z, 1.3);
+          showRewardToast(t('cityCollectedToast', { n: res.amount, cur: curUnit }));
+          refreshLobbyUI();
+          renderCityBuildingModal(bld.id);
+        }
+      });
+    }
+  }
+
+  // 2. Royal Palace: Kingdom Stats + East Oasis Gem Land Expansion Card
+  if (spec.actionType === 'palace') {
+    const eastZone = CITY_LAND_ZONES.find((z) => z.id === 'east_oasis');
+    const isUnlocked = city.unlockedZones.includes('east_oasis');
+    const card = document.createElement('div');
+    card.className = 'city-bs-card';
+    card.innerHTML = `
+      <div>
+        <b>${t('cityLandExpandTitle')}</b>
+        <small>${t('cityLandExpandSub')} (${t('cityBuildingsCountLbl')}: ${city.buildings.length})</small>
+      </div>
+      <button class="city-bs-mini-btn gems" id="btn-city-unlock-east" type="button" ${isUnlocked || (store.state.diamonds || 0) < eastZone.cost ? 'disabled' : ''}>
+        ${isUnlocked ? t('cityLandUnlockedLbl') : `💎 ${eastZone.cost} ${t('cityLandUnlockBtn')}`}
+      </button>
+    `;
+    dynEl.appendChild(card);
+    const unlBtn = card.querySelector('#btn-city-unlock-east');
+    if (unlBtn && !isUnlocked) {
+      unlBtn.addEventListener('click', () => {
+        const res = store.unlockCityLandZone('east_oasis');
+        if (res.ok) {
+          sound.playWinFanfare();
+          if (cityEngine) {
+            cityEngine.syncCityState(store.getCityState(), store.state.equippedLionCosmetic);
+            cityEngine.triggerBurstEffect(16.5, 0, 1.2);
+          }
+          showRewardToast(t('cityLandUnlockedToast'));
+          refreshLobbyUI();
+          renderCityBuildingModal(bld.id);
+        }
+      });
+    }
+  }
+
+  // 3. Cannon Workshop: Direct integration with existing Cannon Upgrades, Balls & Smash Arena!
+  if (spec.actionType === 'cannon_workshop') {
+    const card = document.createElement('div');
+    card.className = 'city-bs-card';
+    card.innerHTML = `
+      <div>
+        <b>${t('cityOpenCannonShop')}</b>
+        <small>${t('cannonLvlTag')} ${store.getActiveLoadout().cannonLevel}</small>
+      </div>
+      <button class="city-bs-mini-btn blue" id="btn-workshop-cannons" type="button">${t('btnCannonUpgrade')}</button>
+    `;
+    dynEl.appendChild(card);
+    card.querySelector('#btn-workshop-cannons').addEventListener('click', () => {
+      closeCityBuildingModal();
+      openProtoModal(modalCannonUpgrade, renderCannonUpgradeModal);
+    });
+
+    const arenaCard = document.createElement('div');
+    arenaCard.className = 'city-bs-card';
+    arenaCard.innerHTML = `
+      <div>
+        <b>${t('cityLaunchArenaBtn')}</b>
+        <small>${t('levelLabel')} ${store.state.currentLevel}</small>
+      </div>
+      <button class="city-bs-mini-btn" id="btn-workshop-arena" type="button">${t('playBtn')}</button>
+    `;
+    dynEl.appendChild(arenaCard);
+    arenaCard.querySelector('#btn-workshop-arena').addEventListener('click', () => {
+      closeCityBuildingModal();
+      startLevel(store.state.currentLevel);
+    });
+  }
+
+  // 4. Hero Academy: Direct integration with Pharaoh Lion Cosmetics & Hero upgrades!
+  if (spec.actionType === 'hero_academy') {
+    const card = document.createElement('div');
+    card.className = 'city-bs-card';
+    card.innerHTML = `
+      <div>
+        <b>${t('cityOpenHeroCosmetics')}</b>
+        <small>${store.state.equippedLionCosmetic === 'scarab_emerald' ? t('cosmeticScarabEmerald') : t('cosmeticPharaohDefault')}</small>
+      </div>
+      <button class="city-bs-mini-btn blue" id="btn-academy-char" type="button">${t('btnCharUpgrade')}</button>
+    `;
+    dynEl.appendChild(card);
+    card.querySelector('#btn-academy-char').addEventListener('click', () => {
+      closeCityBuildingModal();
+      openProtoModal(modalCharUpgrade, renderCharUpgradeModal);
+    });
+  }
+
+  // Primary Action Row: Upgrade (Gold) + Move & Rotate (Free Build Mode)
+  const upgCost = getBuildingUpgradeCost(bld.type, bld.level);
+  const upgBtn = document.createElement('button');
+  upgBtn.type = 'button';
+  upgBtn.id = 'btn-city-upgrade-bld';
+  upgBtn.className = 'city-bs-act upgrade';
+  if (!upgCost) {
+    upgBtn.disabled = true;
+    upgBtn.textContent = t('cityMaxLevelLbl');
+  } else {
+    const cur = upgCost.currency === 'diamonds' ? 'diamonds' : 'coins';
+    const canAfford = (store.state[cur] || 0) >= upgCost.amount;
+    upgBtn.disabled = !canAfford;
+    upgBtn.textContent = `${t('cityUpgradeBtn')} ${cur === 'diamonds' ? '💎' : '🪙'} ${upgCost.amount.toLocaleString()}`;
+    upgBtn.addEventListener('click', () => {
+      const res = store.upgradeCityBuilding(bld.id);
+      if (res.ok) {
+        sound.playUnlockFanfare();
+        if (cityEngine) {
+          cityEngine.syncCityState(store.getCityState(), store.state.equippedLionCosmetic);
+          cityEngine.triggerBurstEffect(bld.x, bld.z, 1.4);
+        }
+        showRewardToast(t('cityUpgradedToast', { lv: res.building.level }));
+        refreshLobbyUI();
+        renderCityBuildingModal(bld.id);
+      }
+    });
+  }
+  actEl.appendChild(upgBtn);
+
+  const moveBtn = document.createElement('button');
+  moveBtn.type = 'button';
+  moveBtn.id = 'btn-city-move-bld';
+  moveBtn.className = 'city-bs-act move';
+  moveBtn.textContent = `✥ ${t('cityMoveBtn')}`;
+  moveBtn.addEventListener('click', () => {
+    sound.playButton();
+    closeCityBuildingModal();
+    const ce = ensureCityEngine();
+    ce.startMoveBuilding(bld.id);
+  });
+  actEl.appendChild(moveBtn);
+
+  modalCityBuilding.classList.remove('hidden');
+}
+
+function openCityBuildingModal(buildingId) {
+  sound.playButton();
+  renderCityBuildingModal(buildingId);
+}
+
+function ensureCityEngine() {
+  if (cityEngine) return cityEngine;
+  cityEngine = new CityEngine(cityWebglContainer, {
+    onProximityChange: (nearest) => updateCityProximityUI(nearest),
+    onInteractTrigger: (nearest) => {
+      if (nearest && nearest.building) openCityBuildingModal(nearest.building.id);
+    },
+    onBuildPreviewChange: (preview, isBuildMode) => updateCityBuildUI(preview, isBuildMode),
+    onPlayerPosSave: (x, z, yaw) => store.saveCityPlayerPos(x, z, yaw),
+  });
+  return cityEngine;
+}
+
+function openCityScreen() {
+  sound.playButton();
+  closeAllPanels();
+  showScreen('city');
+}
+
+function initCityJoystick() {
+  const zone = document.getElementById('city-joystick-zone');
+  const knob = document.getElementById('city-joy-knob');
+  if (!zone || !knob) return;
+
+  let activePid = null;
+  let originX = 0;
+  let originY = 0;
+  const maxR = 36;
+
+  const updateStick = (clientX, clientY) => {
+    const dx = clientX - originX;
+    const dy = clientY - originY;
+    const dist = Math.hypot(dx, dy);
+    const clamped = Math.min(maxR, dist);
+    const ang = Math.atan2(dy, dx);
+    const kx = dist > 0.01 ? Math.cos(ang) * clamped : 0;
+    const ky = dist > 0.01 ? Math.sin(ang) * clamped : 0;
+    knob.style.transform = `translate3d(${kx.toFixed(1)}px, ${ky.toFixed(1)}px, 0)`;
+    if (cityEngine) {
+      // Invert Y so dragging UP gives +1 forward!
+      cityEngine.setJoystickVector(kx / maxR, -ky / maxR);
+    }
+  };
+
+  const resetStick = () => {
+    activePid = null;
+    knob.style.transform = 'translate3d(0, 0, 0)';
+    if (cityEngine) cityEngine.setJoystickVector(0, 0);
+  };
+
+  zone.addEventListener('pointerdown', (e) => {
+    e.stopPropagation();
+    if (activePid !== null) return;
+    activePid = e.pointerId;
+    const rect = zone.getBoundingClientRect();
+    originX = rect.left + rect.width * 0.5;
+    originY = rect.top + rect.height * 0.5;
+    try {
+      zone.setPointerCapture(e.pointerId);
+    } catch {
+      // ignore synthetic events without capture
+    }
+    updateStick(e.clientX, e.clientY);
+  });
+
+  zone.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== activePid) return;
+    e.stopPropagation();
+    updateStick(e.clientX, e.clientY);
+  });
+
+  zone.addEventListener('pointerup', (e) => {
+    if (e.pointerId !== activePid) return;
+    e.stopPropagation();
+    resetStick();
+  });
+
+  zone.addEventListener('pointercancel', (e) => {
+    if (e.pointerId !== activePid) return;
+    resetStick();
+  });
+}
+
 // ==================== WIRE UP ALL UI EVENTS ====================
 function bindUIEvents() {
   document.getElementById('btn-play-current').addEventListener('click', () => openPreLevelModal(store.state.currentLevel));
@@ -2896,9 +3400,91 @@ function bindUIEvents() {
   const closeSeasonBtn = document.getElementById('btn-close-season');
   if (closeSeasonBtn) closeSeasonBtn.addEventListener('click', () => closeProtoModal(modalSeasonPass));
 
+  // Kingdom World — Third-Person Playable City UI bindings
+  const openKingdomBtn = document.getElementById('btn-open-kingdom');
+  if (openKingdomBtn) openKingdomBtn.addEventListener('click', openCityScreen);
+
+  const cityProfileBtn = document.getElementById('btn-city-profile');
+  if (cityProfileBtn) cityProfileBtn.addEventListener('click', openProfileModal);
+
+  const citySettingsBtn = document.getElementById('btn-city-settings');
+  if (citySettingsBtn) citySettingsBtn.addEventListener('click', () => openSettingsModal(false));
+
+  const cityInteractBtn = document.getElementById('btn-city-interact');
+  if (cityInteractBtn) {
+    cityInteractBtn.addEventListener('click', () => {
+      if (activeCityNearest && activeCityNearest.building) {
+        openCityBuildingModal(activeCityNearest.building.id);
+      }
+    });
+  }
+
+  const closeCityBldBtn = document.getElementById('btn-close-city-building');
+  if (closeCityBldBtn) {
+    closeCityBldBtn.addEventListener('click', () => {
+      sound.playButton();
+      closeCityBuildingModal();
+    });
+  }
+
+  const cityRotateBtn = document.getElementById('btn-city-rotate');
+  if (cityRotateBtn) {
+    cityRotateBtn.addEventListener('click', () => {
+      sound.playButton();
+      if (cityEngine) cityEngine.rotatePreview(Math.PI / 4);
+    });
+  }
+
+  const cityConfirmBtn = document.getElementById('btn-city-confirm');
+  if (cityConfirmBtn) {
+    cityConfirmBtn.addEventListener('click', () => {
+      confirmCityPreview();
+    });
+  }
+
+  const cityCancelBtn = document.getElementById('btn-city-cancel');
+  if (cityCancelBtn) {
+    cityCancelBtn.addEventListener('click', () => {
+      sound.playButton();
+      if (cityEngine) cityEngine.cancelPreview();
+    });
+  }
+
+  document.querySelectorAll('#city-bottom-nav .city-nav-item').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const target = btn.dataset.citynav;
+      sound.playButton();
+      if (target === 'explore') {
+        if (cityEngine) cityEngine.setBuildMode(false);
+        setCityNavActive('explore');
+      } else if (target === 'build') {
+        const ce = ensureCityEngine();
+        ce.setBuildMode(!ce.buildMode);
+        if (ce.buildMode) renderCityBuildCatalog();
+      } else if (target === 'arena') {
+        if (cityEngine) cityEngine.setBuildMode(false);
+        startLevel(store.state.currentLevel);
+      } else if (target === 'workshop') {
+        if (cityEngine) cityEngine.setBuildMode(false);
+        const workshopBld = store.getCityState().buildings.find((b) => b.type === 'cannon_workshop');
+        if (workshopBld) openCityBuildingModal(workshopBld.id);
+        else openProtoModal(modalCannonUpgrade, renderCannonUpgradeModal);
+      } else if (target === 'lobby') {
+        if (cityEngine) cityEngine.setBuildMode(false);
+        showScreen('lobby');
+      }
+    });
+  });
+
+  initCityJoystick();
+
   // Expose debug helper on window for automated QA & E2E verification
   window.__egyDebug = {
     startLevel,
+    openCity: openCityScreen,
+    getCityEngine: () => cityEngine,
+    openCityBuildingModal,
+    confirmCityPreview,
     openTab,
     setShopSubTab: (sub) => {
       shopSubTab = sub;

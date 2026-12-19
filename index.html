@@ -22,7 +22,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Alexandria:wght@700;800;900&family=Baloo+Bhaijaan+2:wght@700;800&family=Fredoka:wght@600;700&family=Rubik:wght@700;800;900&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Alexandria:wght@700;800;900&family=Baloo+Bhaijaan+2:wght@700;800&family=Cairo:wght@600;700;800;900&family=Fredoka:wght@600;700&family=Rubik:wght@700;800;900&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="./src/styles.css" />
@@ -184,13 +184,22 @@
 
         <!-- Center Bottom Primary Royal Smash Play Button (IMG_5962 Gold-Bezelled 3D Green Pillow!) -->
         <div class="lobby-play-area rs-play-area">
-          <button class="proto-lv86-pill" id="btn-proto-lv86" type="button">
-            <span class="proto-lv86-crown">👑</span>
-            <span class="proto-lv86-texts">
-              <b data-i18n="protoLv86Btn">تجربة الدور 86</b>
-              <small data-i18n="protoLv86Sub">الأسد 3D + المدفع الملكي</small>
-            </span>
-          </button>
+          <div class="lobby-entry-pills">
+            <button class="kingdom-entry-pill" id="btn-open-kingdom" type="button">
+              <span class="kingdom-entry-ico">🏛️</span>
+              <span class="proto-lv86-texts">
+                <b data-i18n="kingdomEntryBtn">مملكة إيجي سماش 3D</b>
+                <small data-i18n="kingdomEntrySub">استكشف المدينة وابنِ مملكتك</small>
+              </span>
+            </button>
+            <button class="proto-lv86-pill" id="btn-proto-lv86" type="button">
+              <span class="proto-lv86-crown">👑</span>
+              <span class="proto-lv86-texts">
+                <b data-i18n="protoLv86Btn">تجربة الدور 86</b>
+                <small data-i18n="protoLv86Sub">الأسد 3D + المدفع الملكي</small>
+              </span>
+            </button>
+          </div>
           <div class="super-hard-ribbon hidden" id="lobby-super-hard" data-i18n="superHard"></div>
           <button class="rs-play-btn" id="btn-play-current">
             <span class="rs-play-inner">
@@ -805,6 +814,113 @@
         </div>
       </section>
 
+      <!-- ==================== 4. KINGDOM WORLD — THIRD-PERSON PLAYABLE CITY ==================== -->
+      <section id="screen-city" class="screen city-screen">
+        <div id="city-webgl-container" class="city-canvas-host"></div>
+
+        <!-- Soft Rounded Top HUD Bar (Profile | Gold | Gems | Energy | Settings) -->
+        <header class="city-topbar" id="city-topbar">
+          <button class="city-profile-pill" id="btn-city-profile" type="button" aria-label="Profile">
+            <img src="./assets/icons/hero_young_pharaoh.png" alt="" id="city-avatar-img" />
+            <span class="city-lv-dot" id="city-player-lv">1</span>
+          </button>
+
+          <div class="city-resources-row">
+            <div class="city-res-pill gold" id="city-gold-pill">
+              <img src="./assets/icons/ico_coin.png" alt="Gold" />
+              <span id="city-coins-val">2,500</span>
+            </div>
+            <div class="city-res-pill gems" id="city-gems-pill">
+              <img src="./assets/icons/icon_diamond.png" alt="Gems" />
+              <span id="city-gems-val">45</span>
+            </div>
+            <div class="city-res-pill energy" id="city-energy-pill">
+              <img src="./assets/icons/ico_heart.png" alt="Energy" />
+              <span id="city-energy-val">5/5</span>
+            </div>
+          </div>
+
+          <button class="city-settings-btn" id="btn-city-settings" type="button" aria-label="Settings">
+            <img src="./assets/icons/ico_gear.png" alt="Settings" />
+          </button>
+        </header>
+
+        <!-- Build Mode Status Banner (valid / invalid overlap / hint) -->
+        <div class="city-build-banner hidden" id="city-build-banner">
+          <span class="city-bb-dot" id="city-bb-dot"></span>
+          <span id="city-build-status-txt" data-i18n="cityBuildHint">اسحب المبنى على الأرض أو اضغط أي مبنى قائم لنقله</span>
+        </div>
+
+        <!-- Subtle Orbit Helper Badge (explore mode only) -->
+        <div class="city-orbit-chip" id="city-orbit-chip">
+          <span>↻</span>
+          <span data-i18n="cityOrbitHint">اسحب لتدوير الكاميرا</span>
+        </div>
+
+        <!-- Context-Sensitive Building Interaction Prompt -->
+        <div class="city-interact-prompt hidden" id="city-interact-prompt">
+          <div class="city-ip-icon-wrap">
+            <img src="./assets/icons/ico_pyramid.png" alt="" id="city-ip-icon" />
+          </div>
+          <div class="city-ip-info">
+            <div class="city-ip-name" id="city-ip-name">القصر الملكي</div>
+            <span class="city-ip-lv" id="city-ip-lv">Lv 1</span>
+          </div>
+          <button class="city-ip-btn" id="btn-city-interact" type="button" data-i18n="cityInteractBtn">تفاعل</button>
+        </div>
+
+        <!-- Virtual Analog Joystick (Bottom-Left Safe Zone above 5-Item Nav) -->
+        <div class="city-joystick-zone" id="city-joystick-zone" aria-label="Movement Joystick">
+          <div class="city-joy-base" id="city-joy-base">
+            <div class="city-joy-ring"></div>
+            <div class="city-joy-knob" id="city-joy-knob"></div>
+          </div>
+        </div>
+
+        <!-- Build Mode Controls & Catalog Drawer (Shown ONLY when Build Mode is active) -->
+        <div class="city-build-panel hidden" id="city-build-panel">
+          <div class="city-preview-actions hidden" id="city-preview-actions">
+            <button class="city-act-btn rotate" id="btn-city-rotate" type="button">
+              <span>↻</span>
+              <span data-i18n="cityRotateBtn">تدوير 45°</span>
+            </button>
+            <button class="city-act-btn confirm" id="btn-city-confirm" type="button">
+              <span>✓</span>
+              <span data-i18n="cityConfirmBtn">تأكيد</span>
+            </button>
+            <button class="city-act-btn cancel" id="btn-city-cancel" type="button">
+              <span>✕</span>
+              <span data-i18n="cityCancelBtn">إلغاء</span>
+            </button>
+          </div>
+          <div class="city-build-catalog" id="city-build-catalog"></div>
+        </div>
+
+        <!-- Five-Item Rounded Mobile Bottom Navigation -->
+        <nav class="city-bottom-nav" id="city-bottom-nav" aria-label="Kingdom Navigation">
+          <button class="city-nav-item active" data-citynav="explore" type="button">
+            <span class="city-nav-ico"><img src="./assets/icons/ico_pyramid.png" alt="" /></span>
+            <span class="city-nav-lbl" data-i18n="cityNavExplore">المدينة</span>
+          </button>
+          <button class="city-nav-item" data-citynav="build" type="button">
+            <span class="city-nav-ico"><img src="./assets/icons/ico_hammer.png" alt="" /></span>
+            <span class="city-nav-lbl" data-i18n="cityNavBuild">البناء</span>
+          </button>
+          <button class="city-nav-item is-arena" data-citynav="arena" type="button">
+            <span class="city-nav-ico"><img src="./assets/icons/cannon_royal_gold.png" alt="" /></span>
+            <span class="city-nav-lbl" data-i18n="cityNavArena">الساحة</span>
+          </button>
+          <button class="city-nav-item" data-citynav="workshop" type="button">
+            <span class="city-nav-ico"><img src="./assets/icons/hero_young_pharaoh.png" alt="" /></span>
+            <span class="city-nav-lbl" data-i18n="cityNavWorkshop">الورشة</span>
+          </button>
+          <button class="city-nav-item" data-citynav="lobby" type="button">
+            <span class="city-nav-ico"><img src="./assets/icons/ico_map.png" alt="" /></span>
+            <span class="city-nav-lbl" data-i18n="cityNavLobby">الردهة</span>
+          </button>
+        </nav>
+      </section>
+
       <!-- ==================== MODAL OVERLAYS ==================== -->
 
       <!-- NILE BOAT RACE MODAL -->
@@ -1171,6 +1287,25 @@
           </div>
           <div class="egy-proto-list season-tier-list" id="season-tier-list"></div>
           <div class="season-preview-banner" data-i18n="seasonPreviewOnlyNote"></div>
+        </div>
+      </div>
+
+      <!-- Kingdom World: Interactive Building Details / Upgrade / Land Expansion Modal -->
+      <div class="modal-backdrop hidden" id="modal-city-building">
+        <div class="city-building-sheet">
+          <div class="city-bs-head">
+            <div class="city-bs-title-wrap">
+              <span class="city-bs-ico"><img src="./assets/icons/ico_pyramid.png" alt="" id="city-bm-icon" /></span>
+              <div>
+                <h2 id="city-bm-title">القصر الملكي</h2>
+                <span class="city-bs-lv-badge" id="city-bm-lv">Lv 1 / 5</span>
+              </div>
+            </div>
+            <button class="close-x-btn" id="btn-close-city-building" type="button">✕</button>
+          </div>
+          <p class="city-bs-desc" id="city-bm-desc"></p>
+          <div class="city-bs-dynamic" id="city-bm-dynamic"></div>
+          <div class="city-bs-actions" id="city-bm-actions"></div>
         </div>
       </div>
     </div>
