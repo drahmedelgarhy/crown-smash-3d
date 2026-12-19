@@ -337,6 +337,22 @@ function ensureEngine() {
       // Visual celebration only; actual bonus coins are settled once via skillBonusCoins in idempotent recordLevelWin!
       spawnFlyingCoins(screenPos.x, screenPos.y, 9);
     },
+    onEnvironmentChange: (env, cfg) => {
+      if (gameBgImg) {
+        gameBgImg.src = (cfg && cfg.bg) || env.bg;
+        gameBgImg.style.filter = env.bgFilter || '';
+      }
+    },
+    onComboBurst: (count, screenPos) => {
+      if (!screenPos || count < 2) return;
+      const badge = document.createElement('div');
+      badge.className = 'egy-combo-pop';
+      badge.textContent = `×${count}`;
+      badge.style.left = `${Math.max(40, Math.min(window.innerWidth - 40, screenPos.x))}px`;
+      badge.style.top = `${Math.max(90, Math.min(window.innerHeight - 160, screenPos.y))}px`;
+      document.body.appendChild(badge);
+      setTimeout(() => badge.remove(), 760);
+    },
     onLevelWin: (res) => {
       if (cancelStripEl) cancelStripEl.classList.add('hidden');
       applySynchronizedScreenShake(0, 0);
@@ -446,6 +462,7 @@ function startLevel(rawLevelNum, startBooster = null) {
   sound.playButton();
   closeAllPanels();
   [
+    modalWelcome,
     modalPrelevel,
     modalWin,
     modalLose,

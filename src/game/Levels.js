@@ -9,6 +9,8 @@
 //                                           WIDER EXPANDED STAGES (up to 7.4m twin-pedestal), DENSER CASTLES,
 //                                           and automated logarithmic difficulty AI up to Level 1,000,000!
 
+import { getEnvironmentForLevel } from './ArenaEnvironments.js';
+
 export const MAX_LEVEL = 1000000;
 
 const CAN_COLORS = ['yellow', 'blue', 'red', 'orange', 'magenta', 'purple', 'turquoise', 'green'];
@@ -897,15 +899,23 @@ function buildSignatureLevel(lv) {
 // ==================== 1,000,000-LEVEL AUTO-SCALING PROCEDURAL ARCHITECT ====================
 export function getLevelConfig(rawLevelNum) {
   const lv = Math.max(1, Math.min(MAX_LEVEL, Math.floor(rawLevelNum)));
+  const defaultEnv = getEnvironmentForLevel(lv);
+  const attachEnv = (cfg) => ({
+    ...cfg,
+    environmentId: cfg.environmentId || defaultEnv.id,
+    worldKey: cfg.environmentId ? cfg.worldKey : defaultEnv.worldKey,
+    bg: cfg.environmentId || cfg.id === 86 ? cfg.bg || defaultEnv.bg : defaultEnv.bg,
+  });
+
   const sig = buildSignatureLevel(lv);
-  if (sig) return sig;
+  if (sig) return attachEnv(sig);
 
   const ch = getChapterInfo(lv);
   const prof = computeDifficultyProfile(lv);
   const rng = makeRng(lv * 9973 + 37);
 
   if (prof.isSuperHard) {
-    return buildMegaCitadel(lv, ch, prof);
+    return attachEnv(buildMegaCitadel(lv, ch, prof));
   }
 
   const {
@@ -1195,7 +1205,7 @@ export function getLevelConfig(rawLevelNum) {
   const ratio = Math.max(0.42, 0.64 - tier * 0.18);
   const balls = Math.max(8, Math.min(20, Math.round(pieces.length * ratio) + (isHard ? 3 : 3) + (hasMovingStage ? 2 : 0)));
 
-  return {
+  return attachEnv({
     id: lv,
     mode: 'clear',
     balls,
@@ -1212,5 +1222,5 @@ export function getLevelConfig(rawLevelNum) {
     portals,
     seesaws,
     pieces,
-  };
+  });
 }

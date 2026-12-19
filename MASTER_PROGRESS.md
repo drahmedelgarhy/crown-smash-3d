@@ -17,9 +17,9 @@
 | # | Milestone | Status | Commit | Tests | Deployment |
 |---:|:---|:---|:---|:---|:---|
 | **1** | **Kingdom World — Third-Person Playable City** | **COMPLETED & VERIFIED** | `128babf` | `25 / 25` pass + Live WebGL E2E | Live (`50532239708`) |
-| **2** | **Complete Visual Identity & UI** | **COMPLETED & VERIFIED** | *(pushing now)* | `27 / 27` pass + RTL/LTR QA | GitHub Pages |
-| **3** | **Smash Arena Evolution** | **IN PROGRESS** | — | — | — |
-| **4** | **Level Generation & Difficulty Progression** | Pending | — | — | — |
+| **2** | **Complete Visual Identity & UI** | **COMPLETED & VERIFIED** | `dcbe121` | `27 / 27` pass + RTL/LTR QA | Live (`50534155797`) |
+| **3** | **Smash Arena Evolution** | **COMPLETED & VERIFIED** | *(committing)* | `30 / 30` pass + Multi-Arena QA | GitHub Pages |
+| **4** | **Level Generation & Difficulty Progression** | **IN PROGRESS** | — | — | — |
 | **5** | **Character & Collection System** | Pending | — | — | — |
 | **6** | **Kingdom World Expansion** | Pending | — | — | — |
 | **7** | **Free Building System (Full Editor)** | Pending | — | — | — |

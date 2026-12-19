@@ -4,6 +4,7 @@ import { AssetFactory, GLASS_COLORS, RUBBER_COLORS } from './AssetFactory.js';
 import { PharaohLionRig, LION_STATES } from './PharaohLionRig.js';
 import { ParticleSystem } from './ParticleSystem.js';
 import { getLevelConfig } from './Levels.js';
+import { getArenaEnvironment, getEnvironmentForLevel, createArenaBackdropGroup } from './ArenaEnvironments.js';
 import { sound } from '../audio/SoundEngine.js';
 import { LevelStateMachine, LEVEL_STATES } from './LevelStateMachine.js';
 import { getBallSpec } from '../state/SeasonSystem.js';
@@ -33,6 +34,18 @@ const MUZZLE_WORLD_LEN = Math.abs(LOCAL_MUZZLE_Z) * CANNON_SCALE;
 const RIBBON_POOL_SIZE = 14;
 const GROUP_SOLID = 1;
 const GROUP_PROJECTILE = 2;
+const CRYSTAL_SHATTER_KINDS = new Set(['purpleCrystal', 'emeraldCrystal', 'amethystBlock']);
+const BRITTLE_SHATTER_KINDS = new Set([
+  'glassBottle',
+  'potionBottle',
+  'purpleCrystal',
+  'glassBlock',
+  'iceBlock',
+  'sapphireGlass',
+  'emeraldCrystal',
+  'amethystBlock',
+  'amberGlass',
+]);
 
 export class GameEngine {
   constructor(container, callbacks = {}) {
@@ -658,10 +671,13 @@ export class GameEngine {
     const aspect = w / h;
     this.camera.aspect = aspect;
 
-    const isGrand = this.levelConfig && this.levelConfig.cameraPreset === 'grandTemple';
+    const env = this.activeEnvironment || null;
+    const isGrand =
+      (this.levelConfig && this.levelConfig.cameraPreset === 'grandTemple') ||
+      (env && env.cameraPreset === 'grandTemple');
     const maxExtent = this.currentStageMaxHalfExtent || this.currentStageWidth * 0.5;
     const targetHalfWidth = Math.max(isGrand ? 3.92 : 3.25, maxExtent + (isGrand ? 0.78 : 0.42));
-    const baseDist = isGrand ? 12.6 : 11.45;
+    const baseDist = (isGrand ? 12.6 : 11.45) + (env ? env.cameraZOffset || 0 : 0);
     const neededTanHalfVFov = targetHalfWidth / (baseDist * aspect);
     const computedVFov = THREE.MathUtils.radToDeg(2 * Math.atan(neededTanHalfVFov));
 
@@ -672,12 +688,14 @@ export class GameEngine {
     const neededDist = targetHalfWidth / (aspect * tanHalfFov);
     const camZ = Math.min(16.0, Math.max(baseDist, neededDist));
     const extraZ = camZ - baseDist;
+    const camYOff = env ? env.cameraYOffset || 0 : 0;
+    const lookYOff = env ? env.lookYOffset || 0 : 0;
     if (isGrand) {
-      this.cameraLookAt.set(0, 1.08, -1.25);
-      this.baseCameraPos.set(0, 2.38 + extraZ * 0.14, camZ);
+      this.cameraLookAt.set(0, 1.08 + lookYOff, -1.25);
+      this.baseCameraPos.set(0, 2.38 + camYOff + extraZ * 0.14, camZ);
     } else {
-      this.cameraLookAt.set(0, 1.24, 0);
-      this.baseCameraPos.set(0, 2.72 + extraZ * 0.14, camZ);
+      this.cameraLookAt.set(0, 1.24 + lookYOff, 0);
+      this.baseCameraPos.set(0, 2.72 + camYOff + extraZ * 0.14, camZ);
     }
     this.camera.position.copy(this.baseCameraPos);
     this.camera.lookAt(this.cameraLookAt);
@@ -706,6 +724,8 @@ export class GameEngine {
     this.matStone = new CANNON.Material('stone');
     this.matGold = new CANNON.Material('gold');
     this.matGlass = new CANNON.Material('glass');
+    this.matCrystal = new CANNON.Material('crystal');
+    this.matReinforced = new CANNON.Material('reinforced');
     this.matExplosive = new CANNON.Material('explosive');
     this.matRubber = new CANNON.Material('rubber');
     this.matTable = new CANNON.Material('table');
@@ -721,12 +741,14 @@ export class GameEngine {
       stone: this.matStone,
       gold: this.matGold,
       glass: this.matGlass,
+      crystal: this.matCrystal,
+      reinforced: this.matReinforced,
       explosive: this.matExplosive,
       rubber: this.matRubber,
     };
 
-    // Material-specific ContactMaterials (Wood, Stone, Gold, Glass, Explosive against Table, Ball & each other)
-    const pieceIds = ['wood', 'stone', 'gold', 'glass', 'explosive'];
+    // Material-specific ContactMaterials (Wood, Stone, Gold, Glass, Crystal, Reinforced, Explosive)
+    const pieceIds = ['wood', 'stone', 'gold', 'glass', 'crystal', 'reinforced', 'explosive'];
     for (let i = 0; i < pieceIds.length; i++) {
       const idA = pieceIds[i];
       const profA = MATERIAL_PROFILES[idA];
@@ -825,6 +847,10 @@ export class GameEngine {
     if (this.bossGroup) {
       this.scene.remove(this.bossGroup);
       this.bossGroup = null;
+    }
+    if (this.arenaBackdropGroup) {
+      this.scene.remove(this.arenaBackdropGroup);
+      this.arenaBackdropGroup = null;
     }
 
     this.targets = [];
@@ -1059,6 +1085,10 @@ export class GameEngine {
     this.perfMetrics.lastPhysicsStepMs = 0;
     this.perfMetrics.maxPhysicsStepMs = 0;
 
+    // Resolve 1 of 7 distinct Egyptian fantasy arena environments
+    const envId = cfg.environmentId || (cfg.id === 86 ? 'grand_temple' : cfg.id === 1 ? 'giza_courtyard' : cfg.theme);
+    this.activeEnvironment = getArenaEnvironment(envId || getEnvironmentForLevel(cfg.id).id);
+
     this.handleResize(true);
 
     // Sync continuous aiming plane to active stage Z depth so drag-aim maps accurately at greater distances
@@ -1070,33 +1100,34 @@ export class GameEngine {
       this.lionRig.setState(LION_STATES.IDLE);
     }
 
-    if (cfg.theme === 'karnak') {
-      this.sunLight.color.setHex(0xffdfad);
-      this.sunLight.intensity = 1.54;
-      this.hemiLight.color.setHex(0xffe8cc);
-      this.hemiLight.groundColor.setHex(0xa86f3c);
-      this.hemiLight.intensity = 1.1;
-    } else if (cfg.theme === 'nubia') {
-      this.sunLight.color.setHex(0xfff9ee);
-      this.sunLight.intensity = 1.44;
-      this.hemiLight.color.setHex(0xecfbff);
-      this.hemiLight.groundColor.setHex(0xc49c66);
-      this.hemiLight.intensity = 1.08;
-    } else {
-      this.sunLight.color.setHex(0xfff9ee);
-      this.sunLight.intensity = 1.44;
-      this.hemiLight.color.setHex(0xffffff);
-      this.hemiLight.groundColor.setHex(0xc8a46c);
-      this.hemiLight.intensity = 1.08;
+    // Apply Arena Environment 3-point lighting & 3D architectural backdrop
+    const env = this.activeEnvironment;
+    if (env) {
+      this.sunLight.color.setHex(env.sun.color);
+      this.sunLight.intensity = env.sun.intensity;
+      if (env.sun.pos) this.sunLight.position.set(env.sun.pos[0], env.sun.pos[1], env.sun.pos[2]);
+      this.hemiLight.color.setHex(env.hemi.sky);
+      this.hemiLight.groundColor.setHex(env.hemi.ground);
+      this.hemiLight.intensity = env.hemi.intensity;
+      if (this.rimLight && env.rim) {
+        this.rimLight.color.setHex(env.rim.color);
+        this.rimLight.intensity = env.rim.intensity;
+      }
+      this.arenaBackdropGroup = createArenaBackdropGroup(env.id, this.assets.goldMat);
+      this.scene.add(this.arenaBackdropGroup);
+      if (this.callbacks.onEnvironmentChange) {
+        this.callbacks.onEnvironmentChange(env, cfg);
+      }
     }
 
     // 1. Strictly STATIC Supporting Platform Foundations — immovable under all impacts and radial explosions!
     (cfg.tables || []).forEach((tb) => {
-      const isColonnade = tb.tableTheme === 'colonnade';
+      const resolvedTheme = tb.tableTheme || (env ? env.tableTheme : 'wood') || 'wood';
+      const isColonnade = resolvedTheme === 'colonnade';
       const thickness = isColonnade ? 0.34 : 0.26;
       const mesh = isColonnade
         ? this.assets.createTempleColonnadeGroup(tb.width, tb.depth, thickness)
-        : this.assets.createWoodenTableGroup(tb.width, tb.depth, thickness, tb.doubleDeck, false, tb.tableTheme || 'wood');
+        : this.assets.createWoodenTableGroup(tb.width, tb.depth, thickness, tb.doubleDeck, false, resolvedTheme);
       mesh.position.set(tb.x, tb.y, tb.z);
       mesh.updateMatrixWorld(true);
       this.scene.add(mesh);
@@ -1336,7 +1367,13 @@ export class GameEngine {
     if (typeof p.isMandatory === 'boolean') {
       isMissionTarget = p.isMandatory;
     } else if (this.levelConfig.mode === 'objectives') {
-      isMissionTarget = p.kind === 'goldTarget' || p.kind === 'goldBlock' || p.kind === 'scarabTarget';
+      isMissionTarget =
+        p.kind === 'goldTarget' ||
+        p.kind === 'goldBlock' ||
+        p.kind === 'goldenRelic' ||
+        p.kind === 'specialObjective' ||
+        p.kind === 'treasureChest' ||
+        p.kind === 'scarabTarget';
     } else if (this.levelConfig.mode === 'hunt') {
       isMissionTarget = p.kind === 'scarabTarget';
     } else if (this.levelConfig.mode === 'protect') {
@@ -1489,12 +1526,60 @@ export class GameEngine {
       mass = 2.6;
       colorHex = 0xffd233;
       hp = p.hp || 2;
-    } else if (p.kind === 'templeStone') {
+    } else if (p.kind === 'templeStone' || p.kind === 'egyptianStone') {
       mesh = this.assets.createTempleStoneMesh(p.w || 0.72, p.h || 0.68, p.d || 0.72);
       shape = new CANNON.Box(new CANNON.Vec3((p.w || 0.72) / 2, (p.h || 0.68) / 2, (p.d || 0.72) / 2));
       mass = Math.max(2.8, (p.w || 0.72) * (p.h || 0.68) * (p.d || 0.72) * 7.8);
       colorHex = 0xe6bf82;
       hp = p.hp || 3;
+    } else if (p.kind === 'sapphireGlass') {
+      mesh = this.assets.createSapphireGlassMesh(p.w || 0.72, p.h || 0.68, p.d || 0.72);
+      shape = new CANNON.Box(new CANNON.Vec3((p.w || 0.72) / 2, (p.h || 0.68) / 2, (p.d || 0.72) / 2));
+      mass = 0.96;
+      colorHex = 0x168cff;
+      hp = 1;
+    } else if (p.kind === 'emeraldCrystal') {
+      mesh = this.assets.createEmeraldCrystalMesh(p.radius || 0.36, p.height || 0.94);
+      shape = new CANNON.Cylinder((p.radius || 0.36) * 0.62, (p.radius || 0.36) * 0.78, p.height || 0.94, 8);
+      mass = 1.24;
+      colorHex = 0x0ee87a;
+      hp = 1;
+    } else if (p.kind === 'amethystBlock') {
+      mesh = this.assets.createAmethystBlockMesh(p.w || 0.72, p.h || 0.68, p.d || 0.72);
+      shape = new CANNON.Box(new CANNON.Vec3((p.w || 0.72) / 2, (p.h || 0.68) / 2, (p.d || 0.72) / 2));
+      mass = 1.32;
+      colorHex = 0xa634ff;
+      hp = 1;
+    } else if (p.kind === 'amberGlass') {
+      mesh = this.assets.createAmberGlassMesh(p.w || 0.72, p.h || 0.68, p.d || 0.72);
+      shape = new CANNON.Box(new CANNON.Vec3((p.w || 0.72) / 2, (p.h || 0.68) / 2, (p.d || 0.72) / 2));
+      mass = 0.98;
+      colorHex = 0xffa614;
+      hp = 1;
+    } else if (p.kind === 'goldenRelic' || p.kind === 'specialObjective') {
+      mesh = this.assets.createGoldenRelicMesh(p.w || 0.68, p.h || 0.76, p.d || 0.68);
+      shape = new CANNON.Box(new CANNON.Vec3((p.w || 0.68) / 2, (p.h || 0.76) / 2, (p.d || 0.68) / 2));
+      mass = 2.45;
+      colorHex = 0xffd233;
+      hp = 99;
+    } else if (p.kind === 'treasureChest') {
+      mesh = this.assets.createTreasureChestMesh(p.w || 0.76, p.h || 0.64, p.d || 0.62);
+      shape = new CANNON.Box(new CANNON.Vec3((p.w || 0.76) / 2, (p.h || 0.64) / 2, (p.d || 0.62) / 2));
+      mass = 1.65;
+      colorHex = 0xffd838;
+      hp = 1;
+    } else if (p.kind === 'explosiveContainer') {
+      mesh = this.assets.createExplosiveContainerMesh(p.radius || 0.36, p.height || 0.88);
+      shape = new CANNON.Cylinder((p.radius || 0.36) * 0.92, (p.radius || 0.36) * 0.92, p.height || 0.88, 14);
+      mass = 1.75;
+      colorHex = 0xff3b2f;
+      hp = 1;
+    } else if (p.kind === 'reinforcedBlock') {
+      mesh = this.assets.createReinforcedBlockMesh(p.w || 0.78, p.h || 0.72, p.d || 0.74);
+      shape = new CANNON.Box(new CANNON.Vec3((p.w || 0.78) / 2, (p.h || 0.72) / 2, (p.d || 0.74) / 2));
+      mass = Math.max(4.8, (p.w || 0.78) * (p.h || 0.72) * (p.d || 0.74) * 12.2);
+      colorHex = 0x5c6b94;
+      hp = p.hp || 4;
     }
 
     const body = new CANNON.Body({
@@ -1603,24 +1688,35 @@ export class GameEngine {
         }
       }
 
-      if (target.kind === 'giftBox' && ((isProjectile && relVel >= 3.5) || isObstacle || relVel > 5.0)) {
+      if ((target.kind === 'giftBox' || target.kind === 'treasureChest') && ((isProjectile && relVel >= 3.5) || isObstacle || relVel > 5.0)) {
         this.smashGiftBox(target);
       } else if (target.materialId === 'explosive' && ((isProjectile && relVel >= 3.8) || relVel >= matProfile.detonateSpeed + 1.4)) {
         this.detonateTNT(target);
       } else if (target.kind === 'scarabTarget' && ((isProjectile && relVel >= 3.2) || relVel > 5.2)) {
         this.collectScarabTarget(target);
       } else if (
-        (target.kind === 'glassBottle' || target.kind === 'potionBottle' || target.kind === 'purpleCrystal' || target.kind === 'glassBlock' || target.kind === 'iceBlock') &&
+        BRITTLE_SHATTER_KINDS.has(target.kind) &&
         ((isProjectile && relVel >= 3.5) || isObstacle || relVel >= matProfile.fractureSpeed + 1.2)
       ) {
         this.shatterGlassBottle(target);
       } else if (target.kind === 'crystalPrism' && ((isProjectile && relVel >= 4.0) || relVel > 6.8)) {
         this.detonateCrystalPrism(target);
       } else if (
-        (target.materialId === 'stone' || target.kind === 'goldenCrate' || target.kind === 'woodBeam' || target.kind === 'woodBlock' || target.kind === 'lintel' || (target.kind === 'crownCube' && target.hp > 1)) &&
+        (target.materialId === 'stone' ||
+          target.materialId === 'reinforced' ||
+          target.kind === 'goldenCrate' ||
+          target.kind === 'woodBeam' ||
+          target.kind === 'woodBlock' ||
+          target.kind === 'lintel' ||
+          (target.kind === 'crownCube' && target.hp > 1)) &&
         target.hp < 50
       ) {
-        const minBreakVel = target.materialId === 'stone' ? matProfile.fractureSpeed : MATERIAL_PROFILES.wood.fractureSpeed;
+        const minBreakVel =
+          target.materialId === 'reinforced'
+            ? MATERIAL_PROFILES.reinforced.fractureSpeed
+            : target.materialId === 'stone'
+            ? matProfile.fractureSpeed
+            : MATERIAL_PROFILES.wood.fractureSpeed;
         const heavyProj = isProjectile && (otherData.mode === 'heavy' || otherData.mode === 'mega' || otherData.mode === 'star' || otherData.mode === 'rocket');
         if (heavyProj || isObstacle || relVel >= minBreakVel) {
           const now = this.elapsed;
@@ -1709,6 +1805,26 @@ export class GameEngine {
       body.userData = { type: 'obstacle', kind: 'shield' };
       this.world.addBody(body);
       this.obstacles.push({ kind: 'shield', cfg: obs, mesh, body });
+    } else if (obs.kind === 'patrolObelisk') {
+      const w = obs.w || 0.72;
+      const h = obs.h || 1.56;
+      const d = obs.d || 0.56;
+      const mesh = this.assets.createPatrolObeliskMesh(w, h, d);
+      mesh.position.set(obs.x || 0, obs.y || 1.45, obs.z || 1.45);
+      this.scene.add(mesh);
+
+      const body = new CANNON.Body({
+        mass: 0,
+        type: CANNON.Body.KINEMATIC,
+        material: this.matObstacle,
+        collisionFilterGroup: GROUP_SOLID,
+        collisionFilterMask: GROUP_SOLID | GROUP_PROJECTILE,
+        shape: new CANNON.Box(new CANNON.Vec3(w / 2 + 0.04, h / 2 + 0.04, d / 2 + 0.04)),
+        position: new CANNON.Vec3(obs.x || 0, obs.y || 1.45, obs.z || 1.45),
+      });
+      body.userData = { type: 'obstacle', kind: 'patrolObelisk' };
+      this.world.addBody(body);
+      this.obstacles.push({ kind: 'patrolObelisk', cfg: obs, mesh, body });
     }
   }
 
@@ -2338,9 +2454,11 @@ export class GameEngine {
     this.particles.burstSparkles(pos, 0xffe44d, 14);
     this.wakeNearby(target.body.position, 2.2);
     this.shakeAmount = Math.max(this.shakeAmount, 0.09);
-    sound.playGiftOpen();
+    const isChest = target.kind === 'treasureChest';
+    if (isChest) sound.playTreasureCollect();
+    else sound.playGiftOpen();
 
-    const bonus = 150;
+    const bonus = isChest ? 200 : 150;
     this.skillBonusCoins += bonus;
     const screenPos = this.projectToScreen(pos);
     if (this.callbacks.onGiftBoxSmashed) {
@@ -2356,15 +2474,17 @@ export class GameEngine {
     this.scene.remove(target.mesh);
     this.queueBodyRemoval(target.body);
 
-    this.particles.burstGlassShatter(pos, target.colorHex, 14);
-    if (target.kind === 'potionBottle' || target.kind === 'purpleCrystal') {
-      this.particles.burstSparkles(pos, target.colorHex, 6);
+    const isCrystal = CRYSTAL_SHATTER_KINDS.has(target.kind);
+    this.particles.burstGlassShatter(pos, target.colorHex, isCrystal ? 16 : 14);
+    if (isCrystal || target.kind === 'potionBottle' || target.kind === 'amberGlass') {
+      this.particles.burstSparkles(pos, target.colorHex, isCrystal ? 8 : 6);
     }
-    if (this.lionRig) this.lionRig.triggerExcited(0.9);
-    // Wake only immediate supported neighbors (1.9m) instead of whole stage!
-    this.wakeNearby(target.body.position, 1.9);
-    this.shakeAmount = Math.max(this.shakeAmount, 0.05);
-    sound.playGlassBreak();
+    if (this.lionRig) this.lionRig.triggerExcited(isCrystal ? 1.05 : 0.9);
+    // Wake immediate supported neighbors (2.15m for resonant crystals, 1.9m for glass)
+    this.wakeNearby(target.body.position, isCrystal ? 2.15 : 1.9);
+    this.shakeAmount = Math.max(this.shakeAmount, isCrystal ? 0.065 : 0.05);
+    if (isCrystal) sound.playCrystalShatter();
+    else sound.playGlassBreak();
     this._markTargetCleared(target, pos);
   }
 
@@ -2386,21 +2506,28 @@ export class GameEngine {
     target.hp -= dmg;
     target.hitFlash = 0.14;
     const pos = new THREE.Vector3(target.body.position.x, target.body.position.y, target.body.position.z);
-    const debrisHex = target.kind === 'goldenCrate' ? 0xffcb2b : target.materialId === 'wood' ? 0xd87d32 : 0xe6bf82;
+    const isReinforced = target.materialId === 'reinforced' || target.kind === 'reinforcedBlock';
+    const debrisHex = isReinforced
+      ? 0x7a8bb8
+      : target.kind === 'goldenCrate'
+      ? 0xffcb2b
+      : target.materialId === 'wood'
+      ? 0xd87d32
+      : 0xe6bf82;
 
     if (target.hp <= 0) {
       target.removed = true;
       this.scene.remove(target.mesh);
       this.queueBodyRemoval(target.body);
 
-      this.particles.burstShatter(pos, debrisHex, 14);
-      if (target.kind === 'goldenCrate') {
-        this.particles.burstSparkles(pos, 0xffe44d, 8);
-        this.skillBonusCoins += 40;
+      this.particles.burstShatter(pos, debrisHex, isReinforced ? 16 : 14);
+      if (target.kind === 'goldenCrate' || isReinforced) {
+        this.particles.burstSparkles(pos, isReinforced ? 0xffc84d : 0xffe44d, 8);
+        this.skillBonusCoins += isReinforced ? 60 : 40;
       }
-      if (this.lionRig) this.lionRig.triggerExcited(0.95);
+      if (this.lionRig) this.lionRig.triggerExcited(isReinforced ? 1.15 : 0.95);
       this.wakeNearby(target.body.position, 2.2);
-      this.shakeAmount = Math.max(this.shakeAmount, 0.08);
+      this.shakeAmount = Math.max(this.shakeAmount, isReinforced ? 0.12 : 0.08);
       sound.playBlockBreak();
       this._markTargetCleared(target, pos);
     } else {
@@ -2408,7 +2535,12 @@ export class GameEngine {
         target.mesh.material = target.mesh.userData.crackedMat;
       }
       this.particles.burstShatter(pos, debrisHex, 6);
-      sound.playBlockHit(11, target.kind);
+      if (isReinforced) {
+        this.particles.burstSparkles(pos, 0xffd24d, 5);
+        sound.playReinforcedHit();
+      } else {
+        sound.playBlockHit(11, target.kind);
+      }
     }
   }
 
@@ -2464,14 +2596,11 @@ export class GameEngine {
         });
         continue;
       }
-      if (t.kind === 'giftBox' && dist < radius * 0.92) {
+      if ((t.kind === 'giftBox' || t.kind === 'treasureChest') && dist < radius * 0.92) {
         this.smashGiftBox(t);
         continue;
       }
-      if (
-        (t.kind === 'glassBottle' || t.kind === 'potionBottle' || t.kind === 'purpleCrystal' || t.kind === 'glassBlock' || t.kind === 'iceBlock') &&
-        dist < radius * 0.9
-      ) {
+      if (BRITTLE_SHATTER_KINDS.has(t.kind) && dist < radius * 0.9) {
         this.shatterGlassBottle(t);
         continue;
       }
@@ -2488,10 +2617,10 @@ export class GameEngine {
         });
         continue;
       }
-      if (destroyBlocks && (t.materialId === 'wood' || t.materialId === 'stone') && t.hp < 50) {
-        const dmgRatio = t.materialId === 'wood' ? 0.86 : 0.72;
+      if (destroyBlocks && (t.materialId === 'wood' || t.materialId === 'stone' || t.materialId === 'reinforced') && t.hp < 50) {
+        const dmgRatio = t.materialId === 'wood' ? 0.86 : t.materialId === 'reinforced' ? 0.68 : 0.72;
         if (dist < radius * dmgRatio) {
-          this.damageStructuralBlock(t, t.materialId === 'wood' ? 2 : 1);
+          this.damageStructuralBlock(t, t.materialId === 'wood' ? 2 : t.materialId === 'reinforced' ? 2 : 1);
           if (t.removed) continue;
         }
       }
@@ -2519,7 +2648,13 @@ export class GameEngine {
     this.recentClears += 1;
     this.comboResetTimer = 0.88;
     sound.playPieceCleared();
-    if (worldPos) this.particles.burstConfetti(worldPos, 5, 2.8);
+    if (worldPos) {
+      this.particles.burstConfetti(worldPos, 5, 2.8);
+      if (this.recentClears >= 2 && this.callbacks.onComboBurst) {
+        const screenPos = this.projectToScreen(worldPos);
+        this.callbacks.onComboBurst(this.recentClears, screenPos);
+      }
+    }
   }
 
   _handleDeterministicVictory(winSummary) {
@@ -2682,10 +2817,25 @@ export class GameEngine {
     for (let i = 0; i < this.targets.length; i++) {
       const t = this.targets[i];
       if (!t.isMissionTarget || t.cleared || t.removed) continue;
-      if (t.kind === 'purpleCrystal' || t.kind === 'crystalPrism') counts.crystal += 1;
-      else if (t.kind === 'potionBottle' || t.kind === 'glassBottle') counts.potion += 1;
-      else if (t.kind === 'glassBlock' || t.kind === 'iceBlock') counts.glass += 1;
-      else counts.gold += 1;
+      if (
+        t.kind === 'purpleCrystal' ||
+        t.kind === 'crystalPrism' ||
+        t.kind === 'emeraldCrystal' ||
+        t.kind === 'amethystBlock'
+      ) {
+        counts.crystal += 1;
+      } else if (t.kind === 'potionBottle' || t.kind === 'glassBottle') {
+        counts.potion += 1;
+      } else if (
+        t.kind === 'glassBlock' ||
+        t.kind === 'sapphireGlass' ||
+        t.kind === 'amberGlass' ||
+        t.kind === 'iceBlock'
+      ) {
+        counts.glass += 1;
+      } else {
+        counts.gold += 1;
+      }
     }
     return counts;
   }
@@ -2698,7 +2848,8 @@ export class GameEngine {
         state: this.stateMachine.state,
         lionState: this.lionRig ? this.lionRig.state : 'IDLE',
         mode: this.levelConfig ? this.levelConfig.mode : 'objectives',
-        worldKey: this.levelConfig ? this.levelConfig.worldKey : 'worldGiza',
+        worldKey: this.activeEnvironment ? this.activeEnvironment.worldKey : this.levelConfig ? this.levelConfig.worldKey : 'worldGiza',
+        environmentId: this.activeEnvironment ? this.activeEnvironment.id : 'giza_courtyard',
         superHard: this.levelConfig ? this.levelConfig.superHard : false,
         balls: this.stateMachine.shotsRemaining,
         shotsUsed: this.stateMachine.shotsUsed,
@@ -2780,6 +2931,22 @@ export class GameEngine {
         obs.mesh.position.set(sx, y, z);
         obs.body.position.set(sx, y, z);
         obs.body.velocity.set(vx, 0, 0);
+        obs.body.updateAABB();
+      } else if (obs.kind === 'patrolObelisk') {
+        const baseX = obs.cfg.x || 0;
+        const baseY = obs.cfg.y || 1.45;
+        const z = obs.cfg.z || 1.45;
+        const rangeX = obs.cfg.rangeX || 1.65;
+        const rangeY = obs.cfg.rangeY || 0.35;
+        const speed = obs.cfg.speed || 1.3;
+        const phase = obs.cfg.phase || 0;
+        const sx = baseX + Math.sin(simTime * speed + phase) * rangeX;
+        const sy = baseY + Math.cos(simTime * speed * 1.4 + phase) * rangeY;
+        const vx = Math.cos(simTime * speed + phase) * rangeX * speed;
+        const vy = -Math.sin(simTime * speed * 1.4 + phase) * rangeY * speed * 1.4;
+        obs.mesh.position.set(sx, sy, z);
+        obs.body.position.set(sx, sy, z);
+        obs.body.velocity.set(vx, vy, 0);
         obs.body.updateAABB();
       }
     }
@@ -2921,28 +3088,25 @@ export class GameEngine {
             tgt.hitByPlayer = true;
             const impactSpd = Math.abs(vn);
 
-            // Brittle glass/ice/potion/crystal shatters on real impact speed and absorbs ~48% projectile speed
-            if (
-              tgt.kind === 'iceBlock' ||
-              tgt.kind === 'glassBlock' ||
-              tgt.kind === 'glassBottle' ||
-              tgt.kind === 'potionBottle' ||
-              tgt.kind === 'purpleCrystal'
-            ) {
+            // Brittle glass/ice/potion/crystal shatters on real impact speed and absorbs momentum
+            if (BRITTLE_SHATTER_KINDS.has(tgt.kind)) {
               p._ccdHandledStep = this.simElapsed;
               p.hasCollided = true;
               this.shatterGlassBottle(tgt);
-              p.body.velocity.scale(MATERIAL_PROFILES.glass.passThroughScale, p.body.velocity);
+              const passScale = CRYSTAL_SHATTER_KINDS.has(tgt.kind)
+                ? MATERIAL_PROFILES.crystal.passThroughScale
+                : MATERIAL_PROFILES.glass.passThroughScale;
+              p.body.velocity.scale(passScale, p.body.velocity);
               continue;
             }
-            if (tgt.kind === 'giftBox') {
+            if (tgt.kind === 'giftBox' || tgt.kind === 'treasureChest') {
               p._ccdHandledStep = this.simElapsed;
               p.hasCollided = true;
               this.smashGiftBox(tgt);
               p.body.velocity.scale(0.62, p.body.velocity);
               continue;
             }
-            if (tgt.materialId === 'explosive' || tgt.kind === 'tnt' || tgt.kind === 'explosiveBarrel') {
+            if (tgt.materialId === 'explosive' || tgt.kind === 'tnt' || tgt.kind === 'explosiveBarrel' || tgt.kind === 'explosiveContainer') {
               p._ccdHandledStep = this.simElapsed;
               p.hasCollided = true;
               this.detonateTNT(tgt);
@@ -2964,7 +3128,7 @@ export class GameEngine {
               continue;
             }
 
-            // Solid dynamic targets (Wood, Stone, Gold, Rubber): clamp projectile to surface & apply physical momentum transfer
+            // Solid dynamic targets (Wood, Stone, Reinforced, Gold, Rubber): clamp projectile to surface & apply physical momentum transfer
             if (stepDist > 0.32) {
               p._ccdHandledStep = this.simElapsed;
               const safeTravel = Math.max(0, clearance - 0.01);
@@ -2999,6 +3163,7 @@ export class GameEngine {
 
               const isBreakableStruct =
                 (tgt.materialId === 'stone' ||
+                  tgt.materialId === 'reinforced' ||
                   tgt.kind === 'goldenCrate' ||
                   tgt.kind === 'woodBeam' ||
                   tgt.kind === 'woodBlock' ||
@@ -3006,7 +3171,12 @@ export class GameEngine {
                   (tgt.kind === 'crownCube' && tgt.hp > 1)) &&
                 tgt.hp < 50;
               if (isBreakableStruct && this.elapsed - tgt.lastDamageTime > 0.14) {
-                const minSpd = tgt.materialId === 'stone' ? MATERIAL_PROFILES.stone.fractureSpeed : MATERIAL_PROFILES.wood.fractureSpeed;
+                const minSpd =
+                  tgt.materialId === 'reinforced'
+                    ? MATERIAL_PROFILES.reinforced.fractureSpeed
+                    : tgt.materialId === 'stone'
+                    ? MATERIAL_PROFILES.stone.fractureSpeed
+                    : MATERIAL_PROFILES.wood.fractureSpeed;
                 const heavyProj = p.mode === 'heavy' || p.mode === 'mega';
                 if (heavyProj || impactSpd >= minSpd) {
                   tgt.lastDamageTime = this.elapsed;

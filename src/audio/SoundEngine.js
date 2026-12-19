@@ -165,23 +165,48 @@ class SoundEngine {
     const v = Math.min(1, Math.max(0.15, velocity / 18));
     const jitter = 0.92 + Math.random() * 0.16;
 
-    if (kind === 'goldBlock' || kind === 'wall' || kind === 'obstacle') {
-      // Heavy bronze / 24K gold metallic CLANG!
-      this.playTone(540 * jitter, 490 * jitter, 0.22, 'triangle', 0.22 * v);
-      this.playTone(1240 * jitter, 1180 * jitter, 0.18, 'sine', 0.14 * v);
+    if (
+      kind === 'goldBlock' ||
+      kind === 'goldenRelic' ||
+      kind === 'treasureChest' ||
+      kind === 'specialObjective' ||
+      kind === 'reinforcedBlock' ||
+      kind === 'wall' ||
+      kind === 'obstacle'
+    ) {
+      // Heavy bronze / reinforced iron / 24K gold metallic CLANG!
+      const isArmored = kind === 'reinforcedBlock';
+      this.playTone((isArmored ? 360 : 540) * jitter, (isArmored ? 290 : 490) * jitter, 0.24, 'triangle', 0.25 * v);
+      this.playTone((isArmored ? 920 : 1240) * jitter, (isArmored ? 860 : 1180) * jitter, 0.19, 'sine', 0.15 * v);
       this.playTone(1960 * jitter, 1890 * jitter, 0.11, 'sine', 0.08 * v);
-      this.playFilteredNoise(0.045, 'bandpass', 2400, 1400, 2.0, 0.18 * v);
-    } else if (kind === 'pharaohStone' || kind === 'crownBlock' || kind === 'pillar' || kind === 'lintel') {
+      this.playFilteredNoise(0.055, 'bandpass', isArmored ? 1800 : 2400, 1200, 2.0, 0.2 * v);
+    } else if (
+      kind === 'pharaohStone' ||
+      kind === 'crownBlock' ||
+      kind === 'templeStone' ||
+      kind === 'egyptianStone' ||
+      kind === 'pillar' ||
+      kind === 'lintel'
+    ) {
       // Solid heavy carved masonry THUD + stone crunch!
       this.playTone(155 * jitter, 68 * jitter, 0.14, 'sine', 0.36 * v);
       this.playFilteredNoise(0.09, 'bandpass', 620 * jitter, 220, 1.4, 0.32 * v);
       this.playTone(340 * jitter, 240 * jitter, 0.07, 'triangle', 0.12 * v);
-    } else if (kind === 'glassBottle' || kind === 'crystalPrism') {
+    } else if (
+      kind === 'glassBottle' ||
+      kind === 'potionBottle' ||
+      kind === 'sapphireGlass' ||
+      kind === 'amberGlass' ||
+      kind === 'emeraldCrystal' ||
+      kind === 'amethystBlock' ||
+      kind === 'purpleCrystal' ||
+      kind === 'crystalPrism'
+    ) {
       // Crisp crystal clink
       this.playTone(2350 * jitter, 2100 * jitter, 0.12, 'sine', 0.16 * v);
       this.playTone(3850 * jitter, 3600 * jitter, 0.09, 'sine', 0.11 * v);
     } else {
-      // Thick glazed ceramic/wooden jar THOCK-CLACK (iconic Royal Smash jar impact!)
+      // Thick glazed ceramic/wooden jar THOCK-CLACK
       this.playTone(390 * jitter, 210 * jitter, 0.085, 'triangle', 0.26 * v);
       this.playTone(860 * jitter, 540 * jitter, 0.055, 'sine', 0.14 * v);
       this.playFilteredNoise(0.05, 'bandpass', 1350 * jitter, 650, 2.2, 0.22 * v);
@@ -207,6 +232,33 @@ class SoundEngine {
     notes.forEach((f, idx) => {
       const freq = f * (0.94 + Math.random() * 0.12);
       this.playTone(freq, freq * 0.94, 0.09 + Math.random() * 0.05, 'sine', 0.11, idx * 0.017);
+    });
+  }
+
+  playCrystalShatter() {
+    if (!this.soundEnabled) return;
+    this.vibrate([12, 16, 14]);
+    // Shimmering harmonic crystal chord burst (distinct from plain glass)
+    this.playFilteredNoise(0.14, 'highpass', 4200, 7400, 1.4, 0.28);
+    const chord = [1567.98, 2093.0, 2637.02, 3135.96, 4186.01];
+    chord.forEach((f, idx) => {
+      this.playTone(f, f * 1.02, 0.18, 'sine', 0.12, idx * 0.022);
+    });
+  }
+
+  playReinforcedHit() {
+    if (!this.soundEnabled) return;
+    this.vibrate(20);
+    this.playTone(280, 195, 0.2, 'triangle', 0.32);
+    this.playTone(840, 790, 0.18, 'sine', 0.16);
+    this.playFilteredNoise(0.08, 'bandpass', 1500, 700, 1.8, 0.24);
+  }
+
+  playTreasureCollect() {
+    if (!this.soundEnabled) return;
+    this.vibrate([14, 18, 26]);
+    [783.99, 1046.5, 1318.51, 1567.98, 2093.0].forEach((f, i) => {
+      this.playTone(f, f * 1.01, 0.22, 'triangle', 0.18, i * 0.045);
     });
   }
 

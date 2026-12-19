@@ -96,7 +96,47 @@ export const MATERIAL_PROFILES = Object.freeze({
     passThroughScale: 1.12,
     blastDamageDistRatio: 0.0,
   },
+  crystal: {
+    id: 'crystal',
+    mass: 1.28,
+    friction: 0.34,
+    restitution: 0.22,
+    linearDamping: 0.07,
+    angularDamping: 0.16,
+    breakable: true,
+    hp: 1,
+    fractureSpeed: 5.6, // Resonant crystalline shard burst; slightly sturdier than plain glass
+    passThroughScale: 0.46,
+    blastDamageDistRatio: 0.88,
+  },
+  reinforced: {
+    id: 'reinforced',
+    mass: 5.6,
+    friction: 0.82,
+    restitution: 0.04,
+    linearDamping: 0.12,
+    angularDamping: 0.28,
+    breakable: true,
+    hp: 4,
+    fractureSpeed: 15.2, // Armored iron-and-gold masonry; rewards heavy balls, explosions, or structural collapse
+    passThroughScale: 0.18,
+    blastDamageDistRatio: 0.68,
+  },
 });
+
+export const ORIGINAL_DESTRUCTIBLE_KINDS = Object.freeze([
+  'sapphireGlass',
+  'emeraldCrystal',
+  'amethystBlock',
+  'amberGlass',
+  'potionBottle',
+  'goldenRelic',
+  'egyptianStone',
+  'explosiveContainer',
+  'reinforcedBlock',
+  'treasureChest',
+  'specialObjective',
+]);
 
 /**
  * Resolves the canonical material type for any piece definition.
@@ -109,21 +149,33 @@ export function resolvePieceMaterial(piece) {
     case 'glassBottle':
     case 'potionBottle':
     case 'glassBlock':
+    case 'sapphireGlass':
+    case 'amberGlass':
     case 'iceBlock':
     case 'crystalPrism':
     case 'purpleCrystal':
       return MATERIAL_PROFILES.glass;
+    case 'emeraldCrystal':
+    case 'amethystBlock':
+      return MATERIAL_PROFILES.crystal;
     case 'tnt':
     case 'explosiveBarrel':
+    case 'explosiveContainer':
       return MATERIAL_PROFILES.explosive;
+    case 'reinforcedBlock':
+      return MATERIAL_PROFILES.reinforced;
     case 'pharaohStone':
     case 'crownBlock':
     case 'templeStone':
+    case 'egyptianStone':
     case 'pillar':
       return MATERIAL_PROFILES.stone;
     case 'goldTarget':
     case 'goldBlock':
     case 'goldenCrate':
+    case 'goldenRelic':
+    case 'treasureChest':
+    case 'specialObjective':
     case 'scarabTarget':
     case 'sacredCat':
       return MATERIAL_PROFILES.gold;
