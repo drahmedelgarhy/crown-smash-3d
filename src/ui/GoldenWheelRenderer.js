@@ -114,7 +114,7 @@ export class GoldenWheelController {
       ctx.direction = 'ltr';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.font = '900 22px Cairo, sans-serif';
+      ctx.font = '900 22px "Lilita One", "Baloo Bhaijaan 2", "Fredoka", sans-serif';
       ctx.fillStyle = isWin ? '#521e00' : '#ffffff';
       ctx.shadowColor = isWin ? 'rgba(255,255,255,0.6)' : 'rgba(0,0,0,0.45)';
       ctx.shadowBlur = 4;
@@ -192,7 +192,7 @@ export class GoldenWheelController {
 
     // Subtle crown star inside hub
     ctx.fillStyle = '#fff5b8';
-    ctx.font = '900 20px Cairo, sans-serif';
+    ctx.font = '900 20px "Lilita One", "Baloo Bhaijaan 2", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('★', cx, cy + 1);

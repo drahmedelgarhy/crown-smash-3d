@@ -236,14 +236,14 @@ export class GameEngine {
     this.isLowTierGpu = this._detectLowTierRenderer();
     this.qualityTier = this.isLowTierGpu ? 'low' : 'high';
     this.renderer = new THREE.WebGLRenderer({
-      antialias: !this.isLowTierGpu,
+      antialias: true,
       alpha: true,
       powerPreference: 'high-performance',
     });
-    const maxDpr = this.isLowTierGpu ? 1.0 : 1.25;
+    const maxDpr = this.isLowTierGpu ? 1.25 : 1.75;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
-    this.renderer.toneMapping = this.isLowTierGpu ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.13;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.18;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.shadowMap.enabled = false;
     this.renderer.domElement.style.width = '100%';

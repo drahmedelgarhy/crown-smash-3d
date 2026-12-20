@@ -24,7 +24,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@600;700;800&family=Cairo:wght@600;700;800;900&family=Fredoka:wght@600;700&family=Lalezar&family=Lilita+One&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="./src/styles.css" />
@@ -52,11 +52,11 @@
 
       <!-- ==================== 2. EGYSMASH HOME / LOBBY SCREEN ==================== -->
       <section id="screen-lobby" class="screen">
-        <img src="./assets/egy_lobby_hero.jpg" alt="EGY SMASH Pharaoh Lion Royal Palace" class="full-bg-img lobby-bg-zoom egy-living-hero" />
+        <img src="./assets/egy_lobby_sunlit.jpg" alt="EGY SMASH Pharaoh Lion Royal Palace" class="full-bg-img lobby-bg-zoom egy-living-hero" />
         <div class="egy-lobby-sunbeams" aria-hidden="true"></div>
         <div class="lobby-vignette rs-lobby-vignette"></div>
 
-        <!-- Unified Global Resource Bar (Profile | Gold | Gems | Hearts 5/5 + Timer + '+' | Settings) -->
+        <!-- Unified Global Resource Bar (Profile | Creamy Gold, Gems & Ruby Hearts | Settings) -->
         <header class="lobby-topbar egy-unified-topbar">
           <button class="rs-avatar-btn egy-avatar-btn" id="btn-open-profile" aria-label="Profile">
             <img src="./assets/icons/hero_young_pharaoh.png" alt="Hero Avatar" class="avatar-face" id="lobby-hero-avatar" />
@@ -91,7 +91,12 @@
           </button>
         </header>
 
-        <!-- Left Floating Activity Medallions (Balanced, unobstructed Pharaoh Lion centerpiece) -->
+        <!-- Sunlit Beveled 3D Cartoon Game Logo in Open Sky -->
+        <div class="egy-candy-logo-wrap" aria-hidden="true">
+          <div class="egy-candy-logo" id="lobby-hero-logo" data-i18n="gameTitle">إيجي سماش</div>
+        </div>
+
+        <!-- Left Floating Activity Medallions (Clean, airy orbs keeping Palace & Lion unobstructed) -->
         <aside class="lobby-side-col left rs-side-col egy-side-col">
           <button class="event-badge-btn rs-event-btn egy-activity-btn" id="btn-open-missions">
             <span class="eb-icon blue-orb rs-orb egy-orb">
@@ -150,34 +155,38 @@
           </button>
         </aside>
 
-        <!-- Center Bottom Primary EGYSMASH Play Area (Compact 3D Entry Pills + Heroic Emerald Play CTA) -->
-        <div class="lobby-play-area rs-play-area egy-play-area">
-          <div class="lobby-entry-pills egy-entry-pills">
+        <!-- Center Bottom Sculpted Egyptian Sandstone Level Plaque + Squishy Emerald PLAY CTA -->
+        <div class="lobby-play-area rs-play-area egy-play-area egy-candy-play-area">
+          <div class="lobby-entry-pills egy-entry-pills egy-candy-shortcuts">
             <button class="kingdom-entry-pill egy-entry-chip" id="btn-open-kingdom" type="button">
               <img src="./assets/icons/nav_kingdom.png" alt="" class="egy-entry-ico" />
               <span class="proto-lv86-texts">
-                <b data-i18n="kingdomEntryBtn">مملكة إيجي سماش 3D</b>
-                <small data-i18n="kingdomEntrySub">استكشف المدينة وابنِ مملكتك</small>
+                <b data-i18n="kingdomEntryBtn">مملكة إيجي سماش</b>
+                <small data-i18n="kingdomEntrySub">استكشف وابنِ مملكتك</small>
               </span>
             </button>
             <button class="proto-lv86-pill egy-entry-chip featured-chip" id="btn-proto-lv86" type="button">
               <img src="./assets/icons/ico_star.png" alt="" class="egy-entry-ico" />
               <span class="proto-lv86-texts">
                 <b data-i18n="protoLv86Btn">تجربة الدور 86</b>
-                <small data-i18n="protoLv86Sub">الأسد 3D + المدفع الملكي</small>
+                <small data-i18n="protoLv86Sub">الأسد 3D + المدفع</small>
               </span>
             </button>
           </div>
           <div class="super-hard-ribbon hidden" id="lobby-super-hard" data-i18n="superHard"></div>
-          <button class="rs-play-btn egy-hero-play-btn" id="btn-play-current">
-            <span class="rs-play-inner egy-play-inner">
+          <button class="rs-play-btn egy-hero-play-btn egy-stone-play-card" id="btn-play-current" type="button">
+            <span class="egy-stone-plaque-hdr">
               <span class="rs-play-label egy-play-label" id="lobby-play-label">الدور 1</span>
               <span class="rs-play-sub hidden" id="lobby-play-sub"></span>
+            </span>
+            <span class="rs-play-inner egy-play-inner egy-candy-emerald-cta">
+              <span class="egy-cta-word" data-i18n="playBtn">العب</span>
+              <span class="egy-cta-arrow" aria-hidden="true">▶</span>
             </span>
           </button>
         </div>
 
-        <!-- ==================== EXACT 5-ITEM EGYSMASH BOTTOM NAVIGATION (المكافآت | البطولات | الرئيسية | مملكتي | مجموعتي) ==================== -->
+        <!-- ==================== EXACT 5-ITEM EGYSMASH VELVET-RUBY GOLD BOTTOM NAVIGATION ==================== -->
         <nav class="bottom-nav rs-bottom-nav egy-bottom-nav" aria-label="Main Navigation">
           <!-- 1. المكافآت (Rewards & Royal Store) -->
           <button class="nav-tab" data-tab="shop" aria-label="Rewards">
@@ -513,7 +522,7 @@
       <!-- ==================== 3. ROYAL SMASH 3D GAMEPLAY SCREEN (f_21 & f_24) ==================== -->
       <section id="screen-game" class="screen">
         <img
-          src="./assets/egy_bg_giza.jpg"
+          src="./assets/bg_oasis_temples.jpg"
           alt="Egyptian Arena Backdrop"
           class="full-bg-img"
           id="game-bg-img"

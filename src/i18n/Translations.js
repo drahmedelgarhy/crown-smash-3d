@@ -13,6 +13,7 @@ export const LANGUAGES = [
 
 export const TRANSLATIONS = {
   ar: {
+    gameTitle: 'إيجي سماش',
     loadingTip: 'سر الفراعنة الحقيقي؟ حسناً... إنها الجاذبية والدقة!',
     loadingStatus: 'جارٍ التحميل...',
     missions: 'المهام',
@@ -464,8 +465,8 @@ export const TRANSLATIONS = {
     cosmeticPharaohDesc: 'نيمس ذهبي وأزرق مع رداء الجعران المجنّح',
     cosmeticScarabEmerald: 'جعران الزمرد (السيزون 1)',
     cosmeticScarabDesc: 'تاج ورداء زمردي حصري لموسم عين حورس',
-    protoLv86Btn: 'تجربة الدور 86',
-    protoLv86Sub: 'الأسد 3D + المدفع الملكي',
+    protoLv86Btn: 'الدور 86 الخاص',
+    protoLv86Sub: 'الأسد 3D والمدفع',
     equippedLbl: 'مُجهّز',
     buyBtn: 'شراء',
     seasonCoins500: '500 ذهب',
@@ -490,8 +491,8 @@ export const TRANSLATIONS = {
     chargeStatNote: 'فاصل الإطلاق',
     sightStatNote: 'نقاط المسار',
     // Kingdom World — Milestone 1 Third-Person Playable City
-    kingdomEntryBtn: 'مملكة إيجي سماش 3D',
-    kingdomEntrySub: 'استكشف المدينة وابنِ مملكتك',
+    kingdomEntryBtn: 'مملكتي 3D',
+    kingdomEntrySub: 'استكشف وابنِ مدينتك',
     cityNavExplore: 'المدينة',
     cityNavBuild: 'البناء',
     cityNavArena: 'الساحة',
@@ -594,6 +595,7 @@ export const TRANSLATIONS = {
   },
 
   en: {
+    gameTitle: 'EGYSMASH',
     loadingTip: "Pharaoh's secret? Precision, timing... and gravity!",
     loadingStatus: 'Loading...',
     missions: 'Daily Gains',
@@ -1027,8 +1029,8 @@ export const TRANSLATIONS = {
     cosmeticPharaohDesc: 'Blue & gold Nemes headdress with winged scarab cape',
     cosmeticScarabEmerald: 'Emerald Scarab (S1)',
     cosmeticScarabDesc: 'Exclusive emerald royal attire for Eye of Horus',
-    protoLv86Btn: 'Play Prototype Lv 86',
-    protoLv86Sub: '3D Lion + Royal Cannon',
+    protoLv86Btn: 'Level 86 3D',
+    protoLv86Sub: 'Lion & Royal Cannon',
     equippedLbl: 'Equipped',
     buyBtn: 'Buy',
     seasonCoins500: '500 Gold',
@@ -1053,8 +1055,8 @@ export const TRANSLATIONS = {
     chargeStatNote: 'Fire Rate',
     sightStatNote: 'Aim Dots',
     // Kingdom World — Milestone 1 Third-Person Playable City
-    kingdomEntryBtn: 'EGYSMASH Kingdom 3D',
-    kingdomEntrySub: 'Explore & Build Your City',
+    kingdomEntryBtn: 'Kingdom 3D',
+    kingdomEntrySub: 'Explore & Build City',
     cityNavExplore: 'City',
     cityNavBuild: 'Build',
     cityNavArena: 'Arena',

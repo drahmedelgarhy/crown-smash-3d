@@ -14,12 +14,13 @@ export const PALETTE = {
 };
 
 export const GLASS_COLORS = {
-  clear: { glass: 0x8ce8ff, core: 0xe6fbff, rim: 0xffffff, opacity: 0.64 },
-  emerald: { glass: 0x0ed66f, core: 0x80ffc4, rim: 0xb8ffdf, opacity: 0.72 },
-  sapphire: { glass: 0x16a4ff, core: 0x99e0ff, rim: 0xd6f4ff, opacity: 0.72 },
-  ruby: { glass: 0xf51858, core: 0xff8cb0, rim: 0xffc7da, opacity: 0.72 },
-  amber: { glass: 0xffa600, core: 0xffe07d, rim: 0xfff0b5, opacity: 0.72 },
-  amethyst: { glass: 0xa82eff, core: 0xdeb0ff, rim: 0xf0dbff, opacity: 0.72 },
+  clear: { glass: 0x5be2ff, core: 0xe6fbff, rim: 0xffffff, opacity: 0.72 },
+  emerald: { glass: 0x10e674, core: 0x8cffc6, rim: 0xd0ffea, opacity: 0.78 },
+  sapphire: { glass: 0x12b8ff, core: 0xa6ecff, rim: 0xe0f8ff, opacity: 0.78 },
+  ruby: { glass: 0xff2258, core: 0xff94b6, rim: 0xffd4e2, opacity: 0.78 },
+  amber: { glass: 0xff8410, core: 0xffe270, rim: 0xfff5c0, opacity: 0.78 },
+  sunshine: { glass: 0xffd614, core: 0xfff59e, rim: 0xffffd8, opacity: 0.78 },
+  amethyst: { glass: 0xb236ff, core: 0xe4b8ff, rim: 0xf4e0ff, opacity: 0.78 },
 };
 
 export const RUBBER_COLORS = {
@@ -30,40 +31,40 @@ export const RUBBER_COLORS = {
 };
 
 export function createStudioSoftboxEnv(renderer) {
-  // Tiny 128x64 procedural bright-studio HDRI with crisp softbox highlights -> glossy Pixar toy sheen!
+  // Bright Pixar sunlit studio HDRI with sky-blue top, sunny gold key softbox, and warm oasis meadow bounce
   const c = document.createElement('canvas');
   c.width = 128;
   c.height = 64;
   const ctx = c.getContext('2d');
 
   const bg = ctx.createLinearGradient(0, 0, 0, 64);
-  bg.addColorStop(0.0, '#2c5496');
-  bg.addColorStop(0.45, '#192a4f');
-  bg.addColorStop(0.55, '#3a2b1c');
-  bg.addColorStop(1.0, '#141926');
+  bg.addColorStop(0.0, '#44b6ff');
+  bg.addColorStop(0.46, '#b8ecff');
+  bg.addColorStop(0.54, '#f8e3a8');
+  bg.addColorStop(1.0, '#6ed488');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, 128, 64);
 
-  // Warm key studio softbox (top right)
-  const keyG = ctx.createRadialGradient(92, 15, 2, 92, 15, 28);
+  // Bright warm sunlit softbox (top right)
+  const keyG = ctx.createRadialGradient(92, 14, 3, 92, 14, 32);
   keyG.addColorStop(0, '#ffffff');
-  keyG.addColorStop(0.4, '#fff7db');
-  keyG.addColorStop(0.78, 'rgba(255,218,140,0.42)');
-  keyG.addColorStop(1, 'rgba(255,218,140,0)');
+  keyG.addColorStop(0.45, '#fffbe6');
+  keyG.addColorStop(0.82, 'rgba(255,232,160,0.48)');
+  keyG.addColorStop(1, 'rgba(255,232,160,0)');
   ctx.fillStyle = keyG;
-  ctx.fillRect(58, 0, 68, 44);
+  ctx.fillRect(54, 0, 74, 46);
 
-  // Cool sky fill softbox (top left)
-  const fillG = ctx.createRadialGradient(28, 16, 2, 28, 16, 22);
+  // Cool bright sky fill softbox (top left)
+  const fillG = ctx.createRadialGradient(28, 16, 2, 28, 16, 26);
   fillG.addColorStop(0, '#ffffff');
-  fillG.addColorStop(0.5, 'rgba(148,228,255,0.52)');
-  fillG.addColorStop(1, 'rgba(148,228,255,0)');
+  fillG.addColorStop(0.55, 'rgba(180,242,255,0.58)');
+  fillG.addColorStop(1, 'rgba(180,242,255,0)');
   ctx.fillStyle = fillG;
-  ctx.fillRect(0, 0, 58, 42);
+  ctx.fillRect(0, 0, 60, 44);
 
-  // Crisp horizon rim strip for shiny cylinder edges
-  ctx.fillStyle = 'rgba(255, 232, 168, 0.5)';
-  ctx.fillRect(0, 29, 128, 3);
+  // Crisp glossy horizon rim strip for glass jars & crystal edges
+  ctx.fillStyle = 'rgba(255, 250, 224, 0.72)';
+  ctx.fillRect(0, 29, 128, 4);
 
   const tex = new THREE.CanvasTexture(c);
   tex.mapping = THREE.EquirectangularReflectionMapping;
@@ -1128,15 +1129,15 @@ export class AssetFactory {
   }
 
   createIceBlockMesh(w = 0.74, h = 0.74, d = 0.72) {
-    const geoKey = `ice_geo_v9_${w.toFixed(2)}_${h.toFixed(2)}_${d.toFixed(2)}`;
+    const geoKey = `ice_geo_v10_${w.toFixed(2)}_${h.toFixed(2)}_${d.toFixed(2)}`;
     let geo = this.geoCache.get(geoKey);
     if (!geo) {
-      const bevel = Math.min(w, h, d) * 0.12;
-      const shape = makeRoundedRectShape(w - bevel * 2, h - bevel * 2, bevel * 1.15);
+      const bevel = Math.min(w, h, d) * 0.13;
+      const shape = makeRoundedRectShape(w - bevel * 2, h - bevel * 2, bevel * 1.25);
       geo = new THREE.ExtrudeGeometry(shape, {
         depth: d - bevel * 2,
         bevelEnabled: true,
-        bevelSegments: 1,
+        bevelSegments: 2,
         bevelSize: bevel,
         bevelThickness: bevel,
       });
@@ -1150,18 +1151,19 @@ export class AssetFactory {
       this.geoCache.set(geoKey, geo);
     }
 
-    let mat = this.matCache.get('ice_blk_mat_v9');
+    let mat = this.matCache.get('ice_blk_mat_v10');
     if (!mat) {
       mat = new THREE.MeshPhongMaterial({
         map: this.getIceBlockTexture(),
+        color: 0x8ceeff,
         specular: 0xffffff,
-        shininess: 135,
-        emissive: 0x0aa6ff,
-        emissiveIntensity: 0.3,
+        shininess: 180,
+        emissive: 0x16bfff,
+        emissiveIntensity: 0.42,
         transparent: true,
-        opacity: 0.93,
+        opacity: 0.86,
       });
-      this.matCache.set('ice_blk_mat_v9', mat);
+      this.matCache.set('ice_blk_mat_v10', mat);
     }
 
     return new THREE.Mesh(geo, mat);
@@ -1841,58 +1843,77 @@ export class AssetFactory {
     const r = radius;
     const hh = height / 2;
 
-    const geoKey = `bottle_geo_v8_${r.toFixed(2)}_${height.toFixed(2)}`;
+    // Rounded candy-jar silhouette with bulbous shoulders, flared lip & glossy glass sheen
+    const geoKey = `bottle_geo_v10_${r.toFixed(2)}_${height.toFixed(2)}`;
     let bottleGeo = this.geoCache.get(geoKey);
     if (!bottleGeo) {
       const pts = [
         new THREE.Vector2(0.001, -hh),
-        new THREE.Vector2(r * 0.78, -hh),
-        new THREE.Vector2(r * 0.96, -hh + height * 0.08),
-        new THREE.Vector2(r * 1.0, -hh + height * 0.38),
-        new THREE.Vector2(r * 0.88, -hh + height * 0.58),
-        new THREE.Vector2(r * 0.42, -hh + height * 0.72),
-        new THREE.Vector2(r * 0.38, -hh + height * 0.86),
-        new THREE.Vector2(r * 0.5, -hh + height * 0.92),
-        new THREE.Vector2(r * 0.46, hh - height * 0.04),
-        new THREE.Vector2(0.001, hh - height * 0.04),
+        new THREE.Vector2(r * 0.84, -hh),
+        new THREE.Vector2(r * 1.0, -hh + height * 0.1),
+        new THREE.Vector2(r * 1.04, -hh + height * 0.44),
+        new THREE.Vector2(r * 0.96, -hh + height * 0.68),
+        new THREE.Vector2(r * 0.62, -hh + height * 0.79),
+        new THREE.Vector2(r * 0.58, -hh + height * 0.88),
+        new THREE.Vector2(r * 0.72, -hh + height * 0.93),
+        new THREE.Vector2(r * 0.66, hh - height * 0.03),
+        new THREE.Vector2(0.001, hh - height * 0.03),
       ];
-      bottleGeo = new THREE.LatheGeometry(pts, 18);
+      bottleGeo = new THREE.LatheGeometry(pts, 20);
       this.geoCache.set(geoKey, bottleGeo);
     }
 
-    const gMatKey = `bottle_mat_v8_${glassColorKey}`;
+    const gMatKey = `bottle_mat_v10_${glassColorKey}`;
     let glassMat = this.matCache.get(gMatKey);
     if (!glassMat) {
       glassMat = new THREE.MeshPhongMaterial({
         color: pal.glass,
         specular: 0xffffff,
-        shininess: 140,
+        shininess: 185,
         transparent: true,
-        opacity: 0.78,
+        opacity: 0.76,
         emissive: pal.glass,
-        emissiveIntensity: 0.24,
+        emissiveIntensity: 0.34,
       });
       this.matCache.set(gMatKey, glassMat);
     }
     group.add(new THREE.Mesh(bottleGeo, glassMat));
 
-    const coreMatKey = `bottle_core_v8_${glassColorKey}`;
+    // Bright glowing candy potion liquid core inside the jar
+    const coreMatKey = `bottle_core_v10_${glassColorKey}`;
     let coreMat = this.matCache.get(coreMatKey);
     if (!coreMat) {
-      coreMat = new THREE.MeshPhongMaterial({ color: pal.core, specular: 0xffffff, shininess: 100, emissive: pal.glass, emissiveIntensity: 0.45 });
+      coreMat = new THREE.MeshPhongMaterial({
+        color: pal.core,
+        specular: 0xffffff,
+        shininess: 130,
+        emissive: pal.glass,
+        emissiveIntensity: 0.56,
+      });
       this.matCache.set(coreMatKey, coreMat);
     }
-    const core = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.68, r * 0.72, height * 0.44, 12), coreMat);
-    core.position.y = -hh + height * 0.32;
+    const core = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.82, r * 0.84, height * 0.54, 14), coreMat);
+    core.position.y = -hh + height * 0.34;
     group.add(core);
 
-    const collar = new THREE.Mesh(new THREE.TorusGeometry(r * 0.42, r * 0.075, 6, 14), this.goldMat);
+    // Subtle glass neck rim
+    const collar = new THREE.Mesh(new THREE.TorusGeometry(r * 0.64, r * 0.08, 7, 16), this.matCache.get('jar_rim_white') || (() => {
+      const m = new THREE.MeshPhongMaterial({ color: 0xeaf8ff, specular: 0xffffff, shininess: 180, transparent: true, opacity: 0.86 });
+      this.matCache.set('jar_rim_white', m);
+      return m;
+    })());
     collar.rotation.x = Math.PI / 2;
-    collar.position.y = -hh + height * 0.77;
+    collar.position.y = hh - height * 0.09;
     group.add(collar);
 
-    const stopper = new THREE.Mesh(new THREE.SphereGeometry(r * 0.34, 10, 8), this.goldMat);
-    stopper.position.y = hh + r * 0.06;
+    // Warm sculpted cork stopper (matching the adorable Pixar potion jars!)
+    const corkMat = this.matCache.get('jar_cork_mat') || (() => {
+      const m = new THREE.MeshPhongMaterial({ color: 0xc98a4b, specular: 0xffe4b8, shininess: 28 });
+      this.matCache.set('jar_cork_mat', m);
+      return m;
+    })();
+    const stopper = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.54, r * 0.44, height * 0.16, 12), corkMat);
+    stopper.position.y = hh + height * 0.03;
     group.add(stopper);
 
     return group;

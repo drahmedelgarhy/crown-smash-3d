@@ -40,15 +40,18 @@ export function getCycleUnlock(levelNum) {
 export function getChapterInfo(levelNum) {
   const lv = Math.max(1, Math.min(MAX_LEVEL, Math.floor(levelNum)));
   const cycleIndex = Math.floor((lv - 1) / 10);
-  const themeCycle = cycleIndex % 3;
+  const themeCycle = cycleIndex % 4;
 
   if (lv <= 10 || themeCycle === 0) {
-    return { cycleNum: cycleIndex + 1, theme: 'giza', worldKey: 'worldGiza', bg: './assets/egy_bg_giza.jpg' };
+    return { cycleNum: cycleIndex + 1, theme: 'giza', worldKey: 'worldGiza', bg: './assets/bg_oasis_temples.jpg' };
   }
   if (themeCycle === 1) {
-    return { cycleNum: cycleIndex + 1, theme: 'nubia', worldKey: 'worldNubia', bg: './assets/egy_bg_nubia.jpg' };
+    return { cycleNum: cycleIndex + 1, theme: 'nubia', worldKey: 'worldNubia', bg: './assets/bg_alexandria_lagoon.jpg' };
   }
-  return { cycleNum: cycleIndex + 1, theme: 'karnak', worldKey: 'worldKarnak', bg: './assets/egy_bg_karnak.jpg' };
+  if (themeCycle === 2) {
+    return { cycleNum: cycleIndex + 1, theme: 'karnak', worldKey: 'worldKarnak', bg: './assets/bg_nile_crystal_valley.jpg' };
+  }
+  return { cycleNum: cycleIndex + 1, theme: 'giza', worldKey: 'worldGiza', bg: './assets/bg_pharaoh_meadow.jpg' };
 }
 
 function makeRng(seed) {
@@ -977,8 +980,18 @@ export function getLevelConfig(rawLevelNum) {
   const defaultTheme = lv % 2 === 0 ? 'purple' : 'wood';
   let tables = [{ x: 0, y: 0, z: 0, width: stageWidth, depth: 2.55, doubleDeck: isHard || lv >= 20, motion: stageMotion, tableTheme: defaultTheme }];
 
+  const RAINBOW_GLASS = ['ruby', 'amber', 'sunshine', 'emerald', 'sapphire', 'amethyst'];
+  let forcedEnvId = null;
+  let forcedBg = null;
+
   // Build available architectural archetypes based on unlocked 10-level cycles!
+  // For Levels > 20 (including Level 149!), rotate through the 4 approved sunlit showcase archetypes
+  // so every level delivers fresh colors, joyful sunlit worlds, and distinct destruction puzzles!
   const archetypes = [
+    'rainbowJarLagoonTower',
+    'glacialCrystalFortress',
+    'twinOasisPotionTemple',
+    'cedarObeliskCastle',
     'iceCandyWall',
     'dominoTwinSkyscrapers',
     'purpleViaductBridge',
@@ -993,17 +1006,129 @@ export function getLevelConfig(rawLevelNum) {
   if (hasTemple) archetypes.push('templeArchway', 'seesawArena');
   if (hasGold) archetypes.push('goldKarnakVault', 'portalSanctum');
 
-  // Bias newly unlocked era archetype strongly during its debut 10-level cycle!
   let arch;
-  if (lv >= 12 && lv <= 20 && lv % 2 === 0) arch = 'crystalGlassPalace';
-  else if (lv >= 22 && lv <= 30 && lv % 2 === 0) arch = 'rubberPinballArena';
-  else if (lv >= 32 && lv <= 40 && lv % 2 === 0) arch = 'templeArchway';
-  else if (lv >= 42 && lv <= 50 && lv % 2 === 0) arch = 'goldKarnakVault';
+  if (lv > 20) {
+    const showcasePool = ['rainbowJarLagoonTower', 'glacialCrystalFortress', 'twinOasisPotionTemple', 'cedarObeliskCastle'];
+    // Deterministic rich rotation: showcase iconic colorful worlds across Levels 21+ (Level 149 -> Rainbow Jar Lagoon Tower!)
+    if (lv % 7 !== 0) {
+      arch = showcasePool[(lv - 1) % showcasePool.length];
+    } else {
+      arch = archetypes[(lv + Math.floor(rng() * 3)) % archetypes.length];
+    }
+  } else if (lv >= 12 && lv <= 20 && lv % 2 === 0) arch = 'crystalGlassPalace';
   else arch = archetypes[(lv + Math.floor(rng() * 3)) % archetypes.length];
 
   const wide = stageWidth >= 6.4;
 
-  if (arch === 'iceCandyWall') {
+  if (arch === 'rainbowJarLagoonTower') {
+    // Iconic Swirling Rainbow Glass Potion Jar Tower over Turquoise Alexandria Lagoon!
+    forcedEnvId = 'nile_kingdom';
+    forcedBg = './assets/bg_alexandria_lagoon.jpg';
+    tables = [{ x: 0, y: 0, z: 0, width: 4.5, depth: 2.35, doubleDeck: false, tableTheme: 'purple' }];
+    const cols = 6;
+    const rows = isHard ? 7 : 6;
+    const sp = 0.68;
+    const sx = -((cols - 1) * sp) / 2;
+    const jarH = 0.72;
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const x = sx + c * sp;
+        const y = r * jarH + jarH / 2 + 0.005;
+        const gKey = RAINBOW_GLASS[(c + r + lv) % RAINBOW_GLASS.length];
+        pieces.push({
+          kind: 'glassBottle',
+          x,
+          y,
+          z: 0,
+          radius: 0.31,
+          height: jarH,
+          glassColor: gKey,
+        });
+      }
+    }
+    // Hidden golden gift core behind the center base for explosive chain satisfaction
+    pieces.push({ kind: 'tnt', x: 0, y: 0.44, z: -0.68, radius: 0.36, height: 0.84 });
+  } else if (arch === 'glacialCrystalFortress') {
+    // Symmetrical Glacial Sapphire Crystal & Carved Sandstone Fortress over Emerald Nile Valley!
+    forcedEnvId = 'crystal_palace';
+    forcedBg = './assets/bg_nile_crystal_valley.jpg';
+    tables = [{ x: 0, y: 0, z: 0, width: 5.8, depth: 2.35, doubleDeck: true, tableTheme: 'purple' }];
+    // Base ring of glowing icy-cyan crystal blocks
+    [-2.25, -1.5, 1.5, 2.25].forEach((x) => {
+      addIceBlock(pieces, x, 0, 0.25, 0.72, 0.68, 0.7);
+      addCobaltStone(pieces, x, 0.69, 0.25, 0.72, 0.72, 0.7, 2);
+      addIceBlock(pieces, x, 1.42, 0.25, 0.72, 0.68, 0.7);
+    });
+    // Tall central royal-indigo columns flanking central archway
+    addDominoBeam(pieces, -0.78, 0, 0, 0.66, 2.08, 0.68, 'purple');
+    addDominoBeam(pieces, 0.78, 0, 0, 0.66, 2.08, 0.68, 'purple');
+    pieces.push({ kind: 'lintel', x: 0, y: 2.09 + 0.18, z: 0, w: 2.45, h: 0.36, d: 0.78 });
+    // Upper glowing crystal crown & twin side crystal spires
+    [-0.78, 0, 0.78].forEach((x) => addIceBlock(pieces, x, 2.47, 0, 0.72, 0.68, 0.7));
+    pieces.push({ kind: 'crystalPrism', x: 0, y: 3.68, z: 0, radius: 0.36, height: 1.05 });
+    pieces.push({ kind: 'crystalPrism', x: -1.88, y: 2.62, z: 0.25, radius: 0.32, height: 0.96 });
+    pieces.push({ kind: 'crystalPrism', x: 1.88, y: 2.62, z: 0.25, radius: 0.32, height: 0.96 });
+    addGiftBox(pieces, 0, 0, -0.1, 0.74);
+  } else if (arch === 'twinOasisPotionTemple') {
+    // Twin Sunlit Purple-and-Gold Temple Pedestals with Lotus Columns & Glowing Potion Jar Pyramid!
+    forcedEnvId = 'giza_courtyard';
+    forcedBg = './assets/bg_oasis_temples.jpg';
+    const shift = 1.65;
+    tables = [
+      { x: -shift, y: 0, z: 0, width: 2.55, depth: 2.2, doubleDeck: false, tableTheme: 'purple' },
+      { x: shift, y: 0, z: 0, width: 2.55, depth: 2.2, doubleDeck: false, tableTheme: 'purple' },
+    ];
+    [-shift, shift].forEach((tx) => {
+      // Lower fluted limestone lotus pillars + purple embossed blocks
+      pieces.push({ kind: 'pillar', x: tx - 0.78, y: 0.76, z: 0, radius: 0.28, height: 1.5 });
+      pieces.push({ kind: 'pillar', x: tx + 0.78, y: 0.76, z: 0, radius: 0.28, height: 1.5 });
+      addCrownCube(pieces, tx, 0, 0, 0.72, 0.72, 0.7, 'purple', 1);
+      addCrownCube(pieces, tx, 0.73, 0, 0.72, 0.72, 0.7, 'purple', 1);
+      pieces.push({ kind: 'lintel', x: tx, y: 1.52 + 0.18, z: 0, w: 2.28, h: 0.36, d: 0.78 });
+      // Upper glowing tangerine, ruby & sunshine glass potion jars!
+      [-0.68, 0, 0.68].forEach((ox, i) => {
+        pieces.push({
+          kind: 'glassBottle',
+          x: tx + ox,
+          y: 1.9 + 0.42,
+          z: 0,
+          radius: 0.31,
+          height: 0.82,
+          glassColor: ['amber', 'ruby', 'sunshine'][i % 3],
+        });
+      });
+      pieces.push({ kind: 'glassBottle', x: tx - 0.34, y: 2.74 + 0.42, z: 0, radius: 0.31, height: 0.82, glassColor: 'ruby' });
+      pieces.push({ kind: 'glassBottle', x: tx + 0.34, y: 2.74 + 0.42, z: 0, radius: 0.31, height: 0.82, glassColor: 'amber' });
+      pieces.push({ kind: 'glassBottle', x: tx, y: 3.58 + 0.42, z: 0, radius: 0.31, height: 0.82, glassColor: 'sunshine' });
+    });
+  } else if (arch === 'cedarObeliskCastle') {
+    // Stepped Cedar Obelisk Spires & Royal Indigo Golden Crown Castle over Sunlit Pharaoh Meadow!
+    forcedEnvId = 'desert_fortress';
+    forcedBg = './assets/bg_pharaoh_meadow.jpg';
+    tables = [{ x: 0, y: 0, z: 0, width: 5.4, depth: 2.25, doubleDeck: false, tableTheme: 'purple' }];
+    const baseCols = 6;
+    const sp = 0.74;
+    const sx = -((baseCols - 1) * sp) / 2;
+    for (let i = 0; i < baseCols; i++) {
+      const x = sx + i * sp;
+      addCrownCube(pieces, x, 0, 0, 0.72, 0.7, 0.7, 'blue', 1);
+      addCrownCube(pieces, x, 0.71, 0, 0.72, 0.7, 0.7, 'purple', 1);
+      // Tapered stepped spires rising towards the center!
+      const distCenter = Math.abs(i - (baseCols - 1) / 2);
+      const spireH = distCenter < 0.8 ? 2.25 : distCenter < 1.8 ? 1.72 : 1.18;
+      pieces.push({ kind: 'pillar', x, y: 1.42 + spireH / 2, z: 0, radius: 0.3, height: spireH });
+      pieces.push({
+        kind: 'glassBottle',
+        x,
+        y: 1.44 + spireH + 0.38,
+        z: 0,
+        radius: 0.28,
+        height: 0.74,
+        glassColor: RAINBOW_GLASS[(i + lv) % RAINBOW_GLASS.length],
+      });
+    }
+    pieces.push({ kind: 'tnt', x: 0, y: 0.44, z: -0.68, radius: 0.36, height: 0.84 });
+  } else if (arch === 'iceCandyWall') {
     tables[0].tableTheme = 'wood';
     const cols = wide ? 8 : 7;
     const sp = 0.74;
@@ -1244,6 +1369,8 @@ export function getLevelConfig(rawLevelNum) {
     balls,
     tactical: { split: 2 + (isHard ? 1 : 0), ricochet: 2, heavy: hasGold ? 3 : 2 },
     ...ch,
+    ...(forcedEnvId ? { environmentId: forcedEnvId } : {}),
+    ...(forcedBg ? { bg: forcedBg } : {}),
     unlock: getCycleUnlock(lv),
     difficulty: isHard ? 'hard' : lv <= 10 ? 'normal' : 'medium',
     superHard: false,
