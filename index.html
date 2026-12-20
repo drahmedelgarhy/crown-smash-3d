@@ -609,26 +609,32 @@
           </div>
         </div>
 
-        <!-- ADJUSTABLE LAUNCH POWER GAUGE (Touch Slider + Quick +/- Controls) -->
-        <div class="egy-power-dock" id="power-control-dock">
-          <div class="egy-power-hdr" data-i18n="powerLbl">القوة</div>
-          <div class="egy-power-pct" id="power-pct-val">78%</div>
-          <button class="egy-power-step" id="btn-power-up" type="button" aria-label="Increase launch power">+</button>
-          <div class="egy-power-track-wrap" id="power-track-wrap">
-            <div class="egy-power-fill-bar" id="power-fill-bar" style="height: 66%"></div>
-            <input
-              type="range"
-              id="launch-power-slider"
-              class="egy-power-range"
-              min="35"
-              max="100"
-              step="1"
-              value="78"
-              aria-label="Launch Power"
-            />
+        <!-- ADJUSTABLE LAUNCH POWER GAUGE (Collapsed to sleek corner pill by default for open sky!) -->
+        <div class="egy-power-dock collapsed" id="power-control-dock">
+          <button class="egy-power-toggle-pill" id="btn-power-toggle" type="button" aria-label="Toggle Launch Power">
+            <span class="egy-pt-bolt">⚡</span>
+            <span id="power-toggle-pct">88%</span>
+          </button>
+          <div class="egy-power-drawer" id="power-drawer">
+            <div class="egy-power-hdr" data-i18n="powerLbl">القوة</div>
+            <div class="egy-power-pct" id="power-pct-val">88%</div>
+            <button class="egy-power-step" id="btn-power-up" type="button" aria-label="Increase launch power">+</button>
+            <div class="egy-power-track-wrap" id="power-track-wrap">
+              <div class="egy-power-fill-bar" id="power-fill-bar" style="height: 82%"></div>
+              <input
+                type="range"
+                id="launch-power-slider"
+                class="egy-power-range"
+                min="35"
+                max="100"
+                step="1"
+                value="88"
+                aria-label="Launch Power"
+              />
+            </div>
+            <button class="egy-power-step" id="btn-power-down" type="button" aria-label="Decrease launch power">−</button>
+            <div class="egy-power-tag" id="power-mode-tag" data-i18n="powerMidTag">متوازن</div>
           </div>
-          <button class="egy-power-step" id="btn-power-down" type="button" aria-label="Decrease launch power">−</button>
-          <div class="egy-power-tag" id="power-mode-tag" data-i18n="powerMidTag">متوازن</div>
         </div>
 
         <div class="split-air-prompt hidden" id="split-air-prompt" data-i18n="tapToSplit"></div>
@@ -1155,7 +1161,7 @@
 
       <!-- Defeat Modal -->
       <div class="modal-backdrop hidden" id="modal-lose">
-        <div class="royal-modal-box compact center-text">
+        <div class="royal-modal-box compact center-text lose-card">
           <h2 class="gold-headline small red-title" id="lose-title"></h2>
           <p class="lose-sub" id="lose-sub"></p>
           <button class="btn-glossy-green full-w inline-flex-btn" id="btn-buy-extra-balls">
@@ -1164,6 +1170,20 @@
           </button>
           <button class="btn-glossy-orange full-w" id="btn-lose-retry" data-i18n="retryBtn"></button>
           <button class="btn-glossy-blue full-w" id="btn-lose-lobby" data-i18n="backLobbyBtn"></button>
+        </div>
+        <button class="egy-hold-peek-btn" id="btn-hold-see-table" type="button">اضغط مطوّلًا لرؤية الطاولة</button>
+      </div>
+
+      <!-- V16 Original Egyptian Character Level Loading Card -->
+      <div class="egy-level-splash hidden" id="level-loading-overlay" aria-live="polite">
+        <div class="egy-ls-bg"></div>
+        <div class="egy-ls-content">
+          <div class="egy-ls-name" id="ls-char-name">الأسد الذهبي</div>
+          <div class="egy-ls-portrait-wrap">
+            <img src="./assets/egy_loading_mascot.jpg" alt="EGYSMASH Character" class="egy-ls-portrait" id="ls-char-img" />
+          </div>
+          <p class="egy-ls-quote" id="ls-char-quote">الأهرامات خط أحمر... أي حاجة تانية؟ كسّرها!</p>
+          <div class="egy-ls-bar"><span></span></div>
         </div>
       </div>
 

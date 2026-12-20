@@ -2834,6 +2834,78 @@ export class AssetFactory {
     return group;
   }
 
+  // ==================== V16 SMOOTH ACACIA WOOD LOG CYLINDER (Jenga Emerald Tower, Video 4 Lv 329!) ====================
+  getWoodLogTexture() {
+    const key = 'wood_log_tex_v16';
+    if (this.texCache.has(key)) return this.texCache.get(key);
+    const c = document.createElement('canvas');
+    c.width = 192;
+    c.height = 192;
+    const ctx = c.getContext('2d');
+    const g = ctx.createLinearGradient(0, 0, 192, 0);
+    g.addColorStop(0, '#c25b14');
+    g.addColorStop(0.28, '#f08a24');
+    g.addColorStop(0.55, '#d96b18');
+    g.addColorStop(0.85, '#b84f0e');
+    g.addColorStop(1, '#c25b14');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 192, 192);
+
+    ctx.strokeStyle = 'rgba(92, 34, 6, 0.25)';
+    ctx.lineWidth = 4;
+    for (let x = 18; x < 185; x += 28) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.bezierCurveTo(x + 6, 64, x - 6, 128, x + 2, 192);
+      ctx.stroke();
+    }
+    // Crisp specular vertical highlight strip
+    ctx.fillStyle = 'rgba(255, 240, 200, 0.26)';
+    ctx.fillRect(42, 0, 18, 192);
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    this.texCache.set(key, tex);
+    return tex;
+  }
+
+  createWoodLogMesh(radius = 0.23, height = 0.78) {
+    const group = new THREE.Group();
+    const mat = this.matCache.get('wood_log_mat_v16') || (() => {
+      const m = new THREE.MeshStandardMaterial({
+        map: this.getWoodLogTexture(),
+        roughness: 0.34,
+        metalness: 0.04,
+        envMapIntensity: 1.0,
+      });
+      this.matCache.set('wood_log_mat_v16', m);
+      return m;
+    })();
+    const capMat = this.matCache.get('wood_log_cap_v16') || (() => {
+      const m = new THREE.MeshStandardMaterial({
+        color: 0xffc680,
+        roughness: 0.45,
+        metalness: 0.02,
+      });
+      this.matCache.set('wood_log_cap_v16', m);
+      return m;
+    })();
+    const geoKey = `wood_log_geo_${radius.toFixed(2)}_${height.toFixed(2)}`;
+    let geo = this.geoCache.get(geoKey);
+    if (!geo) {
+      geo = new THREE.CylinderGeometry(radius, radius * 1.02, height, 18);
+      this.geoCache.set(geoKey, geo);
+    }
+    group.add(new THREE.Mesh(geo, [mat, capMat, capMat]));
+    [-height * 0.44, height * 0.44].forEach((ry) => {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(radius * 0.99, 0.022, 6, 18), capMat);
+      ring.rotation.x = Math.PI / 2;
+      ring.position.y = ry;
+      group.add(ring);
+    });
+    return group;
+  }
+
   createSeesawFulcrumMesh() {
     const group = new THREE.Group();
     const pyr = new THREE.Mesh(new THREE.ConeGeometry(0.62, 0.92, 4), this.goldMat);

@@ -44,7 +44,8 @@ function buildPieceShape(p) {
     p.kind === 'explosiveBarrel' ||
     p.kind === 'explosiveContainer' ||
     p.kind === 'rubberBumper' ||
-    p.kind === 'spiralRubber'
+    p.kind === 'spiralRubber' ||
+    p.kind === 'woodLog'
   ) {
     const r = p.radius || 0.34;
     const h = p.height || 0.86;
@@ -381,6 +382,7 @@ export function validateLevelConfig(cfg, { settleSteps = 90, shotSettleSteps = 1
       });
 
       world.addBody(body);
+      if (p.sleepAtStart) body.sleep();
       targets.push(t);
     }
   }

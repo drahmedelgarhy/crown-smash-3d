@@ -188,6 +188,7 @@ export function resolvePieceMaterial(piece) {
     case 'dominoBeam':
     case 'crownCube':
     case 'lionCubCube':
+    case 'woodLog':
     case 'royalDrum':
     case 'canister':
     case 'giftBox':

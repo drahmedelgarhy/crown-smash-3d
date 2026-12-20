@@ -1079,48 +1079,56 @@ function buildV15PurpleHammerSanctum(lv, ch, prof) {
 function buildV15TntMascotWall(lv, ch, prof) {
   const pieces = [];
   const tables = [
-    { x: -2.2, y: 0, z: 0, width: 1.92, depth: 2.0, doubleDeck: false, tableTheme: 'wood' },
-    { x: 0, y: 0, z: 0, width: 2.12, depth: 2.0, doubleDeck: false, tableTheme: 'wood' },
-    { x: 2.2, y: 0, z: 0, width: 1.92, depth: 2.0, doubleDeck: false, tableTheme: 'wood' },
+    { x: -2.2, y: 0, z: 0, width: 1.98, depth: 2.38, doubleDeck: false, tableTheme: 'wood' },
+    { x: 0, y: 0, z: 0, width: 2.18, depth: 2.38, doubleDeck: false, tableTheme: 'wood' },
+    { x: 2.2, y: 0, z: 0, width: 1.98, depth: 2.38, doubleDeck: false, tableTheme: 'wood' },
   ];
   const cubColors = ['pink', 'yellow', 'blue', 'orange', 'green', 'purple'];
 
+  // FRONT LAYER (z = +0.52): smiling Pharaoh Lion Cub mascot wall + emerald beams + 6 TNT barrels!
   [-2.2, 0, 2.2].forEach((tx, tIdx) => {
-    // Tier 0: vivid emerald green crown blocks flanking explosive TNT barrels!
-    addCrownCube(pieces, tx - 0.62, 0, 0, 0.64, 0.66, 0.66, 'green', 1);
-    pieces.push({ kind: 'tnt', x: tx, y: 0.36, z: 0, radius: 0.31, height: 0.7 });
-    addCrownCube(pieces, tx + 0.62, 0, 0, 0.64, 0.66, 0.66, 'green', 1);
+    addCrownCube(pieces, tx - 0.6, 0, 0.52, 0.6, 0.62, 0.56, 'green', 1);
+    pieces.push({ kind: 'tnt', x: tx, y: 0.34, z: 0.52, radius: 0.28, height: 0.66 });
+    addCrownCube(pieces, tx + 0.6, 0, 0.52, 0.6, 0.62, 0.56, 'green', 1);
 
-    // Tier 1: smiling Golden Pharaoh Lion Cub mascot wall
-    addLionCub(pieces, tx - 0.56, 0.67, 0, cubColors[(tIdx * 2 + lv) % cubColors.length], 0.64, 0.64, 0.64);
-    addLionCub(pieces, tx + 0.56, 0.67, 0, cubColors[(tIdx * 2 + 1 + lv) % cubColors.length], 0.64, 0.64, 0.64);
+    addLionCub(pieces, tx - 0.54, 0.63, 0.52, cubColors[(tIdx * 2 + lv) % cubColors.length], 0.6, 0.6, 0.56);
+    addLionCub(pieces, tx + 0.54, 0.63, 0.52, cubColors[(tIdx * 2 + 1 + lv) % cubColors.length], 0.6, 0.6, 0.56);
 
-    // Tier 2: vivid emerald horizontal beam
-    addDominoBeam(pieces, tx, 1.32, 0, 1.72, 0.42, 0.68, 'green');
+    addDominoBeam(pieces, tx, 1.24, 0.52, 1.66, 0.38, 0.56, 'green');
 
-    // Tier 3: more Lion Cub cubes + TNT on center
     if (tIdx === 1) {
-      pieces.push({ kind: 'tnt', x: tx, y: 1.75 + 0.31, z: 0, radius: 0.29, height: 0.62 });
-      addLionCub(pieces, tx - 0.64, 1.75, 0, 'orange', 0.6, 0.62, 0.62);
-      addLionCub(pieces, tx + 0.64, 1.75, 0, 'pink', 0.6, 0.62, 0.62);
+      pieces.push({ kind: 'tnt', x: tx, y: 1.63 + 0.3, z: 0.52, radius: 0.28, height: 0.6 });
+      addLionCub(pieces, tx - 0.6, 1.63, 0.52, 'orange', 0.56, 0.6, 0.56);
+      addLionCub(pieces, tx + 0.6, 1.63, 0.52, 'pink', 0.56, 0.6, 0.56);
     } else {
-      addLionCub(pieces, tx - 0.52, 1.75, 0, cubColors[(tIdx + 3) % cubColors.length], 0.62, 0.62, 0.62);
-      addLionCub(pieces, tx + 0.52, 1.75, 0, cubColors[(tIdx + 4) % cubColors.length], 0.62, 0.62, 0.62);
+      addLionCub(pieces, tx - 0.48, 1.63, 0.52, cubColors[(tIdx + 3) % cubColors.length], 0.58, 0.6, 0.56);
+      addLionCub(pieces, tx + 0.48, 1.63, 0.52, cubColors[(tIdx + 4) % cubColors.length], 0.58, 0.6, 0.56);
     }
 
-    // Tier 4: warm orange acacia wood top beam
-    pieces.push({ kind: 'woodBeam', x: tx, y: 2.38 + 0.18, z: 0, w: 1.68, h: 0.36, d: 0.68, hp: 2 });
-    if (tIdx === 1) addGiftBox(pieces, tx, 2.75, 0, 0.68);
-    else addOpaqueJar(pieces, tx, 2.75, 0, tIdx === 0 ? 'red' : 'yellow', 0.28, 0.82);
+    pieces.push({ kind: 'woodBeam', x: tx, y: 2.24 + 0.17, z: 0.52, w: 1.64, h: 0.34, d: 0.56, hp: 2 });
+    if (tIdx === 1) addGiftBox(pieces, tx, 2.59, 0.52, 0.62);
+    else addOpaqueJar(pieces, tx, 2.59, 0.52, tIdx === 0 ? 'red' : 'yellow', 0.26, 0.76);
   });
 
-  const obstacles = [{ kind: 'hammer', pivotX: 0, pivotY: 7.75, z: 1.9, armLength: 5.15, maxAngle: 0.62, speed: 1.0 }];
+  // SECOND HIDDEN LAYER (z = -0.56): Giant orange acacia planks & pure chalk-white marble Jenga wall
+  // Revealed dramatically when the front TNT barrels explode! (ref Video 4 Lv 327!)
+  [-2.2, 0, 2.2].forEach((tx, tIdx) => {
+    pieces.push({ kind: 'woodBeam', x: tx, y: 0.21, z: -0.56, w: 1.72, h: 0.42, d: 0.62, hp: 2 });
+    addCrownCube(pieces, tx, 0.43, -0.56, 1.56, 0.42, 0.62, 'white', 2);
+    pieces.push({ kind: 'woodBeam', x: tx, y: 0.86 + 0.21, z: -0.56, w: 1.72, h: 0.42, d: 0.62, hp: 2 });
+    addCrownCube(pieces, tx, 1.29, -0.56, 1.56, 0.42, 0.62, 'white', 2);
+    if (tIdx === 1) {
+      addOpaqueJar(pieces, tx, 1.72, -0.56, 'purple', 0.27, 0.78);
+    }
+  });
+
+  const obstacles = [{ kind: 'hammer', pivotX: 0, pivotY: 7.75, z: 1.98, armLength: 5.15, maxAngle: 0.62, speed: 1.0 }];
 
   return {
-    id: lv, mode: 'clear', balls: 19,
-    tactical: { split: 3, ricochet: 2, heavy: 2 },
+    id: lv, mode: 'clear', balls: 22,
+    tactical: { split: 3, ricochet: 2, heavy: 3 },
     ...ch, unlock: getCycleUnlock(lv), difficulty: 'hard', superHard: prof.isSuperHard,
-    stageWidth: 6.32, hasMovingStage: false,
+    stageWidth: 6.38, hasMovingStage: false,
     tables, staticWalls: [], obstacles, portals: [], seesaws: [], pieces,
   };
 }
@@ -1129,32 +1137,35 @@ function buildV15WhiteMarbleVault(lv, ch, prof) {
   const pieces = [];
   const tables = [{ x: 0, y: 0, z: 0, width: 6.4, depth: 2.4, doubleDeck: false, tableTheme: 'wood' }];
 
-  // Base: 6 tall opaque purple & red striped-lid jars
+  // Base: 6 tall opaque purple & red striped-lid jars + red/sky end blocks
   const xs = [-2.25, -1.35, -0.45, 0.45, 1.35, 2.25];
   xs.forEach((x, i) => {
-    addOpaqueJar(pieces, x, 0, 0, i % 2 === 0 ? 'purple' : 'red', 0.31, 1.14);
+    addOpaqueJar(pieces, x, 0, 0, i % 2 === 0 ? 'purple' : 'red', 0.31, 1.12);
   });
 
   // Mid deck: 3 vivid sky-blue wave-band horizontal lintels (iceband)
   [-1.8, 0, 1.8].forEach((x) => {
-    addDominoBeam(pieces, x, 1.15, 0, 1.68, 0.42, 0.72, 'iceband');
+    addDominoBeam(pieces, x, 1.13, 0, 1.68, 0.38, 0.74, 'iceband');
   });
 
-  // Tier 2: 5 chalk-white marble crown arches
-  [-1.8, -0.9, 0, 0.9, 1.8].forEach((x) => {
-    addCrownCube(pieces, x, 1.58, 0, 0.76, 0.74, 0.72, 'white', 2);
+  // Tier 2: TWO TRUE HOLLOW WHITE MARBLE DOORWAY ARCHES (ref Video 4 Lv 328!)
+  // Balls can literally fly RIGHT THROUGH the hollow white arch to knock out the opaque purple jars inside!
+  [-1.65, 1.65].forEach((ax) => {
+    addCrownCube(pieces, ax - 0.74, 1.52, 0, 0.38, 1.06, 0.72, 'white', 2);
+    addCrownCube(pieces, ax + 0.74, 1.52, 0, 0.38, 1.06, 0.72, 'white', 2);
+    addOpaqueJar(pieces, ax - 0.24, 1.52, 0, 'purple', 0.22, 0.88);
+    addOpaqueJar(pieces, ax + 0.24, 1.52, 0, 'purple', 0.22, 0.88);
+    // White crown arch lintel roof
+    addCrownCube(pieces, ax, 2.59, 0, 1.88, 0.38, 0.74, 'white', 2);
   });
+  // Center bridge sky-blue wave lintel between the twin hollow arches
+  addOpaqueJar(pieces, 0, 1.52, 0, 'red', 0.29, 0.94);
+  addGiftBox(pieces, 0, 2.47, 0, 0.68);
 
-  // Tier 3: twin sky-blue wave lintels
-  [-0.95, 0.95].forEach((x) => {
-    addDominoBeam(pieces, x, 2.33, 0, 1.82, 0.38, 0.72, 'iceband');
+  // Top sky-blue wave-band caps crowning each hollow arch
+  [-1.65, 1.65].forEach((ax) => {
+    addDominoBeam(pieces, ax, 2.98, 0, 1.68, 0.36, 0.7, 'iceband');
   });
-
-  // Tier 4: opaque striped-lid jars + center Gift Box + apex chalk-white crown
-  addOpaqueJar(pieces, -1.25, 2.72, 0, 'purple', 0.29, 0.84);
-  addOpaqueJar(pieces, 1.25, 2.72, 0, 'red', 0.29, 0.84);
-  addGiftBox(pieces, 0, 2.72, 0, 0.7);
-  addCrownCube(pieces, 0, 3.43, 0, 0.72, 0.7, 0.7, 'white', 1);
 
   return {
     id: lv, mode: 'clear', balls: 26,
@@ -1167,37 +1178,42 @@ function buildV15WhiteMarbleVault(lv, ch, prof) {
 
 function buildV15JengaEmeraldTower(lv, ch, prof) {
   const pieces = [];
-  const tables = [{ x: 0, y: 0, z: 0, width: 4.5, depth: 2.8, doubleDeck: false, tableTheme: 'wood' }];
+  const tables = [{ x: 0, y: 0, z: 0, width: 4.8, depth: 2.9, doubleDeck: false, tableTheme: 'wood' }];
 
-  // Centerpiece: candy-pink diagonal spiral bouncy rubber pillar!
-  pieces.push({ kind: 'spiralRubber', x: 0, y: 1.425, z: 0, radius: 0.38, height: 2.84, hp: 99, mass: 3.2 });
+  // Open 5-story tower resting on SMOOTH VERTICAL ORANGE WOOD LOG CYLINDERS (ref Video 4 Lv 329!)
+  // Level 0: 4 smooth vertical acacia wood log cylinders
+  [-1.56, -0.52, 0.52, 1.56].forEach((lx) => {
+    pieces.push({ kind: 'woodLog', x: lx, y: 0.424, z: 0, radius: 0.23, height: 0.84, mass: 2.8, hp: 2 });
+  });
+  // Level 1: Vivid emerald green wide cross-beam floor
+  addDominoBeam(pieces, -1.04, 0.85, 0, 1.88, 0.46, 0.86, 'green');
+  addDominoBeam(pieces, 1.04, 0.85, 0, 1.88, 0.46, 0.86, 'green');
 
-  // Twin 5-story emerald / royal-blue / acacia-wood Jenga stacks flanking the spiral pillar
-  [-1.16, 1.16].forEach((tx, side) => {
-    addCrownCube(pieces, tx, 0, 0, 0.84, 0.52, 0.88, 'green', 1);
-    pieces.push({ kind: 'woodBeam', x: tx, y: 0.525 + 0.21, z: 0, w: 0.86, h: 0.42, d: 0.92, hp: 2 });
-    addCrownCube(pieces, tx, 0.95, 0, 0.84, 0.52, 0.88, 'blue', 1);
-    pieces.push({ kind: 'woodBeam', x: tx, y: 1.475 + 0.21, z: 0, w: 0.86, h: 0.42, d: 0.92, hp: 2 });
-    addCrownCube(pieces, tx, 1.9, 0, 0.84, 0.52, 0.88, 'green', 1);
-    pieces.push({ kind: 'woodBeam', x: tx, y: 2.425 + 0.21, z: 0, w: 0.86, h: 0.42, d: 0.92, hp: 2 });
+  // Level 2: 3 wood logs supporting royal-blue cross-beams + open doorway bay!
+  [-1.56, 0, 1.56].forEach((lx) => {
+    pieces.push({ kind: 'woodLog', x: lx, y: 1.32 + 0.4, z: 0, radius: 0.23, height: 0.8, mass: 2.6, hp: 2 });
+  });
+  addDominoBeam(pieces, -0.96, 2.13, 0, 1.8, 0.44, 0.84, 'blue');
+  addDominoBeam(pieces, 0.96, 2.13, 0, 1.8, 0.44, 0.84, 'blue');
 
-    // Outer ground accent opaque striped-lid jars
-    addOpaqueJar(pieces, tx + (side === 0 ? -0.78 : 0.78), 0, 0.42, side === 0 ? 'green' : 'blue', 0.28, 0.86);
+  // Level 3: Twin emerald outer piers framing the GLOWING CANDY-PINK SPIRAL BOUNCY PILLAR inside the upper arch!
+  pieces.push({ kind: 'spiralRubber', x: 0, y: 2.58 + 0.84, z: 0, radius: 0.34, height: 1.68, hp: 99, mass: 3.0 });
+  [-1.24, 1.24].forEach((tx, side) => {
+    addCrownCube(pieces, tx, 2.58, 0, 0.72, 0.56, 0.82, 'green', 1);
+    pieces.push({ kind: 'woodLog', x: tx, y: 3.15 + 0.28, z: 0, radius: 0.22, height: 0.56, mass: 2.2, hp: 2 });
+    addCrownCube(pieces, tx, 3.72, 0, 0.72, 0.54, 0.82, 'blue', 1);
+    addOpaqueJar(pieces, side === 0 ? -0.78 : 0.78, 1.32, 0.0, side === 0 ? 'green' : 'blue', 0.23, 0.72);
   });
 
-  // Grand top bridge spanning both towers and spiral centerpiece
-  pieces.push({ kind: 'lintel', x: 0, y: 2.855 + 0.18, z: 0, w: 3.25, h: 0.36, d: 0.9, hp: 3 });
-  addOpaqueJar(pieces, -1.1, 3.22, 0, 'green', 0.29, 0.86);
-  addOpaqueJar(pieces, 1.1, 3.22, 0, 'blue', 0.29, 0.86);
-  addLionCub(pieces, -0.5, 3.22, 0, 'yellow', 0.62, 0.62, 0.62);
-  addLionCub(pieces, 0.5, 3.22, 0, 'green', 0.62, 0.62, 0.62);
-  addGiftBox(pieces, 0, 3.85, 0, 0.68);
+  // Grand top lintel crowning the spiral arch
+  addDominoBeam(pieces, 0, 4.27, 0, 3.2, 0.4, 0.82, 'green');
+  addGiftBox(pieces, 0, 4.68, 0, 0.66);
 
   return {
     id: lv, mode: 'clear', balls: 24,
     tactical: { split: 3, ricochet: 3, heavy: 2 },
     ...ch, unlock: getCycleUnlock(lv), difficulty: 'hard', superHard: prof.isSuperHard,
-    stageWidth: 4.5, hasMovingStage: false,
+    stageWidth: 4.8, hasMovingStage: false,
     tables, staticWalls: [], obstacles: [], portals: [], seesaws: [], pieces,
   };
 }
@@ -1206,46 +1222,69 @@ function buildV15RainbowCakeSphere(lv, ch, prof) {
   const pieces = [];
   const tables = [{ x: 0, y: 0, z: 0, width: 6.1, depth: 6.1, tableShape: 'round', doubleDeck: false, tableTheme: 'purple' }];
 
-  // 5 rock-solid horizontal rainbow layers resting flat on each other,
-  // with 0.44m-wide stepped ledges holding glossy hot-pink spheres (r=0.17, diam=0.34 -> zero wedging!)
-  const layers = [
-    { color: 'red', w: 4.5, d: 0.9, h: 0.46 },
-    { color: 'orange', w: 3.62, d: 0.86, h: 0.46 },
-    { color: 'yellow', w: 2.74, d: 0.82, h: 0.46 },
-    { color: 'green', w: 1.86, d: 0.78, h: 0.46 },
-    { color: 'purple', w: 0.98, d: 0.74, h: 0.46 },
-  ];
+  // TRUE LOAD-BEARING GLOSSY HOT-PINK SPHERES SANDWICHED BETWEEN RAINBOW BEAMS! (ref Video 4 Lv 330!)
+  // Uses sleepAtStart: true so the entire cake rests 100% motionless until impact, then collapses dramatically!
+  const beamH = 0.42;
+  const sphereR = 0.26;
+  const floorColors = ['red', 'orange', 'yellow', 'green', 'purple'];
   let curY = 0;
-  layers.forEach((layer, i) => {
+
+  floorColors.forEach((color, idx) => {
+    const beamW = 4.2;
+    const beamD = 0.86;
     pieces.push({
       kind: 'dominoBeam',
       x: 0,
-      y: curY + layer.h / 2 + 0.004,
-      z: -0.08,
-      w: layer.w,
-      h: layer.h,
-      d: layer.d,
-      color: layer.color,
-      mass: 4.4 - i * 0.55,
+      y: curY + beamH / 2 + 0.002,
+      z: 0,
+      w: beamW,
+      h: beamH,
+      d: beamD,
+      color,
+      mass: 4.2 - idx * 0.4,
+      sleepAtStart: true,
     });
-    if (i > 0) {
-      const prev = layers[i - 1];
-      const ledgeX = (prev.w + layer.w) * 0.25;
-      addPinkSphere(pieces, -ledgeX, curY, -0.08, 0.17, 0.32);
-      addPinkSphere(pieces, ledgeX, curY, -0.08, 0.17, 0.32);
-    }
-    curY += layer.h + 0.005;
-  });
-  addGiftBox(pieces, 0, curY, -0.08, 0.68);
+    curY += beamH + 0.003;
 
-  // Glossy hot-pink front deck spheres + heavy cream marble wing pillars + back opaque striped-lid jars
-  [-1.44, -0.48, 0.48, 1.44].forEach((x) => addPinkSphere(pieces, x, 0, 0.92, 0.28, 0.85));
-  addMarblePillar(pieces, -2.18, 0, -1.08, 1.48, 0.25);
-  addMarblePillar(pieces, 2.18, 0, -1.08, 1.48, 0.25);
-  addOpaqueJar(pieces, -1.24, 0, -1.12, 'red', 0.29, 0.86);
-  addOpaqueJar(pieces, -0.42, 0, -1.12, 'blue', 0.29, 0.86);
-  addOpaqueJar(pieces, 0.42, 0, -1.12, 'yellow', 0.29, 0.86);
-  addOpaqueJar(pieces, 1.24, 0, -1.12, 'purple', 0.29, 0.86);
+    if (idx < floorColors.length - 1) {
+      // Twin small purple-gold end stops + 4 load-bearing glossy hot-pink spheres sandwiched directly beneath the next floor!
+      [-1.78, 1.78].forEach((ex) => {
+        pieces.push({
+          kind: 'crownCube',
+          x: ex,
+          y: curY + sphereR + 0.002,
+          z: 0,
+          w: 0.56,
+          h: sphereR * 2,
+          d: 0.82,
+          color: 'purpleGold',
+          hp: 2,
+          mass: 2.2,
+          sleepAtStart: true,
+        });
+      });
+      [-1.08, -0.36, 0.36, 1.08].forEach((sx) => {
+        pieces.push({
+          kind: 'pinkSphere',
+          x: sx,
+          y: curY + sphereR + 0.002,
+          z: 0,
+          radius: sphereR,
+          mass: 0.9,
+          sleepAtStart: true,
+        });
+      });
+      curY += sphereR * 2 + 0.003;
+    }
+  });
+
+  // Top reward crown + gift box
+  addGiftBox(pieces, 0, curY, 0, 0.68);
+  pieces[pieces.length - 1].sleepAtStart = true;
+  addOpaqueJar(pieces, -1.25, curY, 0, 'red', 0.25, 0.72);
+  pieces[pieces.length - 1].sleepAtStart = true;
+  addOpaqueJar(pieces, 1.25, curY, 0, 'purple', 0.25, 0.72);
+  pieces[pieces.length - 1].sleepAtStart = true;
 
   return {
     id: lv, mode: 'clear', balls: prof.isSuperHard ? 22 : 20,

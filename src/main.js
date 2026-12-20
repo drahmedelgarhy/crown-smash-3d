@@ -500,6 +500,7 @@ function startLevel(rawLevelNum, startBooster = null) {
   }
 
   showScreen('game');
+  showLevelLoadingSplash(levelNum);
   const eng = ensureEngine();
   requestAnimationFrame(() => {
     eng.handleResize();
@@ -509,6 +510,63 @@ function startLevel(rawLevelNum, startBooster = null) {
     }
     refreshBoosterBadges();
   });
+}
+
+const EGY_SPLASH_ROSTER = [
+  {
+    nameAr: 'الأسد الذهبي',
+    nameEn: 'PHARAOH LEO',
+    quoteAr: 'الأهرامات خط أحمر... أي حاجة تانية؟ كسّرها!',
+    quoteEn: 'Pyramids are off limits. Everything else? Smash!',
+    img: './assets/egy_loading_mascot.jpg',
+    bg: 'linear-gradient(180deg, #ffb824 0%, #f06d0c 100%)',
+  },
+  {
+    nameAr: 'شبل النيل',
+    nameEn: 'PRINCE CUB',
+    quoteAr: 'الحظ حلو... بس التصويب الصح أحلى!',
+    quoteEn: 'Luck is nice. Gravity is way funnier.',
+    img: './assets/icons/hero_young_pharaoh.png',
+    bg: 'linear-gradient(180deg, #2cb8ff 0%, #1465e0 100%)',
+  },
+  {
+    nameAr: 'حارس الكرنك',
+    nameEn: 'KARNAK GUARD',
+    quoteAr: 'الأعمدة الرخامية ما بتتكسرش... اسقطها من فوق الطاولة!',
+    quoteEn: 'Marble pillars do not shatter — push them off!',
+    img: './assets/egy_avatar.jpg',
+    bg: 'linear-gradient(180deg, #a83dff 0%, #5c12b8 100%)',
+  },
+  {
+    nameAr: 'فارس الواحة',
+    nameEn: 'OASIS CHAMPION',
+    quoteAr: 'طلقة في الـ TNT تختصر نص الدور!',
+    quoteEn: 'One clean TNT hit solves half the castle!',
+    img: './assets/egy_lobby_hero.jpg',
+    bg: 'linear-gradient(180deg, #22d66e 0%, #098f46 100%)',
+  },
+];
+
+let levelSplashTimer = null;
+function showLevelLoadingSplash(levelNum) {
+  const el = document.getElementById('level-loading-overlay');
+  if (!el || window.__skipLevelSplash) return;
+  const pick = EGY_SPLASH_ROSTER[Math.abs(levelNum) % EGY_SPLASH_ROSTER.length];
+  const isAr = (store.state.lang || 'ar') === 'ar';
+  const nameEl = document.getElementById('ls-char-name');
+  const imgEl = document.getElementById('ls-char-img');
+  const quoteEl = document.getElementById('ls-char-quote');
+  const bgEl = el.querySelector('.egy-ls-bg');
+  if (nameEl) nameEl.textContent = isAr ? pick.nameAr : pick.nameEn;
+  if (imgEl) imgEl.src = pick.img;
+  if (quoteEl) quoteEl.textContent = isAr ? pick.quoteAr : pick.quoteEn;
+  if (bgEl) bgEl.style.background = pick.bg;
+  el.classList.remove('hidden', 'fade-out');
+  if (levelSplashTimer) clearTimeout(levelSplashTimer);
+  levelSplashTimer = setTimeout(() => {
+    el.classList.add('fade-out');
+    setTimeout(() => el.classList.add('hidden'), 220);
+  }, 680);
 }
 
 // ==================== READABLE GAMEPLAY HUD & ADJUSTABLE POWER SYNC (CACHED ZERO-REFLOW DOM) ====================
@@ -554,6 +612,8 @@ function updatePowerHudUI(powerRatio) {
   const pct = Math.round((powerRatio || 0.78) * 100);
 
   if (hc.pctEl) hc.pctEl.textContent = `${pct}%`;
+  const togglePctEl = document.getElementById('power-toggle-pct');
+  if (togglePctEl) togglePctEl.textContent = `${pct}%`;
   if (hc.sliderEl && Number(hc.sliderEl.value) !== pct) hc.sliderEl.value = String(pct);
   if (hc.fillEl) {
     const norm = Math.max(0, Math.min(100, ((pct - 35) / 65) * 100));
@@ -2305,6 +2365,11 @@ function openLoseModal(res) {
     ? t('loseOneLeft')
     : t('loseManyLeft', { n: remaining });
   document.getElementById('btn-buy-extra-balls').classList.toggle('hidden', Boolean(isRelic));
+  const peekBtn = document.getElementById('btn-hold-see-table');
+  if (peekBtn) {
+    peekBtn.textContent = (store.state.lang || 'ar') === 'ar' ? 'اضغط مطوّلًا لرؤية الطاولة' : 'Hold to See the Table';
+  }
+  modalLose.classList.remove('peeking');
   modalLose.classList.remove('hidden');
 }
 
@@ -3908,6 +3973,30 @@ function bindUIEvents() {
     window.addEventListener('pointerup', () => {
       draggingPower = false;
     });
+  }
+
+  const powerToggleBtn = document.getElementById('btn-power-toggle');
+  const powerDockEl = document.getElementById('power-control-dock');
+  if (powerToggleBtn && powerDockEl) {
+    powerToggleBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      sound.playButton();
+      powerDockEl.classList.toggle('collapsed');
+    });
+  }
+
+  const holdPeekBtn = document.getElementById('btn-hold-see-table');
+  if (holdPeekBtn && modalLose) {
+    const startPeek = (e) => {
+      e.stopPropagation();
+      modalLose.classList.add('peeking');
+    };
+    const endPeek = () => modalLose.classList.remove('peeking');
+    holdPeekBtn.addEventListener('pointerdown', startPeek);
+    holdPeekBtn.addEventListener('pointerup', endPeek);
+    holdPeekBtn.addEventListener('pointerleave', endPeek);
+    holdPeekBtn.addEventListener('pointercancel', endPeek);
+    window.addEventListener('pointerup', endPeek);
   }
 
   document.getElementById('btn-win-next').addEventListener('click', () => {

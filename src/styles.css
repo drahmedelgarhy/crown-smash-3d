@@ -10749,6 +10749,206 @@ body, button, input, select, h1, h2, h3, h4, p, span, b, small {
   text-shadow: none !important;
 }
 
+/* ==================== V16 ULTRA-CLEAN MINIMALIST GAMEPLAY HUD ==================== */
+/* Keep sky & 3D structures completely open (inspired by video HUD minimalism!) */
+#screen-game .rs-game-topbar.egy-ve-topbar {
+  padding: 10px 12px 0 !important;
+  align-items: flex-start !important;
+}
+#screen-game .egy-hud-winged-wrap .egy-wing-svg,
+#screen-game #egysmash-hud-center .egy-hud-obj-row,
+#screen-game #egysmash-hud-center .egy-hud-prog-track,
+#screen-game #egysmash-hud-center .egy-hud-state-pill,
+#screen-game #hud-obj-breakdown {
+  display: none !important;
+}
+#screen-game #egysmash-hud-center.egy-hud-center-card.egy-winged-card {
+  padding: 5px 14px !important;
+  border-radius: 999px !important;
+  min-width: auto !important;
+  background: rgba(20, 118, 232, 0.86) !important;
+  border: 2px solid #ffe46e !important;
+  box-shadow: 0 3px 0 rgba(10, 56, 128, 0.45) !important;
+}
+#screen-game #egysmash-hud-center .egy-hud-top-row {
+  gap: 8px !important;
+  margin: 0 !important;
+}
+#screen-game #egysmash-hud-center .egy-hud-level {
+  font-size: 0.92rem !important;
+  line-height: 1.1 !important;
+}
+#screen-game #egysmash-hud-center .egy-hud-star {
+  font-size: 0.9rem !important;
+}
+
+/* Collapsible Power Gauge — sleek bottom-right corner pill by default so side tables stay 100% visible! */
+.egy-power-dock {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  right: 10px !important;
+  bottom: 92px !important;
+  top: auto !important;
+  transform: none !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  gap: 6px !important;
+  z-index: 24 !important;
+}
+.egy-power-toggle-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 7px 11px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #3ac4ff 0%, #1476e8 100%);
+  border: 2.5px solid #ffe46e;
+  color: #fffef5;
+  font-family: 'Fredoka', 'Baloo Bhaijaan 2', sans-serif;
+  font-weight: 700;
+  font-size: 0.82rem;
+  box-shadow: 0 4px 0 #0a4294, 0 6px 14px rgba(10, 66, 148, 0.35);
+  cursor: pointer;
+}
+.egy-power-toggle-pill:active { transform: translateY(2px); box-shadow: 0 2px 0 #0a4294; }
+.egy-power-drawer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 6px;
+  border-radius: 22px;
+  background: linear-gradient(180deg, rgba(46, 178, 255, 0.94) 0%, rgba(18, 108, 224, 0.94) 100%);
+  border: 2.5px solid #ffe46e;
+  box-shadow: 0 6px 18px rgba(8, 42, 102, 0.38);
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+.egy-power-dock.collapsed .egy-power-drawer {
+  display: none !important;
+}
+
+/* Lighter, airier bottom utility controls around the cannon */
+#screen-game .egy-bottom-controls {
+  padding: 6px 10px calc(8px + env(safe-area-inset-bottom, 0px)) !important;
+  background: linear-gradient(180deg, rgba(16, 86, 188, 0) 0%, rgba(12, 62, 148, 0.42) 100%) !important;
+}
+
+/* Hold-to-See-the-Table Peek Button on Defeat Modal */
+#modal-lose {
+  flex-direction: column !important;
+  gap: 14px !important;
+}
+.egy-hold-peek-btn {
+  margin-top: 0;
+  padding: 10px 24px;
+  border-radius: 999px;
+  background: rgba(255, 250, 240, 0.94);
+  border: 2.5px solid #ffe46e;
+  color: #4d2208;
+  font-weight: 800;
+  font-size: 0.95rem;
+  box-shadow: 0 4px 14px rgba(10, 42, 92, 0.4);
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  transition: transform 0.12s ease, opacity 0.18s ease;
+}
+#modal-lose.peeking {
+  background: transparent !important;
+  backdrop-filter: none !important;
+}
+#modal-lose.peeking .lose-card {
+  opacity: 0.04 !important;
+  pointer-events: none !important;
+  transition: opacity 0.14s ease !important;
+}
+#modal-lose.peeking .egy-hold-peek-btn {
+  opacity: 0.85;
+  transform: scale(0.96);
+}
+
+/* Original Egyptian Character Level Loading Splash Card */
+.egy-level-splash {
+  position: absolute;
+  inset: 0;
+  z-index: 95;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: opacity 0.22s ease;
+}
+.egy-level-splash.fade-out { opacity: 0; pointer-events: none; }
+.egy-ls-bg {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, #ffb824 0%, #f06d0c 100%);
+}
+.egy-ls-content {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 28px 24px;
+  text-align: center;
+  max-width: 340px;
+}
+.egy-ls-name {
+  font-size: 2rem;
+  font-weight: 800;
+  color: #ffffff;
+  text-shadow: 0 4px 0 rgba(56, 20, 0, 0.48), 0 8px 20px rgba(0,0,0,0.28);
+  letter-spacing: 0.5px;
+}
+.egy-ls-portrait-wrap {
+  width: 210px;
+  height: 210px;
+  border-radius: 36px;
+  padding: 6px;
+  background: linear-gradient(180deg, #fff5c4 0%, #ffd038 100%);
+  box-shadow: 0 12px 32px rgba(42, 16, 0, 0.35);
+  overflow: hidden;
+}
+.egy-ls-portrait {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 30px;
+  background: #fffaf0;
+}
+.egy-ls-quote {
+  margin: 0;
+  font-size: 1.08rem;
+  font-weight: 700;
+  line-height: 1.45;
+  color: #fffef5;
+  text-shadow: 0 2px 6px rgba(32, 10, 0, 0.45);
+}
+.egy-ls-bar {
+  width: 190px;
+  height: 12px;
+  border-radius: 999px;
+  background: rgba(255,255,255,0.34);
+  border: 2px solid #fff8d4;
+  overflow: hidden;
+}
+.egy-ls-bar span {
+  display: block;
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, #ffe86b 0%, #58ef43 100%);
+  transform-origin: left center;
+  animation: egyLsLoad 0.65s ease-out forwards;
+}
+@keyframes egyLsLoad {
+  from { transform: scaleX(0.15); }
+  to { transform: scaleX(1); }
+}
+
 
 
 

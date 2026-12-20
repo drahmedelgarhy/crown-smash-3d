@@ -1579,6 +1579,14 @@ export class GameEngine {
       mass = p.mass || 3.2;
       colorHex = 0xff2a9d;
       hp = 99;
+    } else if (p.kind === 'woodLog') {
+      const r = p.radius || 0.23;
+      const h = p.height || 0.78;
+      mesh = this.assets.createWoodLogMesh(r, h);
+      shape = new CANNON.Cylinder(r, r, h, 14);
+      mass = p.mass || 2.8;
+      colorHex = 0xe87b1a;
+      hp = p.hp !== undefined ? p.hp : 2;
     } else if (p.kind === 'iceBlock') {
       mesh = this.assets.createIceBlockMesh(p.w, p.h, p.d);
       shape = new CANNON.Box(new CANNON.Vec3(p.w / 2, p.h / 2, p.d / 2));
@@ -3670,7 +3678,11 @@ export class GameEngine {
 
       if (!t.cleared) {
         if (t.body.position.y < CLEAR_FALL_Y) {
-          this._markTargetCleared(t, new THREE.Vector3(t.body.position.x, -1.5, t.body.position.z));
+          const dropPos = new THREE.Vector3(t.body.position.x, -1.5, t.body.position.z);
+          if (this.particles && typeof this.particles.burstWaterSplash === 'function') {
+            this.particles.burstWaterSplash(dropPos, 0.95);
+          }
+          this._markTargetCleared(t, dropPos);
         } else if (!isSleeping) {
           const linSq = t.body.velocity.lengthSquared();
           const angSq = t.body.angularVelocity.lengthSquared();

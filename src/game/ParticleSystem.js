@@ -485,6 +485,39 @@ export class ParticleSystem {
     );
   }
 
+  burstWaterSplash(pos, scale = 1.0) {
+    const p = { x: pos.x, y: pos.y, z: pos.z };
+    this.spawnRing(p, 0xe8fbff, 0.28 * scale, 1.9 * scale, 0.34);
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + Math.random() * 0.4;
+      const spd = (1.1 + Math.random() * 1.9) * scale;
+      const slot = this._acquireMeshSlot(true);
+      if (!slot.active) {
+        slot.active = true;
+        this.particles.push(slot);
+      }
+      slot.mat.color.setHex(i % 2 === 0 ? 0xffffff : 0x6ce8ff);
+      slot.mesh.scale.setScalar((0.55 + Math.random() * 0.45) * scale);
+      slot.mesh.position.set(p.x, p.y + 0.08, p.z);
+      slot.mesh.visible = true;
+      slot.vel.set(Math.cos(a) * spd, (3.2 + Math.random() * 2.4) * scale, Math.sin(a) * spd * 0.7);
+      slot.rotVel.set(6, 8, 6);
+      slot.gravity = -18;
+      slot.life = 0.42 + Math.random() * 0.16;
+      slot.maxLife = 0.58;
+    }
+    this.spawnSprite(
+      this.fireTex,
+      p,
+      new THREE.Vector3(0, 1.8 * scale, 0),
+      0.55 * scale,
+      1.45 * scale,
+      0.26,
+      0xdffbff,
+      0.78
+    );
+  }
+
   spawnTrailSpark(pos, colorHex = 0xffe46b, size = 0.14) {
     this.spawnSprite(
       this.sparkTex,
