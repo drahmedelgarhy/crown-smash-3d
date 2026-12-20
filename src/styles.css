@@ -10784,10 +10784,616 @@ html[dir="rtl"] .egy-cta-arrow {
 
 .prelevel-world-line,
 .prelevel-booster-section > *:first-child {
-  color: #ffe885 !important;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45) !important;
+  color: #6b300c !important;
+  text-shadow: none !important;
 }
 
+/* ============================================================================
+   EGYSMASH AAA STUDIO ART DIRECTION — TRUE MATCH TO APPROVED CONCEPTS
+   (image.png + image_2.png + image_3.png + image_4.png + ref_contact_sheet)
+   ============================================================================ */
 
+/* 0. Bright Sunlit Desktop Outer Frame (replaces dark navy letterbox!) */
+html, body {
+  background: radial-gradient(circle at 50% 20%, #39b5ff 0%, #1476d6 55%, #0a4696 100%) !important;
+}
 
+/* 1. Language-Aware Bespoke Transparent 3D Beveled Golden Logos (Zero CSS shadow glitches!) */
+html[dir="rtl"] .egy-logo-img-ar { display: block !important; }
+html[dir="rtl"] .egy-logo-img-en { display: none !important; }
+html[dir="ltr"] .egy-logo-img-en { display: block !important; }
+html[dir="ltr"] .egy-logo-img-ar { display: none !important; }
+
+.egy-candy-logo-wrap {
+  top: calc(env(safe-area-inset-top, 4px) + 52px) !important;
+  left: 50% !important;
+  transform: translateX(-50%) !important;
+  width: 100% !important;
+  display: flex !important;
+  justify-content: center !important;
+  align-items: center !important;
+  pointer-events: none !important;
+  z-index: 12 !important;
+}
+
+.egy-candy-logo-img.egy-logo-img-ar {
+  width: min(172px, 44vw) !important;
+  height: auto !important;
+  object-fit: contain !important;
+  filter: drop-shadow(0 6px 14px rgba(56, 22, 0, 0.36)) !important;
+  animation: egyLogoFloat 3.6s ease-in-out infinite !important;
+}
+
+.egy-candy-logo-img.egy-logo-img-en {
+  width: min(268px, 68vw) !important;
+  height: auto !important;
+  object-fit: contain !important;
+  margin-top: 6px !important;
+  filter: drop-shadow(0 6px 14px rgba(56, 22, 0, 0.36)) !important;
+  animation: egyLogoFloat 3.6s ease-in-out infinite !important;
+}
+
+@keyframes egyLogoFloat {
+  0%, 100% { transform: translateY(0px) scale(1); }
+  50% { transform: translateY(-3px) scale(1.015); }
+}
+
+/* 2. Sunlit Splash Screen (Replaces dark nighttime Christmas tree!) */
+.egy-sunlit-splash-scrim {
+  background: linear-gradient(180deg, rgba(16, 118, 214, 0.14) 0%, rgba(255, 240, 200, 0.04) 45%, rgba(62, 24, 6, 0.44) 100%) !important;
+}
+
+#screen-loading .splash-logo-img.egy-logo-img-ar {
+  width: min(250px, 66vw) !important;
+  height: auto !important;
+  filter: drop-shadow(0 10px 22px rgba(48, 18, 0, 0.42)) !important;
+}
+
+#screen-loading .splash-logo-img.egy-logo-img-en {
+  width: min(310px, 80vw) !important;
+  height: auto !important;
+  filter: drop-shadow(0 10px 22px rgba(48, 18, 0, 0.42)) !important;
+}
+
+.egy-splash-bar-track {
+  width: min(240px, 68vw);
+  height: 16px;
+  border-radius: 999px;
+  background: rgba(52, 22, 8, 0.65);
+  border: 2.5px solid #ffd85e;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35), inset 0 2px 4px rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+  margin: 0 auto 8px;
+}
+
+.egy-splash-bar-fill {
+  height: 100%;
+  width: 25%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #32e83c 0%, #98ff45 55%, #ffd945 100%);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.65);
+  transition: width 0.25s ease;
+}
+
+.egy-sunlit-loading-txt {
+  color: #fff8df !important;
+  font-family: var(--font-display) !important;
+  font-size: 1.05rem !important;
+  text-shadow: 0 2px 6px rgba(62, 24, 4, 0.85) !important;
+  -webkit-text-stroke: 0 !important;
+}
+
+/* 3. Sculpted Carved Egyptian Sandstone Play Plaque + Juicy Emerald CTA (Exact image_4.png Right!) */
+.egy-candy-play-area {
+  bottom: calc(92px + env(safe-area-inset-bottom, 0px)) !important;
+  width: min(296px, 82vw) !important;
+}
+
+.egy-stone-play-card.rs-play-btn {
+  width: 100% !important;
+  padding: 12px 18px 14px !important;
+  border-radius: 26px !important;
+  background:
+    radial-gradient(circle at 50% 0%, rgba(255, 252, 240, 0.7) 0%, transparent 55%),
+    linear-gradient(180deg, #faeccb 0%, #ebd29f 62%, #d8b578 100%) !important;
+  border: 3.5px solid #c98f3a !important;
+  box-shadow:
+    inset 0 3px 0 #fffdf4,
+    inset 0 -4px 0 #b88034,
+    inset 0 0 0 5px rgba(209, 154, 68, 0.28),
+    0 7px 0 #8a5214,
+    0 16px 28px rgba(42, 18, 4, 0.36) !important;
+  gap: 8px !important;
+}
+
+.egy-stone-play-card .egy-play-label {
+  font-family: var(--font-display) !important;
+  font-size: clamp(1.52rem, 6.4vw, 1.88rem) !important;
+  font-weight: 800 !important;
+  color: #6b350b !important;
+  -webkit-text-stroke: 0 !important;
+  paint-order: normal !important;
+  text-shadow: 0 2px 0 rgba(255, 250, 232, 0.92), 0 -1px 0 rgba(88, 38, 6, 0.25) !important;
+  letter-spacing: 0.01em !important;
+}
+
+.egy-candy-emerald-cta,
+.egy-candy-emerald-cta.rs-play-inner {
+  min-height: 54px !important;
+  padding: 8px 26px !important;
+  border-radius: 999px !important;
+  border: 3px solid #ffe46b !important;
+  background: linear-gradient(180deg, #72f542 0%, #26c924 52%, #119418 100%) !important;
+  box-shadow:
+    inset 0 4px 0 rgba(255, 255, 255, 0.58),
+    inset 0 -4px 0 #0a6b10,
+    0 5px 0 #08500c,
+    0 10px 18px rgba(10, 62, 12, 0.32) !important;
+}
+
+.egy-cta-word {
+  color: #ffffff !important;
+  -webkit-text-stroke: 0 !important;
+  text-shadow: 0 2.5px 0 #0a580e, 0 0 12px rgba(255, 255, 255, 0.28) !important;
+  font-size: clamp(1.42rem, 6vw, 1.72rem) !important;
+}
+
+/* 4. TRUE Sculpted Curved-Dome Velvet-Ruby & Gold Arch 5-Tab Bottom Navigation (Exact image.png!) */
+.egy-bottom-nav.rs-bottom-nav,
+#city-bottom-nav {
+  height: calc(78px + env(safe-area-inset-bottom, 0px)) !important;
+  border-top: 4px solid #f7c948 !important;
+  background: linear-gradient(180deg, #a61e59 0%, #7d1140 55%, #5c0a2d 100%) !important;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 235, 165, 0.45),
+    0 -3px 0 #945c0c,
+    0 -8px 22px rgba(38, 4, 18, 0.42) !important;
+}
+
+.egy-bottom-nav .nav-tab,
+#city-bottom-nav .city-nav-item {
+  position: relative !important;
+  border-radius: 0 !important;
+  border-inline-end: 1px solid rgba(255, 210, 120, 0.14) !important;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+.egy-bottom-nav .nav-tab:last-child,
+#city-bottom-nav .city-nav-item:last-child {
+  border-inline-end: none !important;
+}
+
+/* Smooth Sculpted Curved Golden Dome Arch over Active Tab (matching image.png!) */
+.egy-bottom-nav .nav-tab.active,
+#city-bottom-nav .city-nav-item.active {
+  margin-top: -20px !important;
+  height: calc(100% + 20px) !important;
+  padding-top: 8px !important;
+  border-radius: 50% 50% 0 0 / 24px 24px 0 0 !important;
+  border: 3.5px solid #f7c948 !important;
+  border-bottom: none !important;
+  background: radial-gradient(circle at 50% 24%, #e2387d 0%, #b01d5a 58%, #7a0e3d 100%) !important;
+  box-shadow:
+    inset 0 3px 0 rgba(255, 240, 178, 0.55),
+    0 -5px 16px rgba(247, 201, 72, 0.32),
+    0 0 20px rgba(226, 56, 125, 0.35) !important;
+  z-index: 4 !important;
+}
+
+.egy-bottom-nav .egy-nav-3d-ico,
+#city-bottom-nav .city-nav-ico {
+  width: 40px !important;
+  height: 40px !important;
+  filter: drop-shadow(0 3px 5px rgba(32, 4, 16, 0.48)) !important;
+}
+
+.egy-bottom-nav .nav-tab.active .egy-nav-3d-ico,
+#city-bottom-nav .city-nav-item.active .city-nav-ico {
+  width: 50px !important;
+  height: 50px !important;
+  transform: translateY(-2px) !important;
+}
+
+.egy-bottom-nav .nav-lbl,
+#city-bottom-nav .city-nav-lbl {
+  font-family: var(--font-display) !important;
+  font-size: 0.78rem !important;
+  font-weight: 800 !important;
+  color: #ffefc4 !important;
+  text-shadow: 0 2px 3px rgba(42, 4, 18, 0.9) !important;
+}
+
+.egy-bottom-nav .nav-tab.active .nav-lbl,
+#city-bottom-nav .city-nav-item.active .city-nav-lbl {
+  font-size: 0.84rem !important;
+  color: #ffffff !important;
+}
+
+/* 5. COHESIVE VELVET-RUBY & CREAMY-IVORY MODALS & PANELS (ZERO UGLY DARK NAVY BLUE!) */
+.welcome-card,
+.prelevel-card,
+.modal-card,
+.modal-box,
+.egy-modal-sheet,
+.result-card,
+#modal-prelevel .modal-card,
+#modal-welcome .welcome-card,
+#modal-missions .modal-card,
+#modal-daily .modal-card,
+#modal-settings .modal-card,
+#modal-profile .modal-card,
+#modal-boatrace .modal-card,
+#modal-towertrap .modal-card,
+#modal-streakwheel .modal-card,
+#modal-win .modal-card,
+#modal-lose .modal-card,
+#modal-char-upgrade .modal-card,
+#modal-cannon-upgrade .modal-card,
+#modal-balls .modal-card,
+#modal-season-pass .modal-card,
+#modal-city-building .modal-card {
+  background: linear-gradient(180deg, #b8215f 0%, #871243 52%, #630a2f 100%) !important;
+  border: 3.5px solid #f7c948 !important;
+  border-radius: 28px !important;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 232, 168, 0.5),
+    0 10px 0 #4a0622,
+    0 22px 44px rgba(24, 3, 12, 0.56) !important;
+  color: #fff6e0 !important;
+}
+
+/* Inner Creamy-Ivory Parchment Cards inside Velvet-Ruby Modals (Exact ref_contact_sheet Level 309 / Shop aesthetic!) */
+.prelevel-body,
+.welcome-rewards-row,
+.settings-lang-block,
+.settings-toggles,
+.mission-card,
+.egy-mission-card,
+.daily-grid-card,
+.shop-card,
+.egy-store-card,
+.bundle-card,
+.rs-shop-card,
+.upgrade-track-card,
+.ball-card,
+.char-skin-card,
+.season-tier-row,
+.tower-floor-card,
+.result-stats-box {
+  background: linear-gradient(180deg, #fffaf0 0%, #f5e4c2 100%) !important;
+  border: 2.5px solid #dfb059 !important;
+  border-radius: 20px !important;
+  color: #5a290a !important;
+  box-shadow: inset 0 2px 0 #ffffff, 0 4px 0 rgba(92, 22, 48, 0.35) !important;
+}
+
+.prelevel-body {
+  padding: 14px 12px !important;
+  margin-top: 8px !important;
+}
+
+.prelevel-body *,
+.mission-card *,
+.egy-mission-card *,
+.shop-card *,
+.egy-store-card *,
+.bundle-card *,
+.rs-shop-card *,
+.upgrade-track-card *,
+.ball-card *,
+.char-skin-card *,
+.result-stats-box * {
+  text-shadow: none !important;
+}
+
+.prelevel-body .btn-glossy-green,
+.welcome-card .btn-glossy-green,
+.modal-card .btn-glossy-green,
+.egy-claim-btn,
+.btn-prelevel-play {
+  background: linear-gradient(180deg, #70f241 0%, #24c421 55%, #119118 100%) !important;
+  border: 2.5px solid #ffe46b !important;
+  color: #ffffff !important;
+  text-shadow: 0 2px 0 #0a570e !important;
+  box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.55), 0 4px 0 #09520d !important;
+  border-radius: 999px !important;
+}
+
+.welcome-logo-img {
+  width: min(210px, 56vw) !important;
+  height: auto !important;
+  margin: -18px auto 4px !important;
+  filter: drop-shadow(0 6px 12px rgba(42, 6, 20, 0.45)) !important;
+}
+
+.welcome-rewards-row {
+  padding: 12px !important;
+}
+
+.welcome-rewards-row .reward-tile,
+.welcome-boosters-row .reward-tile {
+  background: linear-gradient(180deg, #fffdf6 0%, #f5e3be 100%) !important;
+  border: 2px solid #e0a845 !important;
+  color: #5c290a !important;
+}
+
+/* Velvet-Ruby & Cream Full-Tab Panels (Rewards/Store, Tournaments, Collection) */
+#panel-shop,
+#panel-leaderboard,
+#panel-team,
+#panel-levels {
+  background: linear-gradient(180deg, #9c1a52 0%, #6b0c36 100%) !important;
+}
+
+.egy-panel-topbar {
+  background: linear-gradient(180deg, #b82361 0%, #821040 100%) !important;
+  border-bottom: 3px solid #f7c948 !important;
+}
+
+/* 6. ULTRA-CLEAN SUNLIT GAMEPLAY HUD (Exact image_2.png + image_3.png + image_4.png!) */
+.egy-hud-top-bar {
+  padding: calc(env(safe-area-inset-top, 6px) + 6px) 12px 0 !important;
+  align-items: flex-start !important;
+}
+
+/* Compact whisper-clean center target chip (no bulky wings or 3-row box covering the sky!) */
+#egysmash-hud-center.egy-hud-center-card.egy-winged-card {
+  padding: 5px 14px !important;
+  border-radius: 999px !important;
+  min-width: 0 !important;
+  max-width: 178px !important;
+  background: linear-gradient(180deg, rgba(255, 250, 236, 0.94) 0%, rgba(244, 224, 182, 0.94) 100%) !important;
+  border: 2.5px solid #e5a93c !important;
+  box-shadow: inset 0 2px 0 #ffffff, 0 4px 0 rgba(128, 66, 12, 0.55), 0 6px 14px rgba(0, 0, 0, 0.2) !important;
+}
+
+#egysmash-hud-center::before,
+#egysmash-hud-center::after,
+#egysmash-hud-center .egy-state-banner,
+#egysmash-hud-center .egy-obj-bar-track,
+#egysmash-hud-center .egy-obj-lbl {
+  display: none !important;
+}
+
+#egysmash-hud-center .egy-hud-lvl-row {
+  gap: 6px !important;
+  margin-bottom: 0 !important;
+  justify-content: center !important;
+}
+
+#egysmash-hud-center .egy-obj-row {
+  justify-content: center !important;
+  margin: 0 !important;
+  font-size: 0.78rem !important;
+}
+
+#hud-objectives-strip {
+  display: none !important;
+}
+
+/* Whisper-slim right power gauge (never covers the 3D tower!) */
+.egy-power-dock {
+  right: 6px !important;
+  left: auto !important;
+  top: 52% !important;
+  width: 30px !important;
+  padding: 5px 3px !important;
+  gap: 3px !important;
+  border-radius: 16px !important;
+  background: rgba(255, 250, 238, 0.72) !important;
+  border: 2px solid rgba(226, 168, 56, 0.85) !important;
+  box-shadow: 0 4px 12px rgba(42, 18, 4, 0.18) !important;
+  backdrop-filter: blur(4px) !important;
+}
+
+.egy-power-hdr,
+.egy-power-tag {
+  display: none !important;
+}
+
+.egy-power-pct {
+  font-size: 0.62rem !important;
+  font-weight: 800 !important;
+  color: #6b300a !important;
+}
+
+.egy-power-step {
+  width: 22px !important;
+  height: 22px !important;
+  font-size: 0.82rem !important;
+}
+
+.egy-power-track-wrap {
+  height: 68px !important;
+  width: 10px !important;
+}
+
+/* Open, Airy Bottom Boosters Flanking the Royal Cannon (ZERO dark bottom bar! Exact image_2 / image_3 / ref_contact_sheet!) */
+.egy-bottom-controls {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  padding: 0 12px calc(env(safe-area-inset-bottom, 6px) + 10px) !important;
+  display: flex !important;
+  align-items: flex-end !important;
+  justify-content: space-between !important;
+  pointer-events: none !important;
+}
+
+.egy-bottom-controls > * {
+  pointer-events: auto !important;
+}
+
+/* Hide clunky square character/cannon labels in active gameplay, leaving compact round golden utility orbs on left edge! */
+.egy-bc-group {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 6px !important;
+  align-items: center !important;
+}
+
+.egy-util-btn {
+  width: 44px !important;
+  height: 44px !important;
+  min-width: 44px !important;
+  padding: 3px !important;
+  border-radius: 50% !important;
+  background: radial-gradient(circle at 35% 25%, #ffe680 0%, #f0a818 65%, #b86c04 100%) !important;
+  border: 2.5px solid #fff4b8 !important;
+  box-shadow: 0 4px 0 #7a4200, 0 8px 14px rgba(0, 0, 0, 0.3) !important;
+}
+
+.egy-util-btn .egy-util-lbl,
+.egy-util-btn .egy-util-up {
+  display: none !important;
+}
+
+.egy-util-btn .egy-util-orb {
+  width: 34px !important;
+  height: 34px !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+/* Keep the 4 glossy golden round booster orbs cleanly tucked along left/right edges flanking the center Royal Cannon */
+.egy-bc-boosters {
+  position: fixed !important;
+  left: 10px !important;
+  right: 10px !important;
+  bottom: calc(env(safe-area-inset-bottom, 6px) + 64px) !important;
+  display: flex !important;
+  justify-content: space-between !important;
+  align-items: flex-end !important;
+  pointer-events: none !important;
+  z-index: 25 !important;
+}
+
+.egy-bc-boosters .booster-btn {
+  pointer-events: auto !important;
+  width: 52px !important;
+  height: 52px !important;
+  border-radius: 50% !important;
+  background: radial-gradient(circle at 35% 24%, #fff099 0%, #f7b51c 58%, #c97208 100%) !important;
+  border: 3px solid #fff7c7 !important;
+  box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.72), 0 5px 0 #8a4902, 0 10px 18px rgba(0, 0, 0, 0.34) !important;
+}
+
+.egy-bc-boosters .booster-star { position: relative; }
+.egy-bc-boosters .booster-infinity { margin-inline-end: auto; margin-inline-start: 6px; }
+.egy-bc-boosters .booster-mega { margin-inline-start: auto; margin-inline-end: 6px; }
+
+/* Right-bottom round golden Ball Selector orb balancing the left utility orb */
+.egy-ball-selector-btn {
+  width: 48px !important;
+  height: 48px !important;
+  min-width: 48px !important;
+  padding: 3px !important;
+  border-radius: 50% !important;
+  background: radial-gradient(circle at 35% 25%, #ffe680 0%, #f0a818 65%, #b86c04 100%) !important;
+  border: 2.5px solid #fff4b8 !important;
+  box-shadow: 0 4px 0 #7a4200, 0 8px 14px rgba(0, 0, 0, 0.32) !important;
+}
+
+.egy-ball-selector-btn .egy-ball-sel-lbl {
+  display: none !important;
+}
+
+.egy-ball-selector-btn .egy-ball-sel-ring {
+  width: 38px !important;
+  height: 38px !important;
+  border: none !important;
+  background: transparent !important;
+}
+
+/* Compact 360px phone safety */
+@media (max-width: 380px) {
+  .egy-candy-logo-img.egy-logo-img-ar { width: 152px !important; }
+  .egy-candy-logo-img.egy-logo-img-en { width: 236px !important; }
+  .egy-bc-boosters .booster-btn { width: 46px !important; height: 46px !important; }
+}
+
+/* ==================== FINAL PIXEL-PERFECT POLISH (RTL CENTERING + SEAMLESS RUBY HEADERS + CLEAN SKY HUD) ==================== */
+/* 1. Mathematical dead-center alignment in BOTH RTL Arabic & LTR English */
+.egy-candy-logo-wrap {
+  left: 0 !important;
+  right: 0 !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+  transform: none !important;
+}
+
+.egy-candy-play-area {
+  left: 0 !important;
+  right: 0 !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+  transform: none !important;
+}
+
+/* 2. Stack Splash progress bar & loading label vertically centered */
+.rs-splash-bottom {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px !important;
+}
+
+/* 3. Seamless Velvet-Ruby Arch Header on Pre-Level Modal (zero blue strip!) */
+.prelevel-arch-header,
+.modal-header,
+.egy-modal-header {
+  background: linear-gradient(180deg, #cc266a 0%, #94144a 100%) !important;
+  border-bottom: 2.5px solid rgba(247, 201, 72, 0.72) !important;
+  border-radius: 24px 24px 0 0 !important;
+}
+
+.prelevel-title {
+  color: #ffe885 !important;
+  text-shadow: 0 2.5px 0 #590a2b !important;
+  -webkit-text-stroke: 0 !important;
+}
+
+/* 4. Ultra-Clean Open-Sky Gameplay Top HUD (Exact image_2.png, image_3.png, image_4.png!) */
+.egy-wing-svg,
+#hud-state-pill,
+.egy-hud-prog-track,
+#hud-obj-breakdown {
+  display: none !important;
+}
+
+.egy-hud-winged-wrap {
+  margin-inline: auto !important;
+}
+
+#egysmash-hud-center.egy-hud-center-card.egy-winged-card {
+  max-width: 240px !important;
+  padding: 6px 14px !important;
+  border-radius: 999px !important;
+  display: inline-flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px !important;
+  white-space: nowrap !important;
+}
+
+#egysmash-hud-center .egy-obj-count,
+#egysmash-hud-center .egy-hud-level {
+  white-space: nowrap !important;
+}
+
+#egysmash-hud-center .egy-hud-top-row,
+#egysmash-hud-center .egy-hud-obj-row {
+  margin: 0 !important;
+  padding: 0 !important;
+  gap: 4px !important;
+}
+
+#egysmash-hud-center .egy-hud-stars {
+  font-size: 0.72rem !important;
+}
 

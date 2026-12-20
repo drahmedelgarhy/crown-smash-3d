@@ -1021,15 +1021,15 @@ export function getLevelConfig(rawLevelNum) {
   const wide = stageWidth >= 6.4;
 
   if (arch === 'rainbowJarLagoonTower') {
-    // Iconic Swirling Rainbow Glass Potion Jar Tower over Turquoise Alexandria Lagoon!
+    // Iconic Swirling Rainbow Glass Potion Jar Tower over Turquoise Alexandria Lagoon (image_3.png)!
     forcedEnvId = 'nile_kingdom';
     forcedBg = './assets/bg_alexandria_lagoon.jpg';
     tables = [{ x: 0, y: 0, z: 0, width: 4.5, depth: 2.35, doubleDeck: false, tableTheme: 'purple' }];
     const cols = 6;
-    const rows = isHard ? 7 : 6;
-    const sp = 0.68;
+    const rows = 7;
+    const sp = 0.67;
     const sx = -((cols - 1) * sp) / 2;
-    const jarH = 0.72;
+    const jarH = 0.66;
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
         const x = sx + c * sp;
@@ -1046,20 +1046,20 @@ export function getLevelConfig(rawLevelNum) {
         });
       }
     }
-    // Hidden golden gift core behind the center base for explosive chain satisfaction
+    // Hidden TNT core behind the center base for explosive rainbow chain shatter!
     pieces.push({ kind: 'tnt', x: 0, y: 0.44, z: -0.68, radius: 0.36, height: 0.84 });
   } else if (arch === 'glacialCrystalFortress') {
-    // Symmetrical Glacial Sapphire Crystal & Carved Sandstone Fortress over Emerald Nile Valley!
+    // Symmetrical Glacial Sapphire Crystal & Carved Sandstone Fortress over Emerald Nile Valley (image_2.png)!
     forcedEnvId = 'crystal_palace';
     forcedBg = './assets/bg_nile_crystal_valley.jpg';
     tables = [{ x: 0, y: 0, z: 0, width: 5.8, depth: 2.35, doubleDeck: true, tableTheme: 'purple' }];
-    // Base ring of glowing icy-cyan crystal blocks
+    // Base ring of glowing icy-cyan crystal blocks + warm carved sandstone turrets
     [-2.25, -1.5, 1.5, 2.25].forEach((x) => {
       addIceBlock(pieces, x, 0, 0.25, 0.72, 0.68, 0.7);
-      addCobaltStone(pieces, x, 0.69, 0.25, 0.72, 0.72, 0.7, 2);
+      pieces.push({ kind: 'woodBeam', x, y: 0.69 + 0.36, z: 0.25, w: 0.72, h: 0.72, d: 0.7, hp: 1 });
       addIceBlock(pieces, x, 1.42, 0.25, 0.72, 0.68, 0.7);
     });
-    // Tall central royal-indigo columns flanking central archway
+    // Tall central royal-purple columns flanking central sandstone archway
     addDominoBeam(pieces, -0.78, 0, 0, 0.66, 2.08, 0.68, 'purple');
     addDominoBeam(pieces, 0.78, 0, 0, 0.66, 2.08, 0.68, 'purple');
     pieces.push({ kind: 'lintel', x: 0, y: 2.09 + 0.18, z: 0, w: 2.45, h: 0.36, d: 0.78 });
@@ -1070,7 +1070,7 @@ export function getLevelConfig(rawLevelNum) {
     pieces.push({ kind: 'crystalPrism', x: 1.88, y: 2.62, z: 0.25, radius: 0.32, height: 0.96 });
     addGiftBox(pieces, 0, 0, -0.1, 0.74);
   } else if (arch === 'twinOasisPotionTemple') {
-    // Twin Sunlit Purple-and-Gold Temple Pedestals with Lotus Columns & Glowing Potion Jar Pyramid!
+    // Twin Sunlit Purple-and-Gold Temple Pedestals with Lotus Columns, Carved Ankh Blocks & Glowing Potion Jar Pyramid (image_4.png)!
     forcedEnvId = 'giza_courtyard';
     forcedBg = './assets/bg_oasis_temples.jpg';
     const shift = 1.65;
@@ -1079,11 +1079,11 @@ export function getLevelConfig(rawLevelNum) {
       { x: shift, y: 0, z: 0, width: 2.55, depth: 2.2, doubleDeck: false, tableTheme: 'purple' },
     ];
     [-shift, shift].forEach((tx) => {
-      // Lower fluted limestone lotus pillars + purple embossed blocks
+      // Lower fluted limestone lotus pillars + royal purple Ankh carved temple blocks
       pieces.push({ kind: 'pillar', x: tx - 0.78, y: 0.76, z: 0, radius: 0.28, height: 1.5 });
       pieces.push({ kind: 'pillar', x: tx + 0.78, y: 0.76, z: 0, radius: 0.28, height: 1.5 });
-      addCrownCube(pieces, tx, 0, 0, 0.72, 0.72, 0.7, 'purple', 1);
-      addCrownCube(pieces, tx, 0.73, 0, 0.72, 0.72, 0.7, 'purple', 1);
+      pieces.push({ kind: 'pharaohStone', x: tx, y: 0.36, z: 0, w: 0.72, h: 0.72, d: 0.7, hp: 1 });
+      pieces.push({ kind: 'pharaohStone', x: tx, y: 1.09, z: 0, w: 0.72, h: 0.72, d: 0.7, hp: 1 });
       pieces.push({ kind: 'lintel', x: tx, y: 1.52 + 0.18, z: 0, w: 2.28, h: 0.36, d: 0.78 });
       // Upper glowing tangerine, ruby & sunshine glass potion jars!
       [-0.68, 0, 0.68].forEach((ox, i) => {

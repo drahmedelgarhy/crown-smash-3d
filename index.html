@@ -37,15 +37,16 @@
 
       <!-- ==================== 1. EGYSMASH SPLASH / LOADING SCREEN ==================== -->
       <section id="screen-loading" class="screen active">
-        <img src="./assets/egy_loading_mascot.jpg" alt="EGY SMASH Royal Cubs" class="full-bg-img" />
-        <div class="splash-scrim"></div>
+        <img src="./assets/egy_lobby_sunlit.jpg" alt="EGY SMASH Sunlit Palace" class="full-bg-img" />
+        <div class="splash-scrim egy-sunlit-splash-scrim"></div>
         <div class="loading-overlay rs-splash-overlay">
           <div class="loading-logo-wrap rs-splash-logo-wrap">
-            <img src="./assets/egy_logo.png" alt="EGY SMASH" class="splash-logo-img rs-logo-badge" />
+            <img src="./assets/logo_egysmash_ar.png" alt="إيجي سماش" class="splash-logo-img egy-logo-img-ar" />
+            <img src="./assets/logo_egysmash_en.png" alt="EGYSMASH" class="splash-logo-img egy-logo-img-en" />
           </div>
           <div class="rs-splash-bottom">
-            <div class="hidden"><div id="loading-bar-fill"></div></div>
-            <div class="rs-loading-text" id="loading-status" data-i18n="loadingStatus">جارٍ التحميل...</div>
+            <div class="egy-splash-bar-track"><div id="loading-bar-fill" class="egy-splash-bar-fill"></div></div>
+            <div class="rs-loading-text egy-sunlit-loading-txt" id="loading-status" data-i18n="loadingStatus">جارٍ التحميل...</div>
           </div>
         </div>
       </section>
@@ -91,9 +92,11 @@
           </button>
         </header>
 
-        <!-- Sunlit Beveled 3D Cartoon Game Logo in Open Sky -->
+        <!-- Bespoke 3D Beveled Golden Title Logo Floating Cleanly in Open Sunlit Sky -->
         <div class="egy-candy-logo-wrap" aria-hidden="true">
-          <div class="egy-candy-logo" id="lobby-hero-logo" data-i18n="gameTitle">إيجي سماش</div>
+          <img src="./assets/logo_egysmash_ar.png" alt="إيجي سماش" class="egy-candy-logo-img egy-logo-img-ar" />
+          <img src="./assets/logo_egysmash_en.png" alt="EGYSMASH" class="egy-candy-logo-img egy-logo-img-en" />
+          <span class="hidden" id="lobby-hero-logo" data-i18n="gameTitle">إيجي سماش</span>
         </div>
 
         <!-- Left Floating Activity Medallions (Clean, airy orbs keeping Palace & Lion unobstructed) -->
@@ -120,6 +123,13 @@
             </span>
             <span class="eb-tag rs-eb-tag egy-eb-tag purple-tag" data-i18n="towerTrapTag">برج الفراعنة</span>
             <span class="notif-dot hidden" id="dot-towertrap">!</span>
+          </button>
+
+          <button class="event-badge-btn rs-event-btn egy-activity-btn" id="btn-proto-lv86" type="button">
+            <span class="eb-icon purple-orb rs-orb egy-orb">
+              <img src="./assets/icons/ico_star.png" alt="Level 86" />
+            </span>
+            <span class="eb-tag rs-eb-tag egy-eb-tag purple-tag" data-i18n="protoLv86Btn">الدور 86</span>
           </button>
         </aside>
 
@@ -153,26 +163,12 @@
             </span>
             <span class="eb-tag rs-eb-tag egy-eb-tag season-tag" data-i18n="btnSeason">السيزون</span>
           </button>
+
+          <button class="hidden" id="btn-open-kingdom" type="button" aria-label="Kingdom 3D"></button>
         </aside>
 
-        <!-- Center Bottom Sculpted Egyptian Sandstone Level Plaque + Squishy Emerald PLAY CTA -->
+        <!-- Center Bottom Sculpted Egyptian Sandstone Level Plaque + Squishy Emerald PLAY CTA (Exact image_4.png Match!) -->
         <div class="lobby-play-area rs-play-area egy-play-area egy-candy-play-area">
-          <div class="lobby-entry-pills egy-entry-pills egy-candy-shortcuts">
-            <button class="kingdom-entry-pill egy-entry-chip" id="btn-open-kingdom" type="button">
-              <img src="./assets/icons/nav_kingdom.png" alt="" class="egy-entry-ico" />
-              <span class="proto-lv86-texts">
-                <b data-i18n="kingdomEntryBtn">مملكة إيجي سماش</b>
-                <small data-i18n="kingdomEntrySub">استكشف وابنِ مملكتك</small>
-              </span>
-            </button>
-            <button class="proto-lv86-pill egy-entry-chip featured-chip" id="btn-proto-lv86" type="button">
-              <img src="./assets/icons/ico_star.png" alt="" class="egy-entry-ico" />
-              <span class="proto-lv86-texts">
-                <b data-i18n="protoLv86Btn">تجربة الدور 86</b>
-                <small data-i18n="protoLv86Sub">الأسد 3D + المدفع</small>
-              </span>
-            </button>
-          </div>
           <div class="super-hard-ribbon hidden" id="lobby-super-hard" data-i18n="superHard"></div>
           <button class="rs-play-btn egy-hero-play-btn egy-stone-play-card" id="btn-play-current" type="button">
             <span class="egy-stone-plaque-hdr">
@@ -186,7 +182,7 @@
           </button>
         </div>
 
-        <!-- ==================== EXACT 5-ITEM EGYSMASH VELVET-RUBY GOLD BOTTOM NAVIGATION ==================== -->
+        <!-- ==================== EXACT 5-ITEM EGYSMASH VELVET-RUBY & SCULPTED GOLD ARCH BOTTOM NAVIGATION (image.png) ==================== -->
         <nav class="bottom-nav rs-bottom-nav egy-bottom-nav" aria-label="Main Navigation">
           <!-- 1. المكافآت (Rewards & Royal Store) -->
           <button class="nav-tab" data-tab="shop" aria-label="Rewards">
@@ -996,7 +992,8 @@
       <!-- Welcome Pharaoh Gift Popup -->
       <div class="modal-backdrop hidden" id="modal-welcome">
         <div class="welcome-card">
-          <img src="./assets/egy_logo.png" alt="EGY SMASH" class="welcome-logo-img" />
+          <img src="./assets/logo_egysmash_ar.png" alt="إيجي سماش" class="welcome-logo-img egy-logo-img-ar" />
+          <img src="./assets/logo_egysmash_en.png" alt="EGYSMASH" class="welcome-logo-img egy-logo-img-en" />
           <h2 class="gold-headline small" data-i18n="welcomeTitle"></h2>
           <div class="welcome-rewards-row">
             <div class="reward-tile">

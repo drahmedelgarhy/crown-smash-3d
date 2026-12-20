@@ -170,124 +170,37 @@ export function createArenaBackdropGroup(envId, sharedGoldMat = null) {
   const group = new THREE.Group();
   group.name = `arenaBackdrop_${env.id}`;
 
-  const pillarMat = new THREE.MeshPhongMaterial({
-    color: env.pillarHex,
-    specular: 0xfff5db,
-    shininess: 38,
+  // Subtle sunlit magical golden/crystal sparkle motes floating far behind the stage (z = -7.2 to -9.4)
+  // so the lush Pixar painted island, lagoon, valley & oasis backdrops remain 100% crisp and unobstructed!
+  const sparkleMat = new THREE.MeshBasicMaterial({
+    color: env.accentHex || 0xffe885,
+    transparent: true,
+    opacity: 0.42,
+    depthWrite: false,
   });
-  const trimMat = new THREE.MeshPhongMaterial({
-    color: env.trimHex,
-    specular: 0x99d6ff,
-    shininess: 72,
+  const whiteGlintMat = new THREE.MeshBasicMaterial({
+    color: 0xffffff,
+    transparent: true,
+    opacity: 0.56,
+    depthWrite: false,
   });
-  const accentMat = new THREE.MeshPhongMaterial({
-    color: env.accentHex,
-    emissive: env.accentHex,
-    emissiveIntensity: 0.42,
-    specular: 0xffffff,
-    shininess: 120,
-  });
-  const goldMat =
-    sharedGoldMat ||
-    new THREE.MeshPhongMaterial({
-      color: 0xffcf26,
-      specular: 0xfffce0,
-      shininess: 115,
-      emissive: 0x593000,
-      emissiveIntensity: 0.24,
-    });
 
-  // Flanking Egyptian architectural monoliths / pylons positioned far outside playable bounds
-  const sideXs = [-5.4, 5.4];
-  const backZ = -6.2;
+  const glintGeo = new THREE.OctahedronGeometry(0.11, 0);
+  const positions = [
+    [-3.4, 4.6, -7.8, 0.85],
+    [3.5, 4.9, -8.2, 0.95],
+    [-2.4, 2.9, -8.8, 0.7],
+    [2.7, 3.1, -8.5, 0.75],
+    [-4.1, 1.4, -7.4, 0.65],
+    [4.0, 1.6, -7.6, 0.65],
+  ];
 
-  if (env.id === 'crystal_palace') {
-    // Twin glowing amethyst crystal spires + suspended diamond prism rings
-    const spireGeo = new THREE.CylinderGeometry(0.18, 0.72, 6.2, 6);
-    const gemGeo = new THREE.OctahedronGeometry(0.68, 0);
-    sideXs.forEach((sx) => {
-      const spire = new THREE.Mesh(spireGeo, trimMat);
-      spire.position.set(sx, 0.8, backZ);
-      group.add(spire);
-      const crownGem = new THREE.Mesh(gemGeo, accentMat);
-      crownGem.position.set(sx, 4.35, backZ);
-      crownGem.scale.set(0.85, 1.35, 0.85);
-      group.add(crownGem);
-    });
-    const arch = new THREE.Mesh(new THREE.TorusGeometry(4.8, 0.14, 8, 28, Math.PI), accentMat);
-    arch.position.set(0, 1.8, backZ - 1.2);
-    group.add(arch);
-  } else if (env.id === 'royal_oasis' || env.id === 'nile_kingdom') {
-    // Fluted sandstone lotus columns + stylized palm canopy fronds flanking the arena
-    const colGeo = new THREE.CylinderGeometry(0.36, 0.46, 5.4, 10);
-    const frondMat = new THREE.MeshPhongMaterial({ color: 0x16b868, specular: 0xb8ffda, shininess: 48 });
-    const frondGeo = new THREE.ConeGeometry(0.95, 2.1, 6);
-    sideXs.forEach((sx) => {
-      const col = new THREE.Mesh(colGeo, pillarMat);
-      col.position.set(sx, 0.5, backZ);
-      group.add(col);
-      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.74, 0.38, 0.56, 10), trimMat);
-      cap.position.set(sx, 3.35, backZ);
-      group.add(cap);
-      const canopy = new THREE.Mesh(frondGeo, frondMat);
-      canopy.position.set(sx * 1.06, 4.45, backZ - 0.4);
-      canopy.rotation.z = sx > 0 ? -0.35 : 0.35;
-      group.add(canopy);
-    });
-    const waterRibbon = new THREE.Mesh(
-      new THREE.PlaneGeometry(16, 2.2),
-      new THREE.MeshBasicMaterial({ color: env.id === 'royal_oasis' ? 0x16e0c2 : 0x1aa8ff, transparent: true, opacity: 0.28 })
-    );
-    waterRibbon.rotation.x = -Math.PI / 2;
-    waterRibbon.position.set(0, -2.55, backZ + 0.5);
-    group.add(waterRibbon);
-  } else if (env.id === 'desert_fortress') {
-    // Stepped fortress watchtowers with glowing fire braziers
-    const towerGeo = new THREE.BoxGeometry(1.55, 5.8, 1.45);
-    const flameGeo = new THREE.OctahedronGeometry(0.46, 0);
-    sideXs.forEach((sx) => {
-      const tower = new THREE.Mesh(towerGeo, pillarMat);
-      tower.position.set(sx, 0.7, backZ);
-      group.add(tower);
-      const band = new THREE.Mesh(new THREE.BoxGeometry(1.68, 0.28, 1.56), trimMat);
-      band.position.set(sx, 2.8, backZ);
-      group.add(band);
-      const flame = new THREE.Mesh(flameGeo, accentMat);
-      flame.position.set(sx, 4.05, backZ);
-      flame.scale.set(0.85, 1.35, 0.85);
-      group.add(flame);
-    });
-  } else if (env.id === 'ancient_treasure_vault') {
-    // Golden obelisk guardians + emerald treasury vault arch
-    const obGeo = new THREE.CylinderGeometry(0.24, 0.58, 5.8, 4);
-    sideXs.forEach((sx) => {
-      const ob = new THREE.Mesh(obGeo, goldMat);
-      ob.rotation.y = Math.PI / 4;
-      ob.position.set(sx, 0.7, backZ);
-      group.add(ob);
-      const emeraldTop = new THREE.Mesh(new THREE.OctahedronGeometry(0.48, 0), trimMat);
-      emeraldTop.position.set(sx, 4.05, backZ);
-      group.add(emeraldTop);
-    });
-    const vaultBeam = new THREE.Mesh(new THREE.BoxGeometry(10.8, 0.42, 0.6), goldMat);
-    vaultBeam.position.set(0, 4.55, backZ - 0.6);
-    group.add(vaultBeam);
-  } else {
-    // giza_courtyard & grand_temple: monumental fluted sandstone pylons + golden winged sun-disc crest
-    const pylonGeo = new THREE.CylinderGeometry(0.42, 0.54, 5.6, 12);
-    sideXs.forEach((sx) => {
-      const pylon = new THREE.Mesh(pylonGeo, pillarMat);
-      pylon.position.set(sx, 0.6, backZ);
-      group.add(pylon);
-      const capital = new THREE.Mesh(new THREE.CylinderGeometry(0.82, 0.44, 0.54, 12), trimMat);
-      capital.position.set(sx, 3.55, backZ);
-      group.add(capital);
-      const goldBand = new THREE.Mesh(new THREE.TorusGeometry(0.54, 0.08, 6, 14), goldMat);
-      goldBand.rotation.x = Math.PI / 2;
-      goldBand.position.set(sx, 3.22, backZ);
-      group.add(goldBand);
-    });
-  }
+  positions.forEach(([px, py, pz, sc], idx) => {
+    const mote = new THREE.Mesh(glintGeo, idx % 2 === 0 ? whiteGlintMat : sparkleMat);
+    mote.position.set(px, py, pz);
+    mote.scale.set(sc * 0.75, sc * 1.45, sc * 0.75);
+    group.add(mote);
+  });
 
   return group;
 }
