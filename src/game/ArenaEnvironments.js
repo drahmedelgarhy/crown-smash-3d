@@ -258,20 +258,18 @@ export function createArenaBackdropGroup(envId, sharedGoldMat = null) {
       group.add(flame);
     });
   } else if (env.id === 'ancient_treasure_vault') {
-    // Golden obelisk guardians + emerald treasury vault arch
-    const obGeo = new THREE.CylinderGeometry(0.24, 0.58, 5.8, 4);
-    sideXs.forEach((sx) => {
+    // Grounded golden obelisk guardians framed wide behind the arena (no floating sky-slicing crossbar!)
+    const obGeo = new THREE.CylinderGeometry(0.22, 0.54, 5.2, 4);
+    const wideSideXs = [-6.2, 6.2];
+    wideSideXs.forEach((sx) => {
       const ob = new THREE.Mesh(obGeo, goldMat);
       ob.rotation.y = Math.PI / 4;
-      ob.position.set(sx, 0.7, backZ);
+      ob.position.set(sx, 0.4, backZ - 1.2);
       group.add(ob);
-      const emeraldTop = new THREE.Mesh(new THREE.OctahedronGeometry(0.48, 0), trimMat);
-      emeraldTop.position.set(sx, 4.05, backZ);
+      const emeraldTop = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), trimMat);
+      emeraldTop.position.set(sx, 3.4, backZ - 1.2);
       group.add(emeraldTop);
     });
-    const vaultBeam = new THREE.Mesh(new THREE.BoxGeometry(10.8, 0.42, 0.6), goldMat);
-    vaultBeam.position.set(0, 4.55, backZ - 0.6);
-    group.add(vaultBeam);
   } else {
     // giza_courtyard & grand_temple: monumental fluted sandstone pylons + golden winged sun-disc crest
     const pylonGeo = new THREE.CylinderGeometry(0.42, 0.54, 5.6, 12);

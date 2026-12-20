@@ -130,7 +130,7 @@ export const TRANSLATIONS = {
     unlockRubber: 'مكعبات ومصدّات مطاطية تقذف الكرة بقوة!',
     unlockTemple: 'عمدان فرعونية شاهقة ومسلات كريستال متفجرة!',
     unlockGold: 'سبائك ذهب 24 قيراط ثقيلة وبوابات سحرية!',
-    unlockMovingStage: 'استيدج أكبر ومتحرك باستمرار — توقّع الحركة!',
+    unlockMovingStage: 'مباني متعددة الطبقات وركائز متوازنة — خطّط لكل رمية!',
     // Map Era Tabs & Milestone Chests
     era1Title: 'الجيزة',
     era2Title: 'الزجاج',
@@ -710,7 +710,7 @@ export const TRANSLATIONS = {
     unlockRubber: 'Super-Bouncy Rubber Blocks & Pinball Bumpers!',
     unlockTemple: 'Fluted Marble Columns & Exploding Crystal Prisms!',
     unlockGold: 'Heavy 24K Gold Bullion & Ankh Warp Portals!',
-    unlockMovingStage: 'Expanded Moving Stages — time every shot!',
+    unlockMovingStage: 'Multi-layer balanced structures — plan every shot!',
     era1Title: 'Giza',
     era2Title: 'Glass',
     era3Title: 'Rubber',

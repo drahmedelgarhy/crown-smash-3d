@@ -29,7 +29,7 @@ const MAX_FRAME_DT = 0.05;
 const MAX_SUBSTEPS_PER_FRAME = 3;
 const CANNON_POS = new THREE.Vector3(0, -0.58, 5.55); // Foreground cannon plinth with clean line-of-sight over full-depth tabletops
 const CANNON_SCALE = 0.65;
-const LOCAL_MUZZLE_Z = -1.28;
+const LOCAL_MUZZLE_Z = -1.41;
 const MUZZLE_WORLD_LEN = Math.abs(LOCAL_MUZZLE_Z) * CANNON_SCALE;
 const RIBBON_POOL_SIZE = 14;
 const GROUP_SOLID = 1;
@@ -2053,7 +2053,7 @@ export class GameEngine {
       this.raycaster.intersectObjects(pickList, true, this._aimHits);
       for (let i = 0; i < this._aimHits.length; i++) {
         const h = this._aimHits[i];
-        if (!h.object.visible || h.point.z > 2.2) continue;
+        if (!h.object.visible || h.point.z > 3.15) continue;
         this.aimTarget.copy(h.point);
         picked = true;
         break;
@@ -2220,7 +2220,7 @@ export class GameEngine {
       const visible = i < activeDots && !this.aimInCancelZone;
       this.arcDots[i].visible = visible;
       if (!visible) continue;
-      this.arcDotMats[i].color.setHex(i % 2 === 0 ? 0xffffff : ringHex);
+      this.arcDotMats[i].color.setHex(i % 2 === 0 ? 0x0b5eff : ringHex);
 
       const u = (i + 1) / (activeDots + 1);
       const exactIdx = u * hitIndex;

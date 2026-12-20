@@ -10638,6 +10638,14 @@ body, button, input, select, h1, h2, h3, h4, p, span, b, small {
   background: linear-gradient(180deg, #45c6ff 0%, #1680f0 100%) !important;
   border-bottom: 3px solid #ffe675 !important;
 }
+.prelevel-card.theme-hard .prelevel-arch-header {
+  background: linear-gradient(180deg, #8b5cf6 0%, #5b21b6 100%) !important;
+  border-bottom: 3px solid #ffe675 !important;
+}
+.prelevel-card.theme-superhard .prelevel-arch-header {
+  background: linear-gradient(180deg, #ff5d8f 0%, #d91e5b 100%) !important;
+  border-bottom: 3px solid #ffe675 !important;
+}
 
 /* Gameplay HUD Balls Plaque — Exact Crisp White/Blue Cartoon Readability */
 .balls-counter-card.rs-balls-plaque.egy-balls-compact .balls-well,

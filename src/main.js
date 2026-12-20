@@ -4279,6 +4279,10 @@ function bindUIEvents() {
 }
 
 function boot() {
+  if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('benchmark') === '1') {
+    import('./benchmark/VisualBenchmark.js').then((mod) => mod.mountVisualBenchmark());
+    return;
+  }
   sound.configure(store.state.settings);
   bindUIEvents();
   applyLanguage();
