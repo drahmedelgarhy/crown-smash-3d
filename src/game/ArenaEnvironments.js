@@ -15,121 +15,121 @@ export const ARENA_ENVIRONMENTS = Object.freeze({
     id: 'giza_courtyard',
     worldKey: 'arenaGizaCourtyard',
     theme: 'giza',
-    bg: './assets/bg_oasis_temples.jpg',
-    bgFilter: 'brightness(1.03) saturate(1.12)',
+    bg: './assets/egy_bg_giza.jpg',
+    bgFilter: 'brightness(1.02) saturate(1.08)',
     tableTheme: 'wood',
     cameraZOffset: 0.0,
     cameraYOffset: 0.0,
     lookYOffset: 0.0,
-    sun: { color: 0xfffaf0, intensity: 1.62, pos: [5.0, 12.0, 10.5] },
-    hemi: { sky: 0xffffff, ground: 0xe6d4a8, intensity: 1.24 },
-    rim: { color: 0xb8f2ff, intensity: 0.56 },
-    accentHex: 0xffd438,
-    pillarHex: 0xf7e4be,
-    trimHex: 0x7a34f0,
+    sun: { color: 0xfff8ea, intensity: 1.44, pos: [5.0, 11.5, 10.5] },
+    hemi: { sky: 0xffffff, ground: 0xc8a46c, intensity: 1.08 },
+    rim: { color: 0xaeeaff, intensity: 0.42 },
+    accentHex: 0xffd238,
+    pillarHex: 0xedd098,
+    trimHex: 0x1652d8,
   },
   grand_temple: {
     id: 'grand_temple',
     worldKey: 'arenaGrandTemple',
     theme: 'karnak',
-    bg: './assets/bg_nile_crystal_valley.jpg',
-    bgFilter: 'brightness(1.03) saturate(1.12)',
+    bg: './assets/egy_arena_v2_sunset.jpg',
+    bgFilter: 'brightness(1.0) saturate(1.12)',
     tableTheme: 'colonnade',
     cameraPreset: 'grandTemple',
     cameraZOffset: 0.0,
     cameraYOffset: 0.0,
     lookYOffset: 0.0,
-    sun: { color: 0xfff3d4, intensity: 1.64, pos: [6.0, 11.2, 10.0] },
-    hemi: { sky: 0xf0fbff, ground: 0xbce696, intensity: 1.22 },
-    rim: { color: 0xffe494, intensity: 0.54 },
-    accentHex: 0xffc830,
-    pillarHex: 0xf4dca8,
-    trimHex: 0x2654e0,
+    sun: { color: 0xffdfad, intensity: 1.54, pos: [6.0, 10.5, 9.5] },
+    hemi: { sky: 0xffe8cc, ground: 0xa86f3c, intensity: 1.1 },
+    rim: { color: 0xffb866, intensity: 0.48 },
+    accentHex: 0xffb830,
+    pillarHex: 0xe6be82,
+    trimHex: 0x164ac7,
   },
   royal_oasis: {
     id: 'royal_oasis',
     worldKey: 'arenaRoyalOasis',
     theme: 'oasis',
-    bg: './assets/bg_oasis_temples.jpg',
-    bgFilter: 'brightness(1.04) saturate(1.14)',
+    bg: './assets/egy_bg_nubia.jpg',
+    bgFilter: 'hue-rotate(-10deg) saturate(1.22) brightness(1.04)',
     tableTheme: 'oasis',
     cameraZOffset: 0.35,
     cameraYOffset: 0.14,
     lookYOffset: 0.06,
-    sun: { color: 0xfffef4, intensity: 1.64, pos: [4.5, 12.2, 10.2] },
-    hemi: { sky: 0xe4fcff, ground: 0xa6e6a8, intensity: 1.25 },
-    rim: { color: 0x6effd4, intensity: 0.54 },
-    accentHex: 0x16db93,
-    pillarHex: 0xfaebd0,
-    trimHex: 0x10b885,
+    sun: { color: 0xfffef2, intensity: 1.46, pos: [4.5, 12.2, 10.0] },
+    hemi: { sky: 0xd8fbff, ground: 0x5ab88c, intensity: 1.12 },
+    rim: { color: 0x45ffbe, intensity: 0.46 },
+    accentHex: 0x14d48c,
+    pillarHex: 0xf2dfc0,
+    trimHex: 0x0ca678,
   },
   crystal_palace: {
     id: 'crystal_palace',
     worldKey: 'arenaCrystalPalace',
     theme: 'crystal',
-    bg: './assets/bg_nile_crystal_valley.jpg',
-    bgFilter: 'brightness(1.04) saturate(1.14)',
+    bg: './assets/egy_bg_karnak.jpg',
+    bgFilter: 'hue-rotate(200deg) saturate(1.08) brightness(0.84) contrast(1.08)',
     tableTheme: 'purple',
-    cameraZOffset: 0.5,
-    cameraYOffset: 0.16,
-    lookYOffset: 0.08,
-    sun: { color: 0xf8fcff, intensity: 1.62, pos: [-4.2, 12.2, 10.4] },
-    hemi: { sky: 0xdff6ff, ground: 0x9ce298, intensity: 1.26 },
-    rim: { color: 0x52f2ff, intensity: 0.68 },
-    accentHex: 0x38d6ff,
-    pillarHex: 0xf2e4c8,
-    trimHex: 0x5b3ce8,
+    cameraZOffset: 0.55,
+    cameraYOffset: 0.18,
+    lookYOffset: 0.1,
+    sun: { color: 0xf4e4ff, intensity: 1.42, pos: [-4.5, 11.8, 10.2] },
+    hemi: { sky: 0xd6c8ff, ground: 0x5b3c8a, intensity: 1.15 },
+    rim: { color: 0x44f0ff, intensity: 0.62 },
+    accentHex: 0xb642ff,
+    pillarHex: 0xd8c6f2,
+    trimHex: 0x7a22e6,
   },
   desert_fortress: {
     id: 'desert_fortress',
     worldKey: 'arenaDesertFortress',
     theme: 'fortress',
-    bg: './assets/bg_pharaoh_meadow.jpg',
-    bgFilter: 'brightness(1.03) saturate(1.12)',
+    bg: './assets/egy_bg_giza.jpg',
+    bgFilter: 'sepia(0.28) saturate(1.38) contrast(1.06) brightness(0.94)',
     tableTheme: 'fortress',
-    cameraZOffset: 0.42,
-    cameraYOffset: 0.18,
+    cameraZOffset: 0.45,
+    cameraYOffset: 0.22,
     lookYOffset: 0.08,
-    sun: { color: 0xfff2cf, intensity: 1.64, pos: [6.8, 11.4, 9.6] },
-    hemi: { sky: 0xfff6e0, ground: 0xc8de98, intensity: 1.22 },
-    rim: { color: 0xffc864, intensity: 0.54 },
-    accentHex: 0xff8c24,
-    pillarHex: 0xe6bd82,
-    trimHex: 0x5632c9,
+    sun: { color: 0xffcca0, intensity: 1.56, pos: [7.2, 10.2, 9.0] },
+    hemi: { sky: 0xffdfc2, ground: 0x7c4828, intensity: 1.04 },
+    rim: { color: 0xff7c38, intensity: 0.52 },
+    accentHex: 0xff6b24,
+    pillarHex: 0xc98c56,
+    trimHex: 0x4a2f24,
   },
   nile_kingdom: {
     id: 'nile_kingdom',
     worldKey: 'arenaNileKingdom',
     theme: 'nile',
-    bg: './assets/bg_alexandria_lagoon.jpg',
-    bgFilter: 'brightness(1.04) saturate(1.14)',
+    bg: './assets/egy_bg_nubia.jpg',
+    bgFilter: 'hue-rotate(8deg) saturate(1.18) brightness(1.03)',
     tableTheme: 'nile',
     cameraZOffset: 0.3,
     cameraYOffset: 0.1,
     lookYOffset: 0.04,
-    sun: { color: 0xfffdf4, intensity: 1.65, pos: [5.5, 12.4, 10.5] },
-    hemi: { sky: 0xd8f8ff, ground: 0x76e0ec, intensity: 1.28 },
-    rim: { color: 0x4ae8ff, intensity: 0.62 },
-    accentHex: 0x12d4f0,
-    pillarHex: 0xfbf0d6,
-    trimHex: 0x702ee6,
+    sun: { color: 0xfffaf0, intensity: 1.48, pos: [5.5, 12.0, 10.5] },
+    hemi: { sky: 0xccf4ff, ground: 0x8db29e, intensity: 1.12 },
+    rim: { color: 0x24d6ff, intensity: 0.5 },
+    accentHex: 0x0ec6e8,
+    pillarHex: 0xf4e3be,
+    trimHex: 0x1068d8,
   },
   ancient_treasure_vault: {
     id: 'ancient_treasure_vault',
     worldKey: 'arenaTreasureVault',
     theme: 'vault',
-    bg: './assets/bg_pharaoh_meadow.jpg',
-    bgFilter: 'brightness(1.04) saturate(1.15)',
+    bg: './assets/egy_arena_v2_sunset.jpg',
+    bgFilter: 'saturate(1.35) contrast(1.08) brightness(0.88)',
     tableTheme: 'gold',
-    cameraZOffset: 0.38,
-    cameraYOffset: 0.14,
-    lookYOffset: 0.06,
-    sun: { color: 0xfff1ba, intensity: 1.66, pos: [3.8, 11.8, 10.0] },
-    hemi: { sky: 0xfff8dc, ground: 0xd6d28a, intensity: 1.24 },
-    rim: { color: 0x62ffba, intensity: 0.56 },
+    cameraZOffset: 0.4,
+    cameraYOffset: 0.16,
+    lookYOffset: 0.08,
+    sun: { color: 0xffe494, intensity: 1.58, pos: [3.5, 11.5, 9.8] },
+    hemi: { sky: 0xffeeb0, ground: 0x7a4c14, intensity: 1.1 },
+    rim: { color: 0x36ffaa, intensity: 0.54 },
     accentHex: 0xffd838,
-    pillarHex: 0xf8db86,
-    trimHex: 0x18b874,
+    pillarHex: 0xf5cc62,
+    trimHex: 0x129e68,
   },
 });
 
@@ -170,37 +170,124 @@ export function createArenaBackdropGroup(envId, sharedGoldMat = null) {
   const group = new THREE.Group();
   group.name = `arenaBackdrop_${env.id}`;
 
-  // Subtle sunlit magical golden/crystal sparkle motes floating far behind the stage (z = -7.2 to -9.4)
-  // so the lush Pixar painted island, lagoon, valley & oasis backdrops remain 100% crisp and unobstructed!
-  const sparkleMat = new THREE.MeshBasicMaterial({
-    color: env.accentHex || 0xffe885,
-    transparent: true,
-    opacity: 0.42,
-    depthWrite: false,
+  const pillarMat = new THREE.MeshPhongMaterial({
+    color: env.pillarHex,
+    specular: 0xfff5db,
+    shininess: 38,
   });
-  const whiteGlintMat = new THREE.MeshBasicMaterial({
-    color: 0xffffff,
-    transparent: true,
-    opacity: 0.56,
-    depthWrite: false,
+  const trimMat = new THREE.MeshPhongMaterial({
+    color: env.trimHex,
+    specular: 0x99d6ff,
+    shininess: 72,
   });
+  const accentMat = new THREE.MeshPhongMaterial({
+    color: env.accentHex,
+    emissive: env.accentHex,
+    emissiveIntensity: 0.42,
+    specular: 0xffffff,
+    shininess: 120,
+  });
+  const goldMat =
+    sharedGoldMat ||
+    new THREE.MeshPhongMaterial({
+      color: 0xffcf26,
+      specular: 0xfffce0,
+      shininess: 115,
+      emissive: 0x593000,
+      emissiveIntensity: 0.24,
+    });
 
-  const glintGeo = new THREE.OctahedronGeometry(0.11, 0);
-  const positions = [
-    [-3.4, 4.6, -7.8, 0.85],
-    [3.5, 4.9, -8.2, 0.95],
-    [-2.4, 2.9, -8.8, 0.7],
-    [2.7, 3.1, -8.5, 0.75],
-    [-4.1, 1.4, -7.4, 0.65],
-    [4.0, 1.6, -7.6, 0.65],
-  ];
+  // Flanking Egyptian architectural monoliths / pylons positioned far outside playable bounds
+  const sideXs = [-5.4, 5.4];
+  const backZ = -6.2;
 
-  positions.forEach(([px, py, pz, sc], idx) => {
-    const mote = new THREE.Mesh(glintGeo, idx % 2 === 0 ? whiteGlintMat : sparkleMat);
-    mote.position.set(px, py, pz);
-    mote.scale.set(sc * 0.75, sc * 1.45, sc * 0.75);
-    group.add(mote);
-  });
+  if (env.id === 'crystal_palace') {
+    // Twin glowing amethyst crystal spires + suspended diamond prism rings
+    const spireGeo = new THREE.CylinderGeometry(0.18, 0.72, 6.2, 6);
+    const gemGeo = new THREE.OctahedronGeometry(0.68, 0);
+    sideXs.forEach((sx) => {
+      const spire = new THREE.Mesh(spireGeo, trimMat);
+      spire.position.set(sx, 0.8, backZ);
+      group.add(spire);
+      const crownGem = new THREE.Mesh(gemGeo, accentMat);
+      crownGem.position.set(sx, 4.35, backZ);
+      crownGem.scale.set(0.85, 1.35, 0.85);
+      group.add(crownGem);
+    });
+    const arch = new THREE.Mesh(new THREE.TorusGeometry(4.8, 0.14, 8, 28, Math.PI), accentMat);
+    arch.position.set(0, 1.8, backZ - 1.2);
+    group.add(arch);
+  } else if (env.id === 'royal_oasis' || env.id === 'nile_kingdom') {
+    // Fluted sandstone lotus columns + stylized palm canopy fronds flanking the arena
+    const colGeo = new THREE.CylinderGeometry(0.36, 0.46, 5.4, 10);
+    const frondMat = new THREE.MeshPhongMaterial({ color: 0x16b868, specular: 0xb8ffda, shininess: 48 });
+    const frondGeo = new THREE.ConeGeometry(0.95, 2.1, 6);
+    sideXs.forEach((sx) => {
+      const col = new THREE.Mesh(colGeo, pillarMat);
+      col.position.set(sx, 0.5, backZ);
+      group.add(col);
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.74, 0.38, 0.56, 10), trimMat);
+      cap.position.set(sx, 3.35, backZ);
+      group.add(cap);
+      const canopy = new THREE.Mesh(frondGeo, frondMat);
+      canopy.position.set(sx * 1.06, 4.45, backZ - 0.4);
+      canopy.rotation.z = sx > 0 ? -0.35 : 0.35;
+      group.add(canopy);
+    });
+    const waterRibbon = new THREE.Mesh(
+      new THREE.PlaneGeometry(16, 2.2),
+      new THREE.MeshBasicMaterial({ color: env.id === 'royal_oasis' ? 0x16e0c2 : 0x1aa8ff, transparent: true, opacity: 0.28 })
+    );
+    waterRibbon.rotation.x = -Math.PI / 2;
+    waterRibbon.position.set(0, -2.55, backZ + 0.5);
+    group.add(waterRibbon);
+  } else if (env.id === 'desert_fortress') {
+    // Stepped fortress watchtowers with glowing fire braziers
+    const towerGeo = new THREE.BoxGeometry(1.55, 5.8, 1.45);
+    const flameGeo = new THREE.OctahedronGeometry(0.46, 0);
+    sideXs.forEach((sx) => {
+      const tower = new THREE.Mesh(towerGeo, pillarMat);
+      tower.position.set(sx, 0.7, backZ);
+      group.add(tower);
+      const band = new THREE.Mesh(new THREE.BoxGeometry(1.68, 0.28, 1.56), trimMat);
+      band.position.set(sx, 2.8, backZ);
+      group.add(band);
+      const flame = new THREE.Mesh(flameGeo, accentMat);
+      flame.position.set(sx, 4.05, backZ);
+      flame.scale.set(0.85, 1.35, 0.85);
+      group.add(flame);
+    });
+  } else if (env.id === 'ancient_treasure_vault') {
+    // Golden obelisk guardians + emerald treasury vault arch
+    const obGeo = new THREE.CylinderGeometry(0.24, 0.58, 5.8, 4);
+    sideXs.forEach((sx) => {
+      const ob = new THREE.Mesh(obGeo, goldMat);
+      ob.rotation.y = Math.PI / 4;
+      ob.position.set(sx, 0.7, backZ);
+      group.add(ob);
+      const emeraldTop = new THREE.Mesh(new THREE.OctahedronGeometry(0.48, 0), trimMat);
+      emeraldTop.position.set(sx, 4.05, backZ);
+      group.add(emeraldTop);
+    });
+    const vaultBeam = new THREE.Mesh(new THREE.BoxGeometry(10.8, 0.42, 0.6), goldMat);
+    vaultBeam.position.set(0, 4.55, backZ - 0.6);
+    group.add(vaultBeam);
+  } else {
+    // giza_courtyard & grand_temple: monumental fluted sandstone pylons + golden winged sun-disc crest
+    const pylonGeo = new THREE.CylinderGeometry(0.42, 0.54, 5.6, 12);
+    sideXs.forEach((sx) => {
+      const pylon = new THREE.Mesh(pylonGeo, pillarMat);
+      pylon.position.set(sx, 0.6, backZ);
+      group.add(pylon);
+      const capital = new THREE.Mesh(new THREE.CylinderGeometry(0.82, 0.44, 0.54, 12), trimMat);
+      capital.position.set(sx, 3.55, backZ);
+      group.add(capital);
+      const goldBand = new THREE.Mesh(new THREE.TorusGeometry(0.54, 0.08, 6, 14), goldMat);
+      goldBand.rotation.x = Math.PI / 2;
+      goldBand.position.set(sx, 3.22, backZ);
+      group.add(goldBand);
+    });
+  }
 
   return group;
 }

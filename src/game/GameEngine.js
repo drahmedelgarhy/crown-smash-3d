@@ -236,14 +236,14 @@ export class GameEngine {
     this.isLowTierGpu = this._detectLowTierRenderer();
     this.qualityTier = this.isLowTierGpu ? 'low' : 'high';
     this.renderer = new THREE.WebGLRenderer({
-      antialias: true,
+      antialias: !this.isLowTierGpu,
       alpha: true,
       powerPreference: 'high-performance',
     });
-    const maxDpr = this.isLowTierGpu ? 1.25 : 1.75;
+    const maxDpr = this.isLowTierGpu ? 1.0 : 1.25;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.18;
+    this.renderer.toneMapping = this.isLowTierGpu ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.13;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.shadowMap.enabled = false;
     this.renderer.domElement.style.width = '100%';
@@ -336,7 +336,6 @@ export class GameEngine {
     this.lionRig.root.position.set(-1.02, -0.58, 1.0);
     this.lionRig.root.rotation.set(0, 1.52, 0);
     this.lionRig.root.scale.setScalar(1.04);
-    this.lionRig.root.visible = Boolean(this.levelConfig && this.levelConfig.id === 86);
     this.cannonYawPivot.add(this.lionRig.root);
 
     this._leftGripWorld = new THREE.Vector3();
@@ -1125,7 +1124,6 @@ export class GameEngine {
       this.lionRig.excitedTimer = 0;
       this.lionRig.firingTimer = 0;
       this.lionRig.setState(LION_STATES.IDLE);
-      this.lionRig.root.visible = Boolean(cfg && cfg.id === 86);
     }
 
     // Apply Arena Environment 3-point lighting & 3D architectural backdrop
