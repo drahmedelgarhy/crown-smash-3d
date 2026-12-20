@@ -14,8 +14,8 @@ import { getHandcraftedLevel } from './HandcraftedLevels.js';
 
 export const MAX_LEVEL = 1000000;
 
-const CAN_COLORS = ['yellow', 'blue', 'red', 'orange', 'magenta', 'purple', 'turquoise', 'green'];
-const GLASS_KEYS = ['emerald', 'sapphire', 'ruby', 'amber', 'amethyst'];
+const CAN_COLORS = ['yellow', 'blue', 'red', 'orange', 'pink', 'purple', 'turquoise', 'green'];
+const GLASS_KEYS = ['yellow', 'red', 'blue', 'green', 'sky', 'pink', 'amethyst', 'amber'];
 const RUBBER_KEYS = ['lime', 'hotpink', 'cyan', 'amber'];
 
 export const CYCLE_UNLOCKS = [

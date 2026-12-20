@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
-import { AssetFactory, GLASS_COLORS, RUBBER_COLORS } from './AssetFactory.js';
+import { AssetFactory, GLASS_COLORS, RUBBER_COLORS, createStudioSoftboxEnv } from './AssetFactory.js';
 import { PharaohLionRig, LION_STATES } from './PharaohLionRig.js';
 import { ParticleSystem } from './ParticleSystem.js';
 import { getLevelConfig } from './Levels.js';
@@ -236,14 +236,14 @@ export class GameEngine {
     this.isLowTierGpu = this._detectLowTierRenderer();
     this.qualityTier = this.isLowTierGpu ? 'low' : 'high';
     this.renderer = new THREE.WebGLRenderer({
-      antialias: !this.isLowTierGpu,
+      antialias: true,
       alpha: true,
       powerPreference: 'high-performance',
     });
-    const maxDpr = this.isLowTierGpu ? 1.0 : 1.25;
+    const maxDpr = this.isLowTierGpu ? 1.15 : 1.5;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
-    this.renderer.toneMapping = this.isLowTierGpu ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.13;
+    this.renderer.toneMapping = THREE.NeutralToneMapping;
+    this.renderer.toneMappingExposure = 0.96;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.shadowMap.enabled = false;
     this.renderer.domElement.style.width = '100%';
@@ -262,7 +262,7 @@ export class GameEngine {
 
   setQualityTier(quality = 'auto') {
     if (!this.renderer) return;
-    let maxDpr = this.isLowTierGpu ? 1.0 : 1.35;
+    let maxDpr = this.isLowTierGpu ? 1.15 : 1.5;
     if (quality === 'eco') {
       maxDpr = 1.0;
       this.qualityTier = 'low';
@@ -279,6 +279,15 @@ export class GameEngine {
   initScene() {
     this.scene = new THREE.Scene();
 
+    // Attach crisp high-contrast Pixar Studio Softbox HDRI for jewel-clear glass & specular reflections without pastel washout!
+    try {
+      if (this.renderer && typeof document !== 'undefined') {
+        this.scene.environment = createStudioSoftboxEnv(this.renderer);
+      }
+    } catch {
+      // Safe fallback in non-WebGL environments
+    }
+
     // Balanced elevated front-on camera framing for clear puzzle readability & full-depth tabletop visibility
     this.camera = new THREE.PerspectiveCamera(44, 9 / 16, 0.2, 80);
     this.baseCameraPos = new THREE.Vector3(0, 2.72, 11.45);
@@ -286,16 +295,16 @@ export class GameEngine {
     this.camera.position.copy(this.baseCameraPos);
     this.camera.lookAt(this.cameraLookAt);
 
-    // Warm sunlit Pixar desert lighting (warm golden sand bounce -> zero olive tint on yellows!)
-    this.hemiLight = new THREE.HemisphereLight(0xffffff, 0xc8a46c, 1.08);
+    // Sculptural sunlit Pixar lighting (rich contrast + crisp highlights -> deep jewel-bright 3D volume, ZERO milky washout!)
+    this.hemiLight = new THREE.HemisphereLight(0xdceeff, 0x8c6230, 0.56);
     this.scene.add(this.hemiLight);
 
-    this.sunLight = new THREE.DirectionalLight(0xfff9ee, 1.44);
-    this.sunLight.position.set(5.0, 11.5, 10.5);
+    this.sunLight = new THREE.DirectionalLight(0xfff6e5, 1.32);
+    this.sunLight.position.set(5.6, 12.2, 10.2);
     this.scene.add(this.sunLight);
 
-    this.rimLight = new THREE.DirectionalLight(0xaeeaff, 0.42);
-    this.rimLight.position.set(-6.5, 5.5, 5.0);
+    this.rimLight = new THREE.DirectionalLight(0x88d8ff, 0.46);
+    this.rimLight.position.set(-7.0, 6.0, 5.0);
     this.scene.add(this.rimLight);
 
     this.assets = new AssetFactory();
@@ -364,11 +373,13 @@ export class GameEngine {
       this.cannonPitchPivot.rotation.set(this.renderedPitch, 0, 0);
     }
     if (this.cannonRecoilGroup) {
-      this.cannonRecoilGroup.position.set(0, 0, this.cannonRecoil);
+      // Natural physical recoil: barrel kicks smoothly back + pitches slightly upward & squashes slightly on blast
+      this.cannonRecoilGroup.position.set(0, this.cannonRecoil * 0.14, this.cannonRecoil);
+      this.cannonRecoilGroup.rotation.set(this.cannonRecoil * 0.24, 0, 0);
       this.cannonRecoilGroup.scale.set(
-        1 + this.cannonRecoil * 0.24,
-        1 + this.cannonRecoil * 0.24,
-        1 - this.cannonRecoil * 0.3
+        1 + this.cannonRecoil * 0.26,
+        1 + this.cannonRecoil * 0.26,
+        1 - this.cannonRecoil * 0.32
       );
     }
   }
@@ -1534,11 +1545,11 @@ export class GameEngine {
       colorHex = 0xff3344;
       hp = 1;
     } else if (p.kind === 'potionBottle') {
-      mesh = this.assets.createPotionBottleMesh(p.radius || 0.3, p.height || 0.8, p.potionColor || 'ruby');
+      const pColor = p.potionColor || p.glassColor || 'ruby';
+      mesh = this.assets.createPotionBottleMesh(p.radius || 0.3, p.height || 0.8, pColor);
       shape = new CANNON.Cylinder((p.radius || 0.3) * 0.72, (p.radius || 0.3) * 0.88, p.height || 0.8, 12);
       mass = 0.86;
-      const pHex = { ruby: 0xe81448, amethyst: 0xb026ff, emerald: 0x16db65, sapphire: 0x1a9fff };
-      colorHex = pHex[p.potionColor] || 0xe81448;
+      colorHex = (GLASS_COLORS[pColor] || GLASS_COLORS.ruby).glass;
       hp = 1;
     } else if (p.kind === 'purpleCrystal') {
       mesh = this.assets.createPurpleCrystalMesh(p.radius || 0.38, p.height || 0.92);
@@ -2251,7 +2262,13 @@ export class GameEngine {
     if (effectiveMode === 'rocket') body.allowSleep = false;
     body.velocity.set(vel.x, vel.y, vel.z);
     if (effectiveMode !== 'rocket') {
-      body.angularVelocity.set((Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14);
+      // Natural physical forward topspin along launch direction + realistic yaw curve spin
+      const spinSpeed = 12.5 + this.launchPower * 5.0;
+      body.angularVelocity.set(
+        dir.z * spinSpeed,
+        -this.cannonYaw * 7.2,
+        -dir.x * spinSpeed
+      );
     }
 
     const activeBallTrail = ballSpec ? ballSpec.trailHex : (this.equippedBallSpec ? this.equippedBallSpec.trailHex : 0x3da8ff);
@@ -3271,7 +3288,7 @@ export class GameEngine {
   _stepCannonTransforms(rawDt) {
     const dt = Math.max(0, rawDt);
     if (this.stateMachine.canRotateCannon() || this.rapidFireTimer > 0) {
-      const aimAlpha = 1 - Math.exp(-34 * dt);
+      const aimAlpha = 1 - Math.exp(-26 * dt);
       this.renderedYaw += (this.cannonYaw - this.renderedYaw) * aimAlpha;
       this.renderedPitch += (this.cannonPitch - this.renderedPitch) * aimAlpha;
     }
@@ -3488,10 +3505,10 @@ export class GameEngine {
           sx = sy = sz = sc;
         }
       } else if (t.wobble > 0) {
-        t.wobble = Math.max(0, t.wobble - clampedRawDt * 2.5);
-        const w = Math.sin(t.wobble * Math.PI * 5) * t.wobble * 0.24;
+        t.wobble = Math.max(0, t.wobble - clampedRawDt * 2.35);
+        const w = Math.sin(t.wobble * Math.PI * 5.5) * t.wobble * 0.3;
         sx = 1 + w;
-        sy = 1 - w * 1.15;
+        sy = 1 - w * 1.25;
         sz = 1 + w;
       } else if (t.hitFlash > 0) {
         t.hitFlash -= clampedRawDt;
