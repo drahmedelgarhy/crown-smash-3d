@@ -1,16 +1,16 @@
 // Unified Newtonian Ballistics & Material Physics Profiles for EGYSMASH
 
-export const WORLD_GRAVITY = -18.0; // Unified gravity (m/s^2) for BOTH projectiles and dynamic rigid bodies
-export const SETTLE_LINEAR_SPEED = 0.18; // m/s
-export const SETTLE_ANGULAR_SPEED = 0.26; // rad/s
+export const WORLD_GRAVITY = -21.0; // Snappy arcade gravity with rock-solid 60Hz resting stacks
+export const SETTLE_LINEAR_SPEED = 0.24; // m/s
+export const SETTLE_ANGULAR_SPEED = 0.34; // rad/s
 export const CLEAR_FALL_Y = -1.65; // Y threshold below stage deck where knocked-off objects count as toppled
 
 export const POWER_CONFIG = Object.freeze({
   minRatio: 0.35,
   maxRatio: 1.0,
-  defaultRatio: 0.78,
-  minSpeed: 10.8, // m/s — steep ~38-deg mortar lob arc capable of clearing front stone cover
-  maxSpeed: 27.5, // m/s — flat high-energy kinetic punch for fracturing wood/stone
+  defaultRatio: 0.88,
+  minSpeed: 11.7, // m/s — steep mortar lob arc capable of clearing front stone cover
+  maxSpeed: 30.8, // m/s — fast, crisp, flat kinetic punch (~28% faster default flight, zero 60Hz tunneling!)
 });
 
 /**
@@ -22,8 +22,8 @@ export const MATERIAL_PROFILES = Object.freeze({
     mass: 1.65,
     friction: 0.58,
     restitution: 0.12,
-    linearDamping: 0.08,
-    angularDamping: 0.18,
+    linearDamping: 0.10,
+    angularDamping: 0.24,
     breakable: true,
     hp: 2,
     fractureSpeed: 9.2, // Relative normal impact speed (m/s) required to crack/break

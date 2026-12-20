@@ -10335,5 +10335,180 @@ body, button, input, select, h1, h2, h3, h4, p, span, b, small {
   }
 }
 
+/* ============================================================================
+   EGYSMASH v14 — SUNLIT CHEERFUL ROYAL-CARTOON BRIGHT UI PALETTE
+   Eliminates gloomy dark-navy buttons & panels in favor of vibrant Sky-Blue,
+   Turquoise, Sunny Emerald, Warm Coral-Gold, and Clean Pearl-Cream surfaces!
+   ============================================================================ */
+
+/* 1. Top Lobby Resource Pills & Settings Button — Vibrant Sky-Blue & Glossy Gold */
+.lobby-topbar.egy-unified-topbar .egy-res-pill {
+  background: linear-gradient(180deg, #2fb8ff 0%, #1684f0 56%, #0f62cc 100%) !important;
+  border: 2px solid #ffe478 !important;
+  box-shadow: 0 4px 0 #0a4699, 0 6px 14px rgba(10, 70, 153, 0.28), inset 0 2px 0 rgba(255, 255, 255, 0.45) !important;
+}
+.lobby-topbar.egy-unified-topbar .egy-res-pill.hearts-pill {
+  background: linear-gradient(180deg, #ff6b98 0%, #ea356c 58%, #c91e53 100%) !important;
+  box-shadow: 0 4px 0 #8f1139, 0 6px 14px rgba(160, 20, 65, 0.28), inset 0 2px 0 rgba(255, 255, 255, 0.45) !important;
+}
+.lobby-topbar.egy-unified-topbar .egy-res-pill.gems-pill {
+  background: linear-gradient(180deg, #34d6ff 0%, #0ea4e8 58%, #0978bf 100%) !important;
+  box-shadow: 0 4px 0 #07558a, 0 6px 14px rgba(9, 120, 191, 0.28), inset 0 2px 0 rgba(255, 255, 255, 0.48) !important;
+}
+.lobby-topbar.egy-unified-topbar .egy-gear-btn,
+.rs-gear-btn.rs-game-gear {
+  background: linear-gradient(180deg, #3ec4ff 0%, #158bf2 60%, #0e66cc 100%) !important;
+  border: 2.2px solid #ffe478 !important;
+  box-shadow: 0 4px 0 #0a4594, 0 6px 12px rgba(10, 69, 148, 0.28), inset 0 2px 0 rgba(255, 255, 255, 0.5) !important;
+}
+
+/* 2. Side Activity Medallions — Joyful Jewel Colors (No Dark Navy!) */
+.egy-side-col .egy-orb.blue-orb {
+  background: linear-gradient(180deg, #43c8ff 0%, #178df5 62%, #0f67cf 100%) !important;
+  border: 2.2px solid #ffe682 !important;
+  box-shadow: 0 4px 0 #0b4a9c, inset 0 2px 0 rgba(255, 255, 255, 0.52) !important;
+}
+.egy-side-col .egy-orb.teal-orb {
+  background: linear-gradient(180deg, #3ef0d0 0%, #12b8a6 62%, #0a8d82 100%) !important;
+  border: 2.2px solid #ffe682 !important;
+  box-shadow: 0 4px 0 #07665e, inset 0 2px 0 rgba(255, 255, 255, 0.52) !important;
+}
+.egy-side-col .egy-orb.purple-orb {
+  background: linear-gradient(180deg, #b873ff 0%, #8638f5 62%, #6620cc 100%) !important;
+  border: 2.2px solid #ffe682 !important;
+  box-shadow: 0 4px 0 #481396, inset 0 2px 0 rgba(255, 255, 255, 0.52) !important;
+}
+.egy-side-col .egy-orb.crimson-orb {
+  background: linear-gradient(180deg, #ff7096 0%, #f0386b 62%, #c91e50 100%) !important;
+  border: 2.2px solid #ffe682 !important;
+  box-shadow: 0 4px 0 #911238, inset 0 2px 0 rgba(255, 255, 255, 0.52) !important;
+}
+.egy-side-col .egy-orb.gold-orb {
+  background: linear-gradient(180deg, #ffdf59 0%, #ff9f1c 62%, #e07600 100%) !important;
+  border: 2.2px solid #fff3b0 !important;
+  box-shadow: 0 4px 0 #9e4f00, inset 0 2px 0 rgba(255, 255, 255, 0.58) !important;
+}
+.egy-side-col .egy-orb.emerald-orb {
+  background: linear-gradient(180deg, #4df07a 0%, #19c44f 62%, #0e993b 100%) !important;
+  border: 2.2px solid #ffe682 !important;
+  box-shadow: 0 4px 0 #086b27, inset 0 2px 0 rgba(255, 255, 255, 0.52) !important;
+}
+.egy-side-col .egy-eb-tag {
+  background: linear-gradient(180deg, #259df7 0%, #1271d6 100%) !important;
+  border: 1.5px solid #ffe682 !important;
+  color: #ffffff !important;
+  text-shadow: 0 1.5px 2px rgba(8, 38, 92, 0.65) !important;
+}
+.egy-side-col .egy-eb-tag.purple-tag {
+  background: linear-gradient(180deg, #a659ff 0%, #7726db 100%) !important;
+}
+.egy-side-col .egy-eb-tag.gold-tag,
+.egy-side-col .egy-eb-tag.season-tag {
+  background: linear-gradient(180deg, #ffbd2e 0%, #eb7d00 100%) !important;
+}
+.egy-side-col .egy-eb-tag.green-tag {
+  background: linear-gradient(180deg, #2ee066 0%, #12a642 100%) !important;
+}
+
+/* 3. Lobby Kingdom Entry Chip & Hero Emerald Play Button */
+.kingdom-entry-pill.egy-entry-chip {
+  background: linear-gradient(180deg, #34beff 0%, #1484eb 58%, #0e63c4 100%) !important;
+  border: 2.4px solid #ffe67a !important;
+  box-shadow: 0 5px 0 #0a448c, 0 8px 18px rgba(10, 68, 140, 0.3), inset 0 2px 0 rgba(255, 255, 255, 0.48) !important;
+  max-width: 260px !important;
+  margin: 0 auto !important;
+}
+.rs-play-btn.egy-hero-play-btn {
+  background: linear-gradient(180deg, #57f276 0%, #22cf4d 52%, #12a638 100%) !important;
+  border: 3px solid #ffe878 !important;
+  box-shadow: 0 6px 0 #0b7525, 0 10px 22px rgba(11, 117, 37, 0.35), inset 0 3px 0 rgba(255, 255, 255, 0.55) !important;
+}
+
+/* 4. Bottom Navigation Dock — Bright Vibrant Sky-Sapphire & Gold (Cheerful, not dark!) */
+.bottom-nav.rs-bottom-nav.egy-bottom-nav {
+  background: linear-gradient(180deg, #32a8ff 0%, #177ee6 52%, #0e5ec2 100%) !important;
+  border-top: 3px solid #ffe678 !important;
+  box-shadow: 0 -6px 20px rgba(14, 94, 194, 0.28), inset 0 2px 0 rgba(255, 255, 255, 0.45) !important;
+}
+.bottom-nav.rs-bottom-nav.egy-bottom-nav .nav-tab.active {
+  background: linear-gradient(180deg, #5fd4ff 0%, #2298ff 52%, #136ee0 100%) !important;
+  border-color: #ffea85 !important;
+  box-shadow: 0 -4px 16px rgba(34, 152, 255, 0.42), inset 0 2px 0 rgba(255, 255, 255, 0.62) !important;
+}
+
+/* 5. Gameplay HUD — Bright Sunlit Sky-Blue Cards, Crisp White Text & Sunny Gold Accents */
+.egy-hud-center-card.egy-winged-card {
+  background: linear-gradient(180deg, #2eb6ff 0%, #1582ea 58%, #0f62c7 100%) !important;
+  border: 2.4px solid #ffe478 !important;
+  box-shadow: 0 5px 0 #0a438f, 0 8px 18px rgba(10, 67, 143, 0.3), inset 0 2px 0 rgba(255, 255, 255, 0.45) !important;
+}
+.egy-hud-state-pill.state-ready {
+  background: linear-gradient(180deg, #49eb73 0%, #1bc44a 100%) !important;
+  border: 1.5px solid #d4ffdf !important;
+  color: #ffffff !important;
+  text-shadow: 0 1px 2px rgba(6, 70, 24, 0.55) !important;
+}
+.egy-hud-prog-track {
+  background: rgba(255, 255, 255, 0.28) !important;
+  border: 1px solid rgba(255, 255, 255, 0.45) !important;
+}
+.egy-hud-prog-fill {
+  background: linear-gradient(90deg, #ffe247 0%, #4df57a 100%) !important;
+}
+.balls-counter-card.rs-balls-plaque.egy-balls-compact {
+  background: linear-gradient(180deg, #32b8ff 0%, #147ce3 100%) !important;
+  border: 2.2px solid #ffe478 !important;
+  box-shadow: 0 4px 0 #0b4a96, inset 0 2px 0 rgba(255, 255, 255, 0.45) !important;
+}
+.egy-obj-breakdown {
+  background: linear-gradient(180deg, #32b8ff 0%, #147ce3 100%) !important;
+  border: 2.2px solid #ffe478 !important;
+  box-shadow: 0 4px 0 #0b4a96, inset 0 2px 0 rgba(255, 255, 255, 0.45) !important;
+}
+
+/* 6. Launch Power Dock — Bright Cheerful Sky-Blue Pill */
+.egy-power-dock {
+  background: linear-gradient(180deg, rgba(42, 174, 255, 0.94) 0%, rgba(19, 118, 224, 0.96) 100%) !important;
+  border: 2.2px solid #ffe67a !important;
+  box-shadow: 0 5px 0 rgba(10, 68, 145, 0.85), 0 8px 16px rgba(10, 68, 145, 0.28), inset 0 2px 0 rgba(255, 255, 255, 0.45) !important;
+}
+.egy-power-step {
+  background: linear-gradient(180deg, #ffdf59 0%, #ff9f1c 100%) !important;
+  border: 1.8px solid #fff3b5 !important;
+  color: #5c2800 !important;
+  box-shadow: 0 2px 0 #b56100 !important;
+}
+
+/* 7. Bottom Gameplay Utility Buttons (Character, Cannon, Boosters, Balls) */
+.egy-ve-dock .egy-ve-btn,
+.egy-ve-dock .ve-ball-btn {
+  background: linear-gradient(180deg, #36bfff 0%, #1582eb 60%, #0e60c4 100%) !important;
+  border: 2.2px solid #ffe67a !important;
+  box-shadow: 0 4px 0 #09418a, inset 0 2px 0 rgba(255, 255, 255, 0.45) !important;
+}
+.egy-ve-dock .ve-ball-btn {
+  background: linear-gradient(180deg, #ffba36 0%, #f57c00 100%) !important;
+  box-shadow: 0 4px 0 #9e4700, inset 0 2px 0 rgba(255, 255, 255, 0.5) !important;
+}
+
+/* 8. Modals & Panels — Lighter, Sunnier Royal Sky Instead of Heavy Dark Navy */
+.modal-card,
+.egy-modal-card {
+  background: linear-gradient(180deg, #2a9df5 0%, #166fd4 55%, #1155b3 100%) !important;
+  border: 3px solid #ffe67a !important;
+  box-shadow: 0 12px 32px rgba(10, 56, 128, 0.42), inset 0 2px 0 rgba(255, 255, 255, 0.42) !important;
+}
+.tab-panel.rs-full-panel {
+  background: linear-gradient(180deg, #32a8ff 0%, #1978e0 48%, #1258b8 100%) !important;
+}
+.egy-panel-topbar {
+  background: linear-gradient(180deg, #45c2ff 0%, #1b89f0 100%) !important;
+  border-bottom: 2.5px solid #ffe67a !important;
+}
+.lobby-vignette.rs-lobby-vignette {
+  background: linear-gradient(180deg, rgba(16, 110, 210, 0.14) 0%, transparent 26%, transparent 72%, rgba(12, 82, 170, 0.24) 100%) !important;
+}
+
+
 
 

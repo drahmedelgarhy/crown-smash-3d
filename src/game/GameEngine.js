@@ -235,15 +235,18 @@ export class GameEngine {
   initRenderer() {
     this.isLowTierGpu = this._detectLowTierRenderer();
     this.qualityTier = this.isLowTierGpu ? 'low' : 'high';
+    const deviceDpr = window.devicePixelRatio || 1;
     this.renderer = new THREE.WebGLRenderer({
-      antialias: true,
+      // MSAA is expensive on mobile tilers; high-density screens already look smooth at 1.2–1.35x.
+      antialias: !this.isLowTierGpu && deviceDpr < 2,
       alpha: true,
       powerPreference: 'high-performance',
+      stencil: false,
     });
-    const maxDpr = this.isLowTierGpu ? 1.15 : 1.5;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
+    this._maxDprCeiling = this.isLowTierGpu ? 1.0 : 1.35;
+    this.renderer.setPixelRatio(Math.min(deviceDpr, this._maxDprCeiling));
     this.renderer.toneMapping = THREE.NeutralToneMapping;
-    this.renderer.toneMappingExposure = 0.96;
+    this.renderer.toneMappingExposure = 1.12;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.shadowMap.enabled = false;
     this.renderer.domElement.style.width = '100%';
@@ -262,18 +265,22 @@ export class GameEngine {
 
   setQualityTier(quality = 'auto') {
     if (!this.renderer) return;
-    let maxDpr = this.isLowTierGpu ? 1.15 : 1.5;
+    let maxDpr = this.isLowTierGpu ? 1.0 : 1.35;
+    this._qualityLocked = false;
     if (quality === 'eco') {
-      maxDpr = 1.0;
+      maxDpr = 0.85;
       this.qualityTier = 'low';
+      this._qualityLocked = true;
     } else if (quality === 'high') {
       maxDpr = 2.0;
       this.qualityTier = 'high';
+      this._qualityLocked = true;
     } else {
       this.qualityTier = this.isLowTierGpu ? 'low' : 'high';
     }
+    this._maxDprCeiling = maxDpr;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
-    this.handleResize();
+    this.handleResize(true);
   }
 
   initScene() {
@@ -863,30 +870,51 @@ export class GameEngine {
 
   clearLevel() {
     this._clearPendingTimers();
-    this.targets.forEach((t) => this.scene.remove(t.mesh));
+    const disposeRoots = [];
+    this.targets.forEach((t) => {
+      this.scene.remove(t.mesh);
+      disposeRoots.push(t.mesh);
+    });
     this.projectiles.forEach((p) => {
       this._releaseProjectileVisuals(p);
     });
-    this.obstacles.forEach((o) => this.scene.remove(o.mesh));
-    this.movingTables.forEach((mt) => this.scene.remove(mt.mesh));
+    this.obstacles.forEach((o) => {
+      this.scene.remove(o.mesh);
+      disposeRoots.push(o.mesh);
+    });
+    this.movingTables.forEach((mt) => {
+      this.scene.remove(mt.mesh);
+      disposeRoots.push(mt.mesh);
+    });
     this.seesaws.forEach((s) => {
       this.scene.remove(s.plankMesh);
       this.scene.remove(s.fulcrumMesh);
+      disposeRoots.push(s.plankMesh, s.fulcrumMesh);
     });
     this.portals.forEach((pt) => {
       this.scene.remove(pt.entryMesh);
       this.scene.remove(pt.exitMesh);
+      disposeRoots.push(pt.entryMesh, pt.exitMesh);
     });
-    this.staticWalls.forEach((w) => this.scene.remove(w.mesh));
-    this.staticMeshes.forEach((m) => this.scene.remove(m));
+    this.staticWalls.forEach((w) => {
+      this.scene.remove(w.mesh);
+      disposeRoots.push(w.mesh);
+    });
+    this.staticMeshes.forEach((m) => {
+      this.scene.remove(m);
+      disposeRoots.push(m);
+    });
     if (this.bossGroup) {
       this.scene.remove(this.bossGroup);
+      disposeRoots.push(this.bossGroup);
       this.bossGroup = null;
     }
     if (this.arenaBackdropGroup) {
       this.scene.remove(this.arenaBackdropGroup);
+      disposeRoots.push(this.arenaBackdropGroup);
       this.arenaBackdropGroup = null;
     }
+    this._disposeLevelResources(disposeRoots);
 
     this.targets = [];
     this.projectiles = [];
@@ -913,6 +941,60 @@ export class GameEngine {
     if (this.callbacks.onScreenShake) {
       this.callbacks.onScreenShake(0, 0);
     }
+  }
+
+  /**
+   * Frees GPU buffers/programs/textures of per-level meshes while preserving AssetFactory caches
+   * (shared geometries/materials/textures reused by every level, projectiles, cannon & lion).
+   */
+  _disposeLevelResources(roots) {
+    if (!roots || roots.length === 0 || !this.assets) return;
+    if (!this._sharedGpuResources) this._sharedGpuResources = new Set();
+    const shared = this._sharedGpuResources;
+    const addShared = (v) => {
+      if (!v || typeof v !== 'object') return;
+      if (v.isBufferGeometry || v.isTexture) {
+        shared.add(v);
+      } else if (v.isMaterial) {
+        shared.add(v);
+        for (const key of Object.keys(v)) {
+          const tex = v[key];
+          if (tex && tex.isTexture) shared.add(tex);
+        }
+      }
+    };
+    const a = this.assets;
+    for (const m of [a.geoCache, a.matCache, a.texCache]) {
+      if (m && typeof m.values === 'function') for (const v of m.values()) addShared(v);
+    }
+    for (const key of Object.keys(a)) {
+      const v = a[key];
+      if (Array.isArray(v)) v.forEach(addShared);
+      else addShared(v);
+    }
+
+    const geos = new Set();
+    const mats = new Set();
+    for (const root of roots) {
+      if (!root || typeof root.traverse !== 'function') continue;
+      root.traverse((o) => {
+        if (o.geometry && !shared.has(o.geometry)) geos.add(o.geometry);
+        if (o.material) {
+          const list = Array.isArray(o.material) ? o.material : [o.material];
+          for (const m of list) if (m && !shared.has(m)) mats.add(m);
+        }
+      });
+    }
+    const texs = new Set();
+    for (const m of mats) {
+      for (const key of Object.keys(m)) {
+        const tex = m[key];
+        if (tex && tex.isTexture && !shared.has(tex)) texs.add(tex);
+      }
+    }
+    geos.forEach((g) => g.dispose());
+    mats.forEach((m) => m.dispose());
+    texs.forEach((t) => t.dispose());
   }
 
   _rebuildAimRaycastTargets() {
@@ -1919,17 +2001,37 @@ export class GameEngine {
     this._tmpRayVec2.set(ndcX, ndcY);
     this.raycaster.setFromCamera(this._tmpRayVec2, this.camera);
 
-    // Intersect smooth continuous aiming reference plane (z = 0.05) so dragging across 3D block silhouettes
-    // never introduces camera-to-cannon parallax snaps or scene-mesh raycast stalls (~0.02ms per pointermove!).
-    if (this.raycaster.ray.intersectPlane(this.targetPlane, this._tmpVec3A)) {
+    // 1) Precise surface pick: aim exactly at the 3D point of the touched target / wall / platform.
+    let picked = false;
+    if (!this._aimPickList) this._aimPickList = [];
+    const pickList = this._aimPickList;
+    pickList.length = 0;
+    for (let i = 0; i < this._raycastTargetMeshes.length; i++) pickList.push(this._raycastTargetMeshes[i]);
+    for (let i = 0; i < this._raycastWallMeshes.length; i++) pickList.push(this._raycastWallMeshes[i]);
+    for (let i = 0; i < this.staticMeshes.length; i++) pickList.push(this.staticMeshes[i]);
+    if (pickList.length > 0) {
+      if (!this._aimHits) this._aimHits = [];
+      this._aimHits.length = 0;
+      this.raycaster.intersectObjects(pickList, true, this._aimHits);
+      for (let i = 0; i < this._aimHits.length; i++) {
+        const h = this._aimHits[i];
+        if (!h.object.visible || h.point.z > 2.2) continue;
+        this.aimTarget.copy(h.point);
+        picked = true;
+        break;
+      }
+    }
+
+    // 2) Fallback: continuous reference plane through the stage depth (empty sky / gaps).
+    if (!picked && this.raycaster.ray.intersectPlane(this.targetPlane, this._tmpVec3A)) {
       const rawY = this._tmpVec3A.y;
-      const mappedY = rawY >= 0.65 ? rawY : -0.15 + 0.8 * Math.exp((rawY - 0.65) / 3.2);
+      const mappedY = rawY >= 0.35 ? rawY : -0.15 + 0.5 * Math.exp((rawY - 0.35) / 2.4);
       this.aimTarget.set(this._tmpVec3A.x, mappedY, this._tmpVec3A.z);
     }
 
-    this.aimTarget.x = THREE.MathUtils.clamp(this.aimTarget.x, -4.3, 4.3);
-    this.aimTarget.y = THREE.MathUtils.clamp(this.aimTarget.y, -0.15, 5.8);
-    this.aimTarget.z = THREE.MathUtils.clamp(this.aimTarget.z, -2.8, 1.45);
+    this.aimTarget.x = THREE.MathUtils.clamp(this.aimTarget.x, -4.6, 4.6);
+    this.aimTarget.y = THREE.MathUtils.clamp(this.aimTarget.y, -0.15, 6.2);
+    this.aimTarget.z = THREE.MathUtils.clamp(this.aimTarget.z, -3.4, 1.8);
 
     this.updateCannonOrientation(false);
     if (immediateArc) {
@@ -2385,6 +2487,7 @@ export class GameEngine {
     if (!customOrigin) {
       const powerShake = 0.02 + this.launchPower * 0.025;
       this.cannonRecoil = (mode === 'mega' || mode === 'rocket' || mode === 'heavy' ? 0.32 : 0.21) * (0.75 + 0.35 * this.launchPower);
+      try { if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') navigator.vibrate(12); } catch {}
       this._applyCannonTransforms();
       if (this.lionRig) {
         this.lionRig.triggerFireRecoil();
@@ -2481,7 +2584,7 @@ export class GameEngine {
       this.queueBodyRemoval(entry.body);
       this._rebuildAimRaycastTargets();
 
-      this.hitStopTimer = 0.04;
+      try { if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') navigator.vibrate(24); } catch {}
       this.particles.burstExplosion(pos, 0.95, 0xff2266);
       this.shakeAmount = Math.max(this.shakeAmount, 0.22);
       sound.playExplosion();
@@ -3288,7 +3391,7 @@ export class GameEngine {
   _stepCannonTransforms(rawDt) {
     const dt = Math.max(0, rawDt);
     if (this.stateMachine.canRotateCannon() || this.rapidFireTimer > 0) {
-      const aimAlpha = 1 - Math.exp(-26 * dt);
+      const aimAlpha = 1 - Math.exp(-36 * dt);
       this.renderedYaw += (this.cannonYaw - this.renderedYaw) * aimAlpha;
       this.renderedPitch += (this.cannonPitch - this.renderedPitch) * aimAlpha;
     }

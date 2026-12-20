@@ -643,17 +643,11 @@ function buildSignatureLevel(lv) {
       seesaws: [],
       pieces,
       intendedSolution: [
-        { x: -2.28, y: 1.02, z: zBase, power: 0.94 },
-        { x: -2.28, y: 2.7, z: zBase, power: 0.94 },
-        { x: -1.36, y: 0.36, z: zBase, power: 0.94 },
-        { x: -1.36, y: 2.48, z: zBase, power: 0.94 },
-        { x: 0, y: 0.42, z: zBase, power: 0.94 },
-        { x: 0, y: 1.72, z: zBase, power: 0.94 },
-        { x: 0, y: 3.04, z: zBase, power: 0.94 },
-        { x: 1.36, y: 0.36, z: zBase, power: 0.94 },
-        { x: 1.36, y: 2.48, z: zBase, power: 0.94 },
-        { x: 2.28, y: 1.02, z: zBase, power: 0.94 },
-      ],
+          { x: 0.001, y: 0.42, z: -1.65, power: 0.45 },
+          { x: 2.349, y: 1.007, z: -1.573, power: 0.45 },
+          { x: -1.204, y: 1.824, z: -1.562, power: 0.45 },
+          { x: -0.013, y: 3.014, z: -1.953, power: 0.45 },
+        ],
     };
   }
 

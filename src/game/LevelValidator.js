@@ -539,8 +539,21 @@ export function validateLevelConfig(cfg, { settleSteps = 90, shotSettleSteps = 1
     );
   }
 
+  const remaining = [];
+  for (const t of targets) {
+    if (t.removed || t.cleared) continue;
+    const bp = t.body.position;
+    remaining.push({ kind: t.kind, isMandatory: t.isMandatory, materialId: t.materialId, x: bp.x, y: bp.y, z: bp.z });
+  }
+  for (const wp of bossWeakpoints) {
+    if (wp.destroyed) continue;
+    const bp = wp.body.position;
+    remaining.push({ kind: 'bossWeakpoint', isMandatory: true, materialId: 'stone', x: bp.x, y: bp.y, z: bp.z });
+  }
+
   return {
     levelId: cfg.id,
+    remaining,
     difficultyCategory: cfg.difficultyCategory || (cfg.superHard ? 'SUPER_HARD' : cfg.difficulty === 'hard' ? 'HARD' : 'NORMAL'),
     environmentId: cfg.environmentId || 'giza_courtyard',
     objectiveType: cfg.objectiveType || cfg.mode || 'objectives',

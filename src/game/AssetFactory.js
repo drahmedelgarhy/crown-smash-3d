@@ -321,23 +321,19 @@ export class AssetFactory {
       envMapIntensity: 1.05,
     });
 
-    this.turquoiseGemMat = new THREE.MeshPhysicalMaterial({
+    this.turquoiseGemMat = new THREE.MeshStandardMaterial({
       color: 0x06c8f5,
       metalness: 0.05,
       roughness: 0.08,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.04,
       emissive: 0x004c6e,
       emissiveIntensity: 0.16,
       envMapIntensity: 1.15,
     });
 
-    this.emeraldGemMat = new THREE.MeshPhysicalMaterial({
+    this.emeraldGemMat = new THREE.MeshStandardMaterial({
       color: 0x08cc52,
       metalness: 0.05,
       roughness: 0.09,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.04,
       emissive: 0x034a1e,
       emissiveIntensity: 0.16,
       envMapIntensity: 1.15,
@@ -376,23 +372,19 @@ export class AssetFactory {
     });
 
     // Iconic Vibrant Glossy Royal Purple-and-Gold Table Materials
-    this.purpleTableMat = new THREE.MeshPhysicalMaterial({
+    this.purpleTableMat = new THREE.MeshStandardMaterial({
       color: 0x7c1eff,
       metalness: 0.1,
       roughness: 0.22,
-      clearcoat: 0.85,
-      clearcoatRoughness: 0.08,
       emissive: 0x240452,
       emissiveIntensity: 0.12,
       envMapIntensity: 1.0,
     });
 
-    this.purpleLegMat = new THREE.MeshPhysicalMaterial({
+    this.purpleLegMat = new THREE.MeshStandardMaterial({
       color: 0x6412d8,
       metalness: 0.12,
       roughness: 0.24,
-      clearcoat: 0.78,
-      clearcoatRoughness: 0.1,
       emissive: 0x1a033d,
       emissiveIntensity: 0.14,
       envMapIntensity: 1.3,
@@ -1080,12 +1072,10 @@ export class AssetFactory {
     const cleanKey = `crwn_mat_v12_${colorKey}_${qw}_${qh}_n`;
     let cleanMat = this.matCache.get(cleanKey);
     if (!cleanMat) {
-      cleanMat = new THREE.MeshPhysicalMaterial({
+      cleanMat = new THREE.MeshStandardMaterial({
         map: this.getCrownBlockTexture(colorKey, w, h, false),
         metalness: 0.08,
         roughness: 0.18,
-        clearcoat: 0.9,
-        clearcoatRoughness: 0.08,
         emissive: warmEm,
         emissiveIntensity: warmEm ? 0.16 : 0,
         envMapIntensity: 1.35,
@@ -1096,11 +1086,10 @@ export class AssetFactory {
     const crackKey = `crwn_mat_v12_${colorKey}_${qw}_${qh}_c`;
     let crackedMat = this.matCache.get(crackKey);
     if (!crackedMat) {
-      crackedMat = new THREE.MeshPhysicalMaterial({
+      crackedMat = new THREE.MeshStandardMaterial({
         map: this.getCrownBlockTexture(colorKey, w, h, true),
         metalness: 0.06,
         roughness: 0.28,
-        clearcoat: 0.55,
         emissive: warmEm,
         emissiveIntensity: warmEm ? 0.14 : 0,
         envMapIntensity: 1.1,
@@ -1181,13 +1170,11 @@ export class AssetFactory {
 
     let mat = this.matCache.get('ice_blk_mat_v12');
     if (!mat) {
-      mat = new THREE.MeshPhysicalMaterial({
+      mat = new THREE.MeshStandardMaterial({
         map: this.getIceBlockTexture(),
         color: 0x70ecff,
         metalness: 0.04,
         roughness: 0.05,
-        clearcoat: 1.0,
-        clearcoatRoughness: 0.03,
         emissive: 0x0aa6ff,
         emissiveIntensity: 0.28,
         transparent: true,
@@ -1395,12 +1382,10 @@ export class AssetFactory {
     const glassMatKey = `gblk_mat_v12_${glassColorKey}`;
     let glassMat = this.matCache.get(glassMatKey);
     if (!glassMat) {
-      glassMat = new THREE.MeshPhysicalMaterial({
+      glassMat = new THREE.MeshStandardMaterial({
         color: pal.glass,
         metalness: 0.02,
         roughness: 0.05,
-        clearcoat: 1.0,
-        clearcoatRoughness: 0.03,
         emissive: pal.glass,
         emissiveIntensity: isClear ? 0.05 : 0.08,
         transparent: true,
@@ -1424,10 +1409,9 @@ export class AssetFactory {
 
     if (!isClear) {
       const coreMat = this.matCache.get(`gblk_core_v13_${glassColorKey}`) || (() => {
-        const m = new THREE.MeshPhysicalMaterial({
+        const m = new THREE.MeshStandardMaterial({
           color: pal.glass,
           roughness: 0.12,
-          clearcoat: 0.9,
           emissive: pal.glass,
           emissiveIntensity: 0.12,
           envMapIntensity: 0.9,
@@ -1516,12 +1500,10 @@ export class AssetFactory {
     const matKey = `rub_mat_v13_${colorKey}`;
     let mat = this.matCache.get(matKey);
     if (!mat) {
-      mat = new THREE.MeshPhysicalMaterial({
+      mat = new THREE.MeshStandardMaterial({
         map: this.getRubberTexture(colorKey),
         metalness: 0.03,
         roughness: 0.18,
-        clearcoat: 0.94,
-        clearcoatRoughness: 0.06,
         emissive: pal.hex,
         emissiveIntensity: 0.04,
         envMapIntensity: 0.82,
@@ -1542,12 +1524,10 @@ export class AssetFactory {
     const bodyKey = `rub_bump_v13_${colorKey}`;
     let bodyMat = this.matCache.get(bodyKey);
     if (!bodyMat) {
-      bodyMat = new THREE.MeshPhysicalMaterial({
+      bodyMat = new THREE.MeshStandardMaterial({
         color: pal.hex,
         metalness: 0.04,
         roughness: 0.16,
-        clearcoat: 1.0,
-        clearcoatRoughness: 0.05,
         emissive: pal.hex,
         emissiveIntensity: 0.05,
         envMapIntensity: 0.85,
@@ -1555,7 +1535,7 @@ export class AssetFactory {
       this.matCache.set(bodyKey, bodyMat);
     }
     const whiteMat = this.matCache.get('rub_white_v13') || (() => {
-      const m = new THREE.MeshPhysicalMaterial({ color: 0xf4f8ff, roughness: 0.16, clearcoat: 0.88, envMapIntensity: 0.85 });
+      const m = new THREE.MeshStandardMaterial({ color: 0xf4f8ff, roughness: 0.16, envMapIntensity: 0.85 });
       this.matCache.set('rub_white_v13', m);
       return m;
     })();
@@ -1645,12 +1625,10 @@ export class AssetFactory {
 
     let cleanMat = this.matCache.get('pharaoh_clean_v12');
     if (!cleanMat) {
-      cleanMat = new THREE.MeshPhysicalMaterial({
+      cleanMat = new THREE.MeshStandardMaterial({
         map: this.getPharaohStoneTexture(false),
         metalness: 0.08,
         roughness: 0.24,
-        clearcoat: 0.52,
-        clearcoatRoughness: 0.14,
         envMapIntensity: 1.25,
       });
       this.matCache.set('pharaoh_clean_v12', cleanMat);
@@ -1930,12 +1908,10 @@ export class AssetFactory {
     const coreMatKey = `bottle_core_v13_${glassColorKey}`;
     let coreMat = this.matCache.get(coreMatKey);
     if (!coreMat) {
-      coreMat = new THREE.MeshPhysicalMaterial({
+      coreMat = new THREE.MeshStandardMaterial({
         color: pal.glass,
         metalness: 0.02,
         roughness: 0.14,
-        clearcoat: 0.9,
-        clearcoatRoughness: 0.06,
         emissive: pal.glass,
         emissiveIntensity: 0.08,
         transparent: true,
@@ -1964,12 +1940,10 @@ export class AssetFactory {
     const gMatKey = `bottle_mat_v13_${glassColorKey}`;
     let glassMat = this.matCache.get(gMatKey);
     if (!glassMat) {
-      glassMat = new THREE.MeshPhysicalMaterial({
+      glassMat = new THREE.MeshStandardMaterial({
         color: 0xffffff,
         metalness: 0.0,
         roughness: 0.03,
-        clearcoat: 1.0,
-        clearcoatRoughness: 0.02,
         transparent: true,
         opacity: 0.22,
         depthWrite: false,
@@ -2216,11 +2190,10 @@ export class AssetFactory {
 
     // Royal Blue & Emerald Pharaoh Medallion Inlay on front & back faces
     const inlayR = Math.min(w, h) * 0.23;
-    const royalBlueMat = this.matCache.get('target_royal_blue_v12') || new THREE.MeshPhysicalMaterial({
+    const royalBlueMat = this.matCache.get('target_royal_blue_v12') || new THREE.MeshStandardMaterial({
       color: 0x125eff,
       metalness: 0.2,
       roughness: 0.16,
-      clearcoat: 0.9,
       emissive: 0x062066,
       emissiveIntensity: 0.22,
       envMapIntensity: 1.4,
@@ -2272,12 +2245,10 @@ export class AssetFactory {
 
     let shaftMat = this.matCache.get('crystal_prism_v12');
     if (!shaftMat) {
-      shaftMat = new THREE.MeshPhysicalMaterial({
+      shaftMat = new THREE.MeshStandardMaterial({
         color: 0x20e4ff,
         metalness: 0.05,
         roughness: 0.06,
-        clearcoat: 1.0,
-        clearcoatRoughness: 0.04,
         emissive: 0x0088cc,
         emissiveIntensity: 0.32,
         transparent: true,
@@ -2311,12 +2282,10 @@ export class AssetFactory {
     const geo = new THREE.LatheGeometry(pts, 18);
     let mat = this.matCache.get('tnt_mat_v12');
     if (!mat) {
-      mat = new THREE.MeshPhysicalMaterial({
+      mat = new THREE.MeshStandardMaterial({
         map: this.getTNTTexture(),
         metalness: 0.08,
         roughness: 0.22,
-        clearcoat: 0.78,
-        clearcoatRoughness: 0.12,
         emissive: 0x5c0810,
         emissiveIntensity: 0.2,
         envMapIntensity: 1.35,
@@ -2364,17 +2333,17 @@ export class AssetFactory {
       rimMat = this.woodRimMat;
       legMat = this.goldMat;
     } else if (isOasis) {
-      topMat = this.matCache.get('table_oasis_top') || new THREE.MeshPhongMaterial({ color: 0x0e9e74, specular: 0xb8ffdf, shininess: 74 });
+      topMat = this.matCache.get('table_oasis_top') || new THREE.MeshPhongMaterial({ color: 0x18c994, specular: 0xc8ffe8, shininess: 82 });
       this.matCache.set('table_oasis_top', topMat);
       rimMat = this.goldMat;
       legMat = this.sandstoneCreamMat;
     } else if (isFortress) {
-      topMat = this.matCache.get('table_fortress_top') || new THREE.MeshPhongMaterial({ color: 0x453b4a, specular: 0xffd2a6, shininess: 48 });
+      topMat = this.matCache.get('table_fortress_top') || new THREE.MeshPhongMaterial({ color: 0xd99b66, specular: 0xffe4c4, shininess: 56 });
       this.matCache.set('table_fortress_top', topMat);
       rimMat = this.goldMat;
-      legMat = topMat;
+      legMat = this.sandstoneCreamMat;
     } else if (isNile) {
-      topMat = this.matCache.get('table_nile_top') || new THREE.MeshPhongMaterial({ color: 0x1664d8, specular: 0xc2ecff, shininess: 86 });
+      topMat = this.matCache.get('table_nile_top') || new THREE.MeshPhongMaterial({ color: 0x2299ff, specular: 0xd8f4ff, shininess: 90 });
       this.matCache.set('table_nile_top', topMat);
       rimMat = this.goldMat;
       legMat = this.sandstoneCreamMat;
@@ -2541,12 +2510,10 @@ export class AssetFactory {
     const matPrefix = `cannon_skin_v12_${skin.id}`;
     let bodyMat = this.matCache.get(`${matPrefix}_body`);
     if (!bodyMat) {
-      bodyMat = new THREE.MeshPhysicalMaterial({
+      bodyMat = new THREE.MeshStandardMaterial({
         color: skin.body,
         metalness: 0.24,
         roughness: 0.2,
-        clearcoat: 0.92,
-        clearcoatRoughness: 0.08,
         emissive: skin.body,
         emissiveIntensity: 0.08,
         envMapIntensity: 1.5,
@@ -2555,12 +2522,10 @@ export class AssetFactory {
     }
     let collarMat = this.matCache.get(`${matPrefix}_collar`);
     if (!collarMat) {
-      collarMat = new THREE.MeshPhysicalMaterial({
+      collarMat = new THREE.MeshStandardMaterial({
         color: skin.collar || skin.accent,
         metalness: 0.28,
         roughness: 0.16,
-        clearcoat: 1.0,
-        clearcoatRoughness: 0.06,
         emissive: skin.collar || skin.accent,
         emissiveIntensity: 0.06,
         envMapIntensity: 1.6,
@@ -2581,12 +2546,10 @@ export class AssetFactory {
     }
     let gemMat = this.matCache.get(`${matPrefix}_gem`);
     if (!gemMat) {
-      gemMat = new THREE.MeshPhysicalMaterial({
+      gemMat = new THREE.MeshStandardMaterial({
         color: skin.gem,
         metalness: 0.1,
         roughness: 0.08,
-        clearcoat: 1.0,
-        clearcoatRoughness: 0.04,
         emissive: skin.gem,
         emissiveIntensity: 0.52,
         envMapIntensity: 1.9,
@@ -2595,11 +2558,10 @@ export class AssetFactory {
     }
     let wheelMat = this.matCache.get(`${matPrefix}_wheel`);
     if (!wheelMat) {
-      wheelMat = new THREE.MeshPhysicalMaterial({
+      wheelMat = new THREE.MeshStandardMaterial({
         color: skin.wheel || 0x1e74f5,
         metalness: 0.22,
         roughness: 0.22,
-        clearcoat: 0.8,
         envMapIntensity: 1.35,
       });
       this.matCache.set(`${matPrefix}_wheel`, wheelMat);
@@ -3403,11 +3365,10 @@ export class AssetFactory {
     const liqKey = `potion_liq_v13_${potionColor}`;
     let liqMat = this.matCache.get(liqKey);
     if (!liqMat) {
-      liqMat = new THREE.MeshPhysicalMaterial({
+      liqMat = new THREE.MeshStandardMaterial({
         color: pal.glass,
         metalness: 0.02,
         roughness: 0.14,
-        clearcoat: 0.9,
         emissive: pal.glass,
         emissiveIntensity: 0.08,
         transparent: true,
@@ -3448,12 +3409,10 @@ export class AssetFactory {
     const glassKey = `potion_glass_v13_${potionColor}`;
     let glassMat = this.matCache.get(glassKey);
     if (!glassMat) {
-      glassMat = new THREE.MeshPhysicalMaterial({
+      glassMat = new THREE.MeshStandardMaterial({
         color: 0xffffff,
         metalness: 0.0,
         roughness: 0.03,
-        clearcoat: 1.0,
-        clearcoatRoughness: 0.02,
         transparent: true,
         opacity: 0.22,
         depthWrite: false,
@@ -3509,12 +3468,10 @@ export class AssetFactory {
     const matKey = 'purple_crystal_v12';
     let crystalMat = this.matCache.get(matKey);
     if (!crystalMat) {
-      crystalMat = new THREE.MeshPhysicalMaterial({
+      crystalMat = new THREE.MeshStandardMaterial({
         color: 0xc438ff,
         metalness: 0.06,
         roughness: 0.06,
-        clearcoat: 1.0,
-        clearcoatRoughness: 0.04,
         emissive: 0x6200b8,
         emissiveIntensity: 0.36,
         transparent: true,
@@ -3637,11 +3594,10 @@ export class AssetFactory {
       envMapIntensity: 1.05,
     });
     this.matCache.set('colonnade_stone_v12', stoneMat);
-    const lapisMat = this.matCache.get('colonnade_lapis_v12') || new THREE.MeshPhysicalMaterial({
+    const lapisMat = this.matCache.get('colonnade_lapis_v12') || new THREE.MeshStandardMaterial({
       color: 0x1652e0,
       metalness: 0.2,
       roughness: 0.2,
-      clearcoat: 0.85,
       envMapIntensity: 1.4,
     });
     this.matCache.set('colonnade_lapis_v12', lapisMat);
@@ -3688,12 +3644,10 @@ export class AssetFactory {
     const group = new THREE.Group();
     const mat =
       this.matCache.get('m3_sapphire_glass_v12') ||
-      new THREE.MeshPhysicalMaterial({
+      new THREE.MeshStandardMaterial({
         color: 0x18a4ff,
         metalness: 0.04,
         roughness: 0.05,
-        clearcoat: 1.0,
-        clearcoatRoughness: 0.03,
         emissive: 0x0648b8,
         emissiveIntensity: 0.26,
         transparent: true,
@@ -3734,12 +3688,10 @@ export class AssetFactory {
     const group = new THREE.Group();
     const crystalMat =
       this.matCache.get('m3_emerald_crystal_v12') ||
-      new THREE.MeshPhysicalMaterial({
+      new THREE.MeshStandardMaterial({
         color: 0x10ea78,
         metalness: 0.05,
         roughness: 0.05,
-        clearcoat: 1.0,
-        clearcoatRoughness: 0.03,
         emissive: 0x04783a,
         emissiveIntensity: 0.34,
         transparent: true,
@@ -3783,12 +3735,10 @@ export class AssetFactory {
     const group = new THREE.Group();
     const mat =
       this.matCache.get('m3_amethyst_block_v12') ||
-      new THREE.MeshPhysicalMaterial({
+      new THREE.MeshStandardMaterial({
         color: 0xb03cff,
         metalness: 0.05,
         roughness: 0.06,
-        clearcoat: 1.0,
-        clearcoatRoughness: 0.04,
         emissive: 0x52089e,
         emissiveIntensity: 0.3,
         transparent: true,
@@ -3833,12 +3783,10 @@ export class AssetFactory {
     const group = new THREE.Group();
     const mat =
       this.matCache.get('m3_amber_glass_v12') ||
-      new THREE.MeshPhysicalMaterial({
+      new THREE.MeshStandardMaterial({
         color: 0xffae14,
         metalness: 0.04,
         roughness: 0.06,
-        clearcoat: 1.0,
-        clearcoatRoughness: 0.04,
         emissive: 0x994a00,
         emissiveIntensity: 0.24,
         transparent: true,
@@ -3873,11 +3821,10 @@ export class AssetFactory {
     const group = new THREE.Group();
     const lapisMat =
       this.matCache.get('m3_relic_lapis_v12') ||
-      new THREE.MeshPhysicalMaterial({
+      new THREE.MeshStandardMaterial({
         color: 0x1654e0,
         metalness: 0.2,
         roughness: 0.18,
-        clearcoat: 0.9,
         emissive: 0x06206e,
         emissiveIntensity: 0.2,
         envMapIntensity: 1.45,
@@ -3936,12 +3883,10 @@ export class AssetFactory {
 
     const bodyMat =
       this.matCache.get('m3_naphtha_body_v12') ||
-      new THREE.MeshPhysicalMaterial({
+      new THREE.MeshStandardMaterial({
         color: 0xff2238,
         metalness: 0.1,
         roughness: 0.18,
-        clearcoat: 0.92,
-        clearcoatRoughness: 0.08,
         emissive: 0x780914,
         emissiveIntensity: 0.32,
         envMapIntensity: 1.5,
@@ -4094,11 +4039,10 @@ export class AssetFactory {
     const group = new THREE.Group();
     const royalWoodMat =
       this.matCache.get('m3_chest_wood_v12') ||
-      new THREE.MeshPhysicalMaterial({
+      new THREE.MeshStandardMaterial({
         color: 0x1854e0,
         metalness: 0.16,
         roughness: 0.22,
-        clearcoat: 0.85,
         envMapIntensity: 1.35,
       });
     this.matCache.set('m3_chest_wood_v12', royalWoodMat);
@@ -4137,11 +4081,10 @@ export class AssetFactory {
     const group = new THREE.Group();
     const basaltMat =
       this.matCache.get('m3_obelisk_basalt_v12') ||
-      new THREE.MeshPhysicalMaterial({
+      new THREE.MeshStandardMaterial({
         color: 0x203266,
         metalness: 0.24,
         roughness: 0.24,
-        clearcoat: 0.78,
         envMapIntensity: 1.35,
       });
     this.matCache.set('m3_obelisk_basalt_v12', basaltMat);
@@ -4257,44 +4200,37 @@ export class AssetFactory {
       let bMat = this.matCache.get(bMatKey);
       if (!bMat) {
         if (mode === 'ball_solar_gold') {
-          bMat = new THREE.MeshPhysicalMaterial({
+          bMat = new THREE.MeshStandardMaterial({
             color: 0xffcc24,
             metalness: 0.72,
             roughness: 0.16,
-            clearcoat: 1.0,
-            clearcoatRoughness: 0.06,
             emissive: 0xb85e00,
             emissiveIntensity: 0.28,
             envMapIntensity: 1.75,
           });
         } else if (mode === 'ball_horus_amethyst' || mode === 'amethyst') {
-          bMat = new THREE.MeshPhysicalMaterial({
+          bMat = new THREE.MeshStandardMaterial({
             color: 0xa838ff,
             metalness: 0.18,
             roughness: 0.1,
-            clearcoat: 1.0,
-            clearcoatRoughness: 0.04,
             emissive: 0x5c0cc2,
             emissiveIntensity: 0.36,
             envMapIntensity: 1.9,
           });
         } else if (mode === 'ball_fireball') {
-          bMat = new THREE.MeshPhysicalMaterial({
+          bMat = new THREE.MeshStandardMaterial({
             color: 0xff4514,
             metalness: 0.12,
             roughness: 0.14,
-            clearcoat: 0.9,
             emissive: 0xc22200,
             emissiveIntensity: 0.5,
             envMapIntensity: 1.6,
           });
         } else if (mode === 'ball_ice_ball') {
-          bMat = new THREE.MeshPhysicalMaterial({
+          bMat = new THREE.MeshStandardMaterial({
             color: 0x52e8ff,
             metalness: 0.06,
             roughness: 0.05,
-            clearcoat: 1.0,
-            clearcoatRoughness: 0.03,
             emissive: 0x0a6c9e,
             emissiveIntensity: 0.34,
             transparent: true,
@@ -4302,35 +4238,29 @@ export class AssetFactory {
             envMapIntensity: 2.1,
           });
         } else if (mode === 'ball_emerald_ball') {
-          bMat = new THREE.MeshPhysicalMaterial({
+          bMat = new THREE.MeshStandardMaterial({
             color: 0x10e07a,
             metalness: 0.18,
             roughness: 0.1,
-            clearcoat: 1.0,
-            clearcoatRoughness: 0.04,
             emissive: 0x066e38,
             emissiveIntensity: 0.32,
             envMapIntensity: 1.9,
           });
         } else if (mode === 'ball_rainbow_ball') {
-          bMat = new THREE.MeshPhysicalMaterial({
+          bMat = new THREE.MeshStandardMaterial({
             color: 0xfff6ff,
             metalness: 0.25,
             roughness: 0.08,
-            clearcoat: 1.0,
-            clearcoatRoughness: 0.03,
             emissive: 0xb836d6,
             emissiveIntensity: 0.3,
             envMapIntensity: 2.1,
           });
         } else {
-          bMat = new THREE.MeshPhysicalMaterial({
+          bMat = new THREE.MeshStandardMaterial({
             map: this.getPharaohOrbCoreTexture('sniper'),
             color: 0x4cb0ff,
             metalness: 0.28,
             roughness: 0.14,
-            clearcoat: 1.0,
-            clearcoatRoughness: 0.05,
             emissive: 0x0d38a8,
             emissiveIntensity: 0.22,
             envMapIntensity: 1.8,
@@ -4429,12 +4359,10 @@ export class AssetFactory {
     const matKey = `proj_mat_v12_std_${mode}`;
     let coreMat = this.matCache.get(matKey);
     if (!coreMat) {
-      coreMat = new THREE.MeshPhysicalMaterial({
+      coreMat = new THREE.MeshStandardMaterial({
         map: this.getPharaohOrbCoreTexture(mode),
         metalness: 0.25,
         roughness: 0.14,
-        clearcoat: 1.0,
-        clearcoatRoughness: 0.05,
         emissive:
           mode === 'star' ? 0xe61ca3 : mode === 'split' ? 0x098c44 : mode === 'ricochet' ? 0x8c0c22 : mode === 'heavy' ? 0x161c33 : 0x163880,
         emissiveIntensity: mode === 'star' ? 0.45 : 0.2,
