@@ -26,7 +26,7 @@ export const MATERIAL_PROFILES = Object.freeze({
     angularDamping: 0.24,
     breakable: true,
     hp: 2,
-    fractureSpeed: 9.2, // Relative normal impact speed (m/s) required to crack/break
+    fractureSpeed: 12.2, // Relative normal impact speed (m/s) required to crack/break
     passThroughScale: 0.42,
     blastDamageDistRatio: 0.85,
   },
@@ -39,7 +39,7 @@ export const MATERIAL_PROFILES = Object.freeze({
     angularDamping: 0.24,
     breakable: true,
     hp: 3,
-    fractureSpeed: 13.5, // Resists weak/low-power pokes; rewards high power, heavy orbs, or structural collapse
+    fractureSpeed: 19.5, // Sturdy masonry resists normal pokes; rewards high power, heavy orbs, explosives, or structural collapse
     passThroughScale: 0.25,
     blastDamageDistRatio: 0.72,
   },
@@ -118,7 +118,7 @@ export const MATERIAL_PROFILES = Object.freeze({
     angularDamping: 0.28,
     breakable: true,
     hp: 4,
-    fractureSpeed: 15.2, // Armored iron-and-gold masonry; rewards heavy balls, explosions, or structural collapse
+    fractureSpeed: 23.0, // Armored iron-and-gold masonry; rewards heavy balls, explosions, or structural collapse
     passThroughScale: 0.18,
     blastDamageDistRatio: 0.68,
   },
@@ -178,13 +178,16 @@ export function resolvePieceMaterial(piece) {
     case 'specialObjective':
     case 'scarabTarget':
     case 'sacredCat':
+    case 'pinkSphere':
       return MATERIAL_PROFILES.gold;
     case 'rubberBlock':
     case 'rubberBumper':
+    case 'spiralRubber':
       return MATERIAL_PROFILES.rubber;
     case 'lintel':
     case 'dominoBeam':
     case 'crownCube':
+    case 'lionCubCube':
     case 'royalDrum':
     case 'canister':
     case 'giftBox':

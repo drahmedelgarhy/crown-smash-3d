@@ -27,10 +27,8 @@ const BRITTLE_KINDS = new Set([
 const CRYSTAL_KINDS = new Set(['purpleCrystal', 'emeraldCrystal', 'amethystBlock']);
 
 function buildPieceShape(p) {
-  if (
-    p.kind === 'scarabTarget'
-  ) {
-    return new CANNON.Sphere(p.radius || 0.38);
+  if (p.kind === 'scarabTarget' || p.kind === 'pinkSphere') {
+    return new CANNON.Sphere(p.radius || 0.36);
   }
   if (
     p.kind === 'sacredCat' ||
@@ -45,7 +43,8 @@ function buildPieceShape(p) {
     p.kind === 'tnt' ||
     p.kind === 'explosiveBarrel' ||
     p.kind === 'explosiveContainer' ||
-    p.kind === 'rubberBumper'
+    p.kind === 'rubberBumper' ||
+    p.kind === 'spiralRubber'
   ) {
     const r = p.radius || 0.34;
     const h = p.height || 0.86;
@@ -137,16 +136,20 @@ export function validateLevelConfig(cfg, { settleSteps = 90, shotSettleSteps = 1
   let allFoundationsStatic = true;
   for (const tb of cfg.tables || []) {
     const isCol = tb.tableTheme === 'colonnade';
-    const thickness = isCol ? 0.34 : 0.26;
+    const isRound = tb.tableShape === 'round';
+    const thickness = isRound ? 0.28 : isCol ? 0.34 : 0.26;
     const deckH = tb.doubleDeck ? thickness * 1.9 : thickness;
     const physDepth = Math.max(0.85, tb.depth * 0.94);
+    const deckShape = isRound
+      ? new CANNON.Cylinder(tb.width * 0.49, tb.width * 0.49, deckH, 20)
+      : new CANNON.Box(new CANNON.Vec3((tb.width * 0.96) / 2, deckH / 2, physDepth / 2));
     const body = new CANNON.Body({
       mass: 0,
       type: CANNON.Body.STATIC,
       material: matTable,
       collisionFilterGroup: GROUP_SOLID,
       collisionFilterMask: GROUP_SOLID | GROUP_PROJECTILE,
-      shape: new CANNON.Box(new CANNON.Vec3((tb.width * 0.96) / 2, deckH / 2, physDepth / 2)),
+      shape: deckShape,
       position: new CANNON.Vec3(tb.x, tb.y - deckH / 2, tb.z),
     });
     if (body.type !== CANNON.Body.STATIC || body.mass !== 0) allFoundationsStatic = false;
@@ -303,8 +306,10 @@ export function validateLevelConfig(cfg, { settleSteps = 90, shotSettleSteps = 1
         mass = p.mass || Math.max(2.8, (p.w || 0.72) * (p.h || 0.68) * (p.d || 0.72) * 7.8);
       } else if (p.kind === 'reinforcedBlock') {
         mass = p.mass || Math.max(4.8, (p.w || 0.78) * (p.h || 0.72) * (p.d || 0.74) * 12.2);
+      } else if (p.kind === 'pillar') {
+        mass = p.mass || 5.6;
       }
-      const hp = p.hp !== undefined ? p.hp : prof.hp;
+      const hp = p.kind === 'pillar' ? 99 : p.hp !== undefined ? p.hp : prof.hp;
       const isMandatory = isMandatoryPiece(p, cfg.mode);
       if (isMandatory) mandatoryTotal += 1;
 

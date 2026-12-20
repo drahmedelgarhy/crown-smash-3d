@@ -923,6 +923,339 @@ function buildSignatureLevel(lv) {
   return null;
 }
 
+// ==================== V15 7 VIDEO-DERIVED ARCHITECTURES (ALL LEVELS 21 → 1,000,000, INCL. LV 164!) ====================
+function addLionCub(pieces, x, baseY, z, color = 'pink', w = 0.68, h = 0.68, d = 0.68) {
+  pieces.push({ kind: 'lionCubCube', x, y: baseY + h / 2 + 0.004, z, w, h, d, color, hp: 1 });
+}
+
+function addOpaqueJar(pieces, x, baseY, z, color = 'red', radius = 0.31, height = 0.88) {
+  pieces.push({ kind: 'glassBottle', x, y: baseY + height / 2 + 0.004, z, radius, height, glassColor: color });
+}
+
+function addPinkSphere(pieces, x, baseY, z, radius = 0.25, mass = 0.65) {
+  pieces.push({ kind: 'pinkSphere', x, y: baseY + radius + 0.004, z, radius, mass });
+}
+
+function addMarblePillar(pieces, x, baseY, z, height = 1.56, radius = 0.28) {
+  pieces.push({ kind: 'pillar', x, y: baseY + height / 2 + 0.004, z, radius, height, hp: 99, mass: 5.6 });
+}
+
+function buildV15RoundMarbleTemple(lv, ch, prof) {
+  const pieces = [];
+  const tables = [{ x: 0, y: 0, z: 0, width: 6.0, depth: 6.0, tableShape: 'round', doubleDeck: false, tableTheme: 'purple' }];
+
+  // Sturdy heavy cream marble columns framing the round temple (NEVER shatter on hit 1!)
+  addMarblePillar(pieces, -1.96, 0, 0.0, 1.62, 0.29);
+  addMarblePillar(pieces, 1.96, 0, 0.0, 1.62, 0.29);
+  addMarblePillar(pieces, -1.04, 0, 0.88, 1.24, 0.26);
+  addMarblePillar(pieces, 1.04, 0, 0.88, 1.24, 0.26);
+
+  // Gleaming gold front plinth + opaque red striped-lid jar
+  pieces.push({ kind: 'goldBlock', x: 0, y: 0.364, z: 0.88, w: 0.82, h: 0.72, d: 0.74 });
+  addOpaqueJar(pieces, 0, 0.73, 0.88, 'red', 0.3, 0.86);
+
+  // Main middle sanctuary wall (z: -0.18): opaque pure red & yellow striped-lid jars
+  const jarRowXs = [-1.36, -0.68, 0, 0.68, 1.36];
+  jarRowXs.forEach((x, i) => {
+    addOpaqueJar(pieces, x, 0, -0.18, i % 2 === 0 ? 'red' : 'yellow', 0.31, 0.88);
+  });
+  // Twin marble lintel shelf resting solidly across the jars
+  pieces.push({ kind: 'lintel', x: -0.92, y: 0.89 + 0.17, z: -0.18, w: 1.72, h: 0.34, d: 0.82, hp: 3 });
+  pieces.push({ kind: 'lintel', x: 0.92, y: 0.89 + 0.17, z: -0.18, w: 1.72, h: 0.34, d: 0.82, hp: 3 });
+
+  // Tier 2: vivid crimson & sunshine crown cubes
+  [-1.08, -0.36, 0.36, 1.08].forEach((x, i) => {
+    addCrownCube(pieces, x, 1.24, -0.18, 0.68, 0.68, 0.68, i === 0 || i === 3 ? 'red' : 'yellow', 1);
+  });
+  // Tier 3: opaque striped-lid jars
+  [-0.72, 0, 0.72].forEach((x, i) => {
+    addOpaqueJar(pieces, x, 1.93, -0.18, i % 2 === 0 ? 'yellow' : 'red', 0.3, 0.86);
+  });
+  // Tier 4 & Apex Gift Box
+  addCrownCube(pieces, -0.36, 2.8, -0.18, 0.68, 0.68, 0.68, 'gold', 1);
+  addCrownCube(pieces, 0.36, 2.8, -0.18, 0.68, 0.68, 0.68, 'red', 1);
+  addGiftBox(pieces, 0, 3.49, -0.18, 0.7);
+
+  // Back guard row (z: -1.12) with TNT surprise & flanking marble pillars
+  addMarblePillar(pieces, -1.48, 0, -1.12, 1.48, 0.26);
+  addMarblePillar(pieces, 1.48, 0, -1.12, 1.48, 0.26);
+  addOpaqueJar(pieces, -0.74, 0, -1.12, 'yellow', 0.29, 0.86);
+  addOpaqueJar(pieces, 0.74, 0, -1.12, 'red', 0.29, 0.86);
+  pieces.push({ kind: 'tnt', x: 0, y: 0.43, z: -1.12, radius: 0.36, height: 0.84 });
+
+  return {
+    id: lv, mode: 'clear', balls: prof.isSuperHard ? 26 : 24,
+    tactical: { split: 3, ricochet: 2, heavy: 3 },
+    ...ch, unlock: getCycleUnlock(lv), difficulty: prof.isSuperHard ? 'hard' : 'medium', superHard: prof.isSuperHard,
+    stageWidth: 6.0, hasMovingStage: false,
+    tables, staticWalls: [], obstacles: [], portals: [], seesaws: [], pieces,
+  };
+}
+
+function buildV15IceEncasedFortress(lv, ch, prof) {
+  const pieces = [];
+  const tables = [
+    { x: -2.28, y: 0, z: 0, width: 2.02, depth: 2.1, doubleDeck: false, tableTheme: 'wood' },
+    { x: 0, y: 0, z: 0, width: 2.18, depth: 2.15, doubleDeck: false, tableTheme: 'wood' },
+    { x: 2.28, y: 0, z: 0, width: 2.02, depth: 2.1, doubleDeck: false, tableTheme: 'wood' },
+  ];
+
+  [-2.28, 0, 2.28].forEach((tx, tIdx) => {
+    const isCenter = tIdx === 1;
+    const cols = [-0.62, 0, 0.62];
+    cols.forEach((ox, ci) => {
+      const x = tx + ox;
+      // Base: clear icy glass outer casing protecting bright opaque blue/red jars inside!
+      if (ci === 1) {
+        addOpaqueJar(pieces, x, 0, -0.05, tIdx === 1 ? 'red' : 'blue', 0.28, 0.86);
+        addLionCub(pieces, x, 0.87, -0.05, tIdx === 0 ? 'blue' : tIdx === 1 ? 'yellow' : 'pink', 0.58, 0.58, 0.58);
+      } else {
+        addGlassBlock(pieces, x, 0, -0.05, 0.58, 0.86, 0.64, 'clear');
+        addOpaqueJar(pieces, x, 0.87, -0.05, (ci + tIdx) % 2 === 0 ? 'blue' : 'red', 0.26, 0.82);
+      }
+      // Upper ice protective crown shell
+      if (!isCenter || ci !== 1) {
+        addGlassBlock(pieces, x, ci === 1 ? 1.46 : 1.7, -0.05, 0.56, 0.58, 0.62, 'clear');
+      }
+    });
+    // Front low opaque ice shields
+    addGlassBlock(pieces, tx, 0, 0.66, 0.72, 0.62, 0.52, 'clear');
+    if (isCenter) {
+      addGiftBox(pieces, tx, 1.46, -0.05, 0.66);
+      pieces.push({ kind: 'tnt', x: tx, y: 0.43, z: -0.76, radius: 0.34, height: 0.84 });
+    }
+  });
+
+  return {
+    id: lv, mode: 'clear', balls: 21,
+    tactical: { split: 3, ricochet: 2, heavy: 2 },
+    ...ch, unlock: getCycleUnlock(lv), difficulty: prof.isHard ? 'hard' : 'medium', superHard: prof.isSuperHard,
+    stageWidth: 6.58, hasMovingStage: false,
+    tables, staticWalls: [], obstacles: [], portals: [], seesaws: [], pieces,
+  };
+}
+
+function buildV15PurpleHammerSanctum(lv, ch, prof) {
+  const pieces = [];
+  const tables = [
+    { x: -2.26, y: 0, z: 0, width: 1.88, depth: 2.08, doubleDeck: false, tableTheme: 'wood' },
+    { x: 0, y: 0, z: 0, width: 2.38, depth: 2.18, doubleDeck: false, tableTheme: 'wood' },
+    { x: 2.26, y: 0, z: 0, width: 1.88, depth: 2.08, doubleDeck: false, tableTheme: 'wood' },
+  ];
+
+  // Wing sanctuaries: cyan ice bases + purpleGold vertical beams + orange/purple opaque jars
+  [-2.26, 2.26].forEach((tx, side) => {
+    addIceBlock(pieces, tx - 0.52, 0, 0, 0.68, 0.68, 0.68);
+    addIceBlock(pieces, tx + 0.52, 0, 0, 0.68, 0.68, 0.68);
+    addOpaqueJar(pieces, tx - 0.52, 0.69, 0, side === 0 ? 'orange' : 'purple', 0.29, 0.86);
+    addOpaqueJar(pieces, tx + 0.52, 0.69, 0, side === 0 ? 'purple' : 'orange', 0.29, 0.86);
+    addDominoBeam(pieces, tx, 1.56, 0, 1.62, 0.42, 0.68, 'purpleGold');
+    addCrownCube(pieces, tx - 0.42, 1.99, 0, 0.66, 0.66, 0.66, 'purpleGold', 2);
+    addCrownCube(pieces, tx + 0.42, 1.99, 0, 0.66, 0.66, 0.66, 'orange', 1);
+  });
+
+  // Center sanctum: sturdy marble pillars + opaque jars + gold emblem lintel + TNT behind
+  addMarblePillar(pieces, -0.78, 0, 0.15, 1.56, 0.27);
+  addMarblePillar(pieces, 0.78, 0, 0.15, 1.56, 0.27);
+  addOpaqueJar(pieces, 0, 0, 0.15, 'purple', 0.31, 0.88);
+  pieces.push({ kind: 'tnt', x: 0, y: 0.43, z: -0.62, radius: 0.36, height: 0.84 });
+  pieces.push({ kind: 'lintel', x: 0, y: 1.57 + 0.17, z: 0.15, w: 2.18, h: 0.34, d: 0.82, hp: 3 });
+  addOpaqueJar(pieces, -0.62, 1.92, 0.15, 'orange', 0.28, 0.84);
+  addOpaqueJar(pieces, 0.62, 1.92, 0.15, 'purple', 0.28, 0.84);
+  addLionCub(pieces, 0, 1.92, 0.15, 'purple', 0.68, 0.68, 0.68);
+  addGiftBox(pieces, 0, 2.61, 0.15, 0.68);
+
+  const obstacles = [{ kind: 'hammer', pivotX: 0, pivotY: 7.75, z: 1.92, armLength: 5.2, maxAngle: 0.66, speed: Math.min(1.35, 0.95 + prof.tier * 0.4) }];
+
+  return {
+    id: lv, mode: 'clear', balls: 23,
+    tactical: { split: 3, ricochet: 2, heavy: 3 },
+    ...ch, unlock: getCycleUnlock(lv), difficulty: 'hard', superHard: prof.isSuperHard,
+    stageWidth: 6.4, hasMovingStage: false,
+    tables, staticWalls: [], obstacles, portals: [], seesaws: [], pieces,
+  };
+}
+
+function buildV15TntMascotWall(lv, ch, prof) {
+  const pieces = [];
+  const tables = [
+    { x: -2.2, y: 0, z: 0, width: 1.92, depth: 2.0, doubleDeck: false, tableTheme: 'wood' },
+    { x: 0, y: 0, z: 0, width: 2.12, depth: 2.0, doubleDeck: false, tableTheme: 'wood' },
+    { x: 2.2, y: 0, z: 0, width: 1.92, depth: 2.0, doubleDeck: false, tableTheme: 'wood' },
+  ];
+  const cubColors = ['pink', 'yellow', 'blue', 'orange', 'green', 'purple'];
+
+  [-2.2, 0, 2.2].forEach((tx, tIdx) => {
+    // Tier 0: vivid emerald green crown blocks flanking explosive TNT barrels!
+    addCrownCube(pieces, tx - 0.62, 0, 0, 0.64, 0.66, 0.66, 'green', 1);
+    pieces.push({ kind: 'tnt', x: tx, y: 0.36, z: 0, radius: 0.31, height: 0.7 });
+    addCrownCube(pieces, tx + 0.62, 0, 0, 0.64, 0.66, 0.66, 'green', 1);
+
+    // Tier 1: smiling Golden Pharaoh Lion Cub mascot wall
+    addLionCub(pieces, tx - 0.56, 0.67, 0, cubColors[(tIdx * 2 + lv) % cubColors.length], 0.64, 0.64, 0.64);
+    addLionCub(pieces, tx + 0.56, 0.67, 0, cubColors[(tIdx * 2 + 1 + lv) % cubColors.length], 0.64, 0.64, 0.64);
+
+    // Tier 2: vivid emerald horizontal beam
+    addDominoBeam(pieces, tx, 1.32, 0, 1.72, 0.42, 0.68, 'green');
+
+    // Tier 3: more Lion Cub cubes + TNT on center
+    if (tIdx === 1) {
+      pieces.push({ kind: 'tnt', x: tx, y: 1.75 + 0.31, z: 0, radius: 0.29, height: 0.62 });
+      addLionCub(pieces, tx - 0.64, 1.75, 0, 'orange', 0.6, 0.62, 0.62);
+      addLionCub(pieces, tx + 0.64, 1.75, 0, 'pink', 0.6, 0.62, 0.62);
+    } else {
+      addLionCub(pieces, tx - 0.52, 1.75, 0, cubColors[(tIdx + 3) % cubColors.length], 0.62, 0.62, 0.62);
+      addLionCub(pieces, tx + 0.52, 1.75, 0, cubColors[(tIdx + 4) % cubColors.length], 0.62, 0.62, 0.62);
+    }
+
+    // Tier 4: warm orange acacia wood top beam
+    pieces.push({ kind: 'woodBeam', x: tx, y: 2.38 + 0.18, z: 0, w: 1.68, h: 0.36, d: 0.68, hp: 2 });
+    if (tIdx === 1) addGiftBox(pieces, tx, 2.75, 0, 0.68);
+    else addOpaqueJar(pieces, tx, 2.75, 0, tIdx === 0 ? 'red' : 'yellow', 0.28, 0.82);
+  });
+
+  const obstacles = [{ kind: 'hammer', pivotX: 0, pivotY: 7.75, z: 1.9, armLength: 5.15, maxAngle: 0.62, speed: 1.0 }];
+
+  return {
+    id: lv, mode: 'clear', balls: 19,
+    tactical: { split: 3, ricochet: 2, heavy: 2 },
+    ...ch, unlock: getCycleUnlock(lv), difficulty: 'hard', superHard: prof.isSuperHard,
+    stageWidth: 6.32, hasMovingStage: false,
+    tables, staticWalls: [], obstacles, portals: [], seesaws: [], pieces,
+  };
+}
+
+function buildV15WhiteMarbleVault(lv, ch, prof) {
+  const pieces = [];
+  const tables = [{ x: 0, y: 0, z: 0, width: 6.4, depth: 2.4, doubleDeck: false, tableTheme: 'wood' }];
+
+  // Base: 6 tall opaque purple & red striped-lid jars
+  const xs = [-2.25, -1.35, -0.45, 0.45, 1.35, 2.25];
+  xs.forEach((x, i) => {
+    addOpaqueJar(pieces, x, 0, 0, i % 2 === 0 ? 'purple' : 'red', 0.31, 1.14);
+  });
+
+  // Mid deck: 3 vivid sky-blue wave-band horizontal lintels (iceband)
+  [-1.8, 0, 1.8].forEach((x) => {
+    addDominoBeam(pieces, x, 1.15, 0, 1.68, 0.42, 0.72, 'iceband');
+  });
+
+  // Tier 2: 5 chalk-white marble crown arches
+  [-1.8, -0.9, 0, 0.9, 1.8].forEach((x) => {
+    addCrownCube(pieces, x, 1.58, 0, 0.76, 0.74, 0.72, 'white', 2);
+  });
+
+  // Tier 3: twin sky-blue wave lintels
+  [-0.95, 0.95].forEach((x) => {
+    addDominoBeam(pieces, x, 2.33, 0, 1.82, 0.38, 0.72, 'iceband');
+  });
+
+  // Tier 4: opaque striped-lid jars + center Gift Box + apex chalk-white crown
+  addOpaqueJar(pieces, -1.25, 2.72, 0, 'purple', 0.29, 0.84);
+  addOpaqueJar(pieces, 1.25, 2.72, 0, 'red', 0.29, 0.84);
+  addGiftBox(pieces, 0, 2.72, 0, 0.7);
+  addCrownCube(pieces, 0, 3.43, 0, 0.72, 0.7, 0.7, 'white', 1);
+
+  return {
+    id: lv, mode: 'clear', balls: 26,
+    tactical: { split: 3, ricochet: 2, heavy: 3 },
+    ...ch, unlock: getCycleUnlock(lv), difficulty: 'medium', superHard: prof.isSuperHard,
+    stageWidth: 6.4, hasMovingStage: false,
+    tables, staticWalls: [], obstacles: [], portals: [], seesaws: [], pieces,
+  };
+}
+
+function buildV15JengaEmeraldTower(lv, ch, prof) {
+  const pieces = [];
+  const tables = [{ x: 0, y: 0, z: 0, width: 4.5, depth: 2.8, doubleDeck: false, tableTheme: 'wood' }];
+
+  // Centerpiece: candy-pink diagonal spiral bouncy rubber pillar!
+  pieces.push({ kind: 'spiralRubber', x: 0, y: 1.425, z: 0, radius: 0.38, height: 2.84, hp: 99, mass: 3.2 });
+
+  // Twin 5-story emerald / royal-blue / acacia-wood Jenga stacks flanking the spiral pillar
+  [-1.16, 1.16].forEach((tx, side) => {
+    addCrownCube(pieces, tx, 0, 0, 0.84, 0.52, 0.88, 'green', 1);
+    pieces.push({ kind: 'woodBeam', x: tx, y: 0.525 + 0.21, z: 0, w: 0.86, h: 0.42, d: 0.92, hp: 2 });
+    addCrownCube(pieces, tx, 0.95, 0, 0.84, 0.52, 0.88, 'blue', 1);
+    pieces.push({ kind: 'woodBeam', x: tx, y: 1.475 + 0.21, z: 0, w: 0.86, h: 0.42, d: 0.92, hp: 2 });
+    addCrownCube(pieces, tx, 1.9, 0, 0.84, 0.52, 0.88, 'green', 1);
+    pieces.push({ kind: 'woodBeam', x: tx, y: 2.425 + 0.21, z: 0, w: 0.86, h: 0.42, d: 0.92, hp: 2 });
+
+    // Outer ground accent opaque striped-lid jars
+    addOpaqueJar(pieces, tx + (side === 0 ? -0.78 : 0.78), 0, 0.42, side === 0 ? 'green' : 'blue', 0.28, 0.86);
+  });
+
+  // Grand top bridge spanning both towers and spiral centerpiece
+  pieces.push({ kind: 'lintel', x: 0, y: 2.855 + 0.18, z: 0, w: 3.25, h: 0.36, d: 0.9, hp: 3 });
+  addOpaqueJar(pieces, -1.1, 3.22, 0, 'green', 0.29, 0.86);
+  addOpaqueJar(pieces, 1.1, 3.22, 0, 'blue', 0.29, 0.86);
+  addLionCub(pieces, -0.5, 3.22, 0, 'yellow', 0.62, 0.62, 0.62);
+  addLionCub(pieces, 0.5, 3.22, 0, 'green', 0.62, 0.62, 0.62);
+  addGiftBox(pieces, 0, 3.85, 0, 0.68);
+
+  return {
+    id: lv, mode: 'clear', balls: 24,
+    tactical: { split: 3, ricochet: 3, heavy: 2 },
+    ...ch, unlock: getCycleUnlock(lv), difficulty: 'hard', superHard: prof.isSuperHard,
+    stageWidth: 4.5, hasMovingStage: false,
+    tables, staticWalls: [], obstacles: [], portals: [], seesaws: [], pieces,
+  };
+}
+
+function buildV15RainbowCakeSphere(lv, ch, prof) {
+  const pieces = [];
+  const tables = [{ x: 0, y: 0, z: 0, width: 6.1, depth: 6.1, tableShape: 'round', doubleDeck: false, tableTheme: 'purple' }];
+
+  // 5 rock-solid horizontal rainbow layers resting flat on each other,
+  // with 0.44m-wide stepped ledges holding glossy hot-pink spheres (r=0.17, diam=0.34 -> zero wedging!)
+  const layers = [
+    { color: 'red', w: 4.5, d: 0.9, h: 0.46 },
+    { color: 'orange', w: 3.62, d: 0.86, h: 0.46 },
+    { color: 'yellow', w: 2.74, d: 0.82, h: 0.46 },
+    { color: 'green', w: 1.86, d: 0.78, h: 0.46 },
+    { color: 'purple', w: 0.98, d: 0.74, h: 0.46 },
+  ];
+  let curY = 0;
+  layers.forEach((layer, i) => {
+    pieces.push({
+      kind: 'dominoBeam',
+      x: 0,
+      y: curY + layer.h / 2 + 0.004,
+      z: -0.08,
+      w: layer.w,
+      h: layer.h,
+      d: layer.d,
+      color: layer.color,
+      mass: 4.4 - i * 0.55,
+    });
+    if (i > 0) {
+      const prev = layers[i - 1];
+      const ledgeX = (prev.w + layer.w) * 0.25;
+      addPinkSphere(pieces, -ledgeX, curY, -0.08, 0.17, 0.32);
+      addPinkSphere(pieces, ledgeX, curY, -0.08, 0.17, 0.32);
+    }
+    curY += layer.h + 0.005;
+  });
+  addGiftBox(pieces, 0, curY, -0.08, 0.68);
+
+  // Glossy hot-pink front deck spheres + heavy cream marble wing pillars + back opaque striped-lid jars
+  [-1.44, -0.48, 0.48, 1.44].forEach((x) => addPinkSphere(pieces, x, 0, 0.92, 0.28, 0.85));
+  addMarblePillar(pieces, -2.18, 0, -1.08, 1.48, 0.25);
+  addMarblePillar(pieces, 2.18, 0, -1.08, 1.48, 0.25);
+  addOpaqueJar(pieces, -1.24, 0, -1.12, 'red', 0.29, 0.86);
+  addOpaqueJar(pieces, -0.42, 0, -1.12, 'blue', 0.29, 0.86);
+  addOpaqueJar(pieces, 0.42, 0, -1.12, 'yellow', 0.29, 0.86);
+  addOpaqueJar(pieces, 1.24, 0, -1.12, 'purple', 0.29, 0.86);
+
+  return {
+    id: lv, mode: 'clear', balls: prof.isSuperHard ? 22 : 20,
+    tactical: { split: 3, ricochet: 3, heavy: 3 },
+    ...ch, unlock: getCycleUnlock(lv), difficulty: 'hard', superHard: Boolean(prof.isSuperHard || lv % 7 === 6),
+    stageWidth: 6.1, hasMovingStage: false,
+    tables, staticWalls: [], obstacles: [], portals: [], seesaws: [], pieces,
+  };
+}
+
 // ==================== 1,000,000-LEVEL AUTO-SCALING PROCEDURAL ARCHITECT ====================
 export function getLevelConfig(rawLevelNum) {
   const lv = Math.max(1, Math.min(MAX_LEVEL, Math.floor(rawLevelNum)));
@@ -939,315 +1272,26 @@ export function getLevelConfig(rawLevelNum) {
 
   const ch = getChapterInfo(lv);
   const prof = computeDifficultyProfile(lv);
-  const rng = makeRng(lv * 9973 + 37);
 
-  if (prof.isSuperHard) {
-    return attachEnv(buildMegaCitadel(lv, ch, prof));
-  }
-
-  const {
-    tier, isHard, hasGlass, hasRubber, hasTemple, hasGold, hasMovingStage, stageWidth, stoneHp, motionSpeed, obstacleSpeed,
-  } = prof;
-
-  const pieces = [];
-  const staticWalls = [];
-  const obstacles = [];
-  const portals = [];
-  const seesaws = [];
-
-  // Choose Moving Stage motion pattern automatically for Level 51 → 1,000,000!
-  let stageMotion = null;
-  if (hasMovingStage) {
-    const mTypes = ['slideX', 'slideX', 'wave', 'orbit'];
-    const mKind = mTypes[(lv + Math.floor(rng() * 2)) % mTypes.length];
-    stageMotion = {
-      kind: mKind,
-      rangeX: Number((1.1 + Math.min(0.65, tier * 0.65)).toFixed(2)),
-      rangeY: mKind === 'slideX' ? 0 : Number((0.24 + Math.min(0.22, tier * 0.2)).toFixed(2)),
-      speed: motionSpeed,
-    };
-  }
-
-  const defaultTheme = lv % 2 === 0 ? 'purple' : 'wood';
-  let tables = [{ x: 0, y: 0, z: 0, width: stageWidth, depth: 2.55, doubleDeck: isHard || lv >= 20, motion: stageMotion, tableTheme: defaultTheme }];
-
-  // Build available architectural archetypes based on unlocked 10-level cycles!
-  const archetypes = [
-    'iceCandyWall',
-    'dominoTwinSkyscrapers',
-    'purpleViaductBridge',
-    'propellerTriplePier',
-    'royalFacade',
-    'organColonnade',
-    'twinCitadels',
-    'lapisVault',
-  ];
-  if (hasGlass) archetypes.push('crystalGlassPalace', 'glassBridgeFort');
-  if (hasRubber) archetypes.push('rubberPinballArena', 'bouncyCastle');
-  if (hasTemple) archetypes.push('templeArchway', 'seesawArena');
-  if (hasGold) archetypes.push('goldKarnakVault', 'portalSanctum');
-
-  // Bias newly unlocked era archetype strongly during its debut 10-level cycle!
-  let arch;
-  if (lv >= 12 && lv <= 20 && lv % 2 === 0) arch = 'crystalGlassPalace';
-  else if (lv >= 22 && lv <= 30 && lv % 2 === 0) arch = 'rubberPinballArena';
-  else if (lv >= 32 && lv <= 40 && lv % 2 === 0) arch = 'templeArchway';
-  else if (lv >= 42 && lv <= 50 && lv % 2 === 0) arch = 'goldKarnakVault';
-  else arch = archetypes[(lv + Math.floor(rng() * 3)) % archetypes.length];
-
-  const wide = stageWidth >= 6.4;
-
-  if (arch === 'iceCandyWall') {
-    tables[0].tableTheme = 'wood';
-    const cols = wide ? 8 : 7;
-    const sp = 0.74;
-    const sx = -((cols - 1) * sp) / 2;
-    for (let i = 0; i < cols; i++) {
-      const x = sx + i * sp;
-      addIceBlock(pieces, x, 0, 0, 0.72, 0.68, 0.72);
-      addRoyalDrum(pieces, x, 0.69, 0, 0.34, 0.66, (i + lv) % 2 === 0 ? 'purpleFleur' : 'blueCrown');
-      pieces.push({ kind: 'canister', x, y: 1.36 + 0.33, z: 0, radius: 0.33, height: 0.66, color: i % 2 === 0 ? 'yellow' : 'orange' });
-      if (i > 0 && i < cols - 1) {
-        addCrownCube(pieces, x, 2.03, 0, 0.7, 0.68, 0.7, CAN_COLORS[(i + lv) % 4 === 0 ? 5 : 4], 1);
-      }
+  // V15 Master Upgrade: ALL procedural Levels 21 → 1,000,000 (including Level 164!)
+  // rotate cleanly across the 7 distinct video-derived architectures (24-36 dense pieces, 19-26 balls)!
+  if (lv >= 21) {
+    const slot = (lv - 21) % 7;
+    if (prof.isSuperHard && slot !== 3 && slot !== 6) {
+      return attachEnv(slot % 2 === 0 ? buildV15RainbowCakeSphere(lv, ch, prof) : buildV15RoundMarbleTemple(lv, ch, prof));
     }
-    addGiftBox(pieces, 0, 2.72, 0, 0.7);
-  } else if (arch === 'dominoTwinSkyscrapers') {
-    const shift = wide ? 1.56 : 1.34;
-    tables = [
-      { x: -shift, y: 0, z: -0.22, width: 2.42, depth: 1.8, doubleDeck: false, tableTheme: 'wood', motion: stageMotion },
-      { x: shift, y: 0, z: 0.28, width: 2.42, depth: 1.8, doubleDeck: false, tableTheme: 'wood', motion: stageMotion ? { ...stageMotion, phase: Math.PI } : null },
-    ];
-    const colA = lv % 2 === 0 ? 'blue' : 'purple';
-    const colB = lv % 2 === 0 ? 'gold' : 'orange';
-    addGlassBlock(pieces, -shift - 0.7, 0, -0.22, 0.68, 1.36, 0.68, 'clear');
-    addDominoBeam(pieces, -shift - 0.7, 1.37, -0.22, 0.66, 2.04, 0.66, colA);
-    for (let r = 0; r < 4; r++) addCrownCube(pieces, -shift, r * 0.69, -0.22, 0.68, 0.68, 0.68, colA, 1);
-    addDominoBeam(pieces, -shift + 0.7, 0, -0.22, 0.66, 2.04, 0.66, colA);
-    addGlassBlock(pieces, -shift + 0.7, 2.05, -0.22, 0.68, 1.36, 0.68, 'clear');
-
-    for (let r = 0; r < 4; r++) {
-      addCrownCube(pieces, shift - 0.7, r * 0.69, 0.28, 0.68, 0.68, 0.68, colB, 1);
-      addCrownCube(pieces, shift, r * 0.69, 0.28, 0.68, 0.68, 0.68, colB, 1);
-    }
-    addGlassBlock(pieces, shift + 0.7, 0, 0.28, 0.68, 1.36, 0.68, 'clear');
-    addDominoBeam(pieces, shift + 0.7, 1.37, 0.28, 0.66, 2.04, 0.66, colB);
-    addGiftBox(pieces, shift, 4 * 0.69, 0.28, 0.68);
-  } else if (arch === 'purpleViaductBridge') {
-    tables[0].tableTheme = 'purple';
-    const pXs = wide ? [-2.5, -1.25, 0, 1.25, 2.5] : [-2.2, -1.1, 0, 1.1, 2.2];
-    pXs.forEach((px, i) => {
-      addRoyalDrum(pieces, px, 0, 0, 0.35, 0.68, 'blueCrown');
-      addRoyalDrum(pieces, px, 0.69, 0, 0.35, 0.68, 'blueCrown');
-      addCrownCube(pieces, px, 1.38, 0, 0.7, 0.7, 0.7, 'purple', 1);
-      if (i === 0 || i === 4) addIceBlock(pieces, px, 2.09, 0, 0.7, 0.68, 0.7);
-    });
-    addDominoBeam(pieces, -0.58, 2.09, 0, 1.5, 0.64, 0.7, 'purple');
-    addDominoBeam(pieces, 0.58, 2.09, 0, 1.5, 0.64, 0.7, 'purple');
-    [-1.1, 0, 1.1].forEach((px, idx) => {
-      if (idx === 1) addGiftBox(pieces, px, 2.74, 0, 0.72);
-      else pieces.push({ kind: 'canister', x: px, y: 2.74 + 0.34, z: 0, radius: 0.34, height: 0.68, color: 'orange' });
-    });
-  } else if (arch === 'propellerTriplePier') {
-    tables = [
-      { x: -2.42, y: 0, z: 0, width: 1.08, depth: 1.75, doubleDeck: false, tableTheme: 'purple' },
-      { x: 0, y: 0, z: 0, width: 3.24, depth: 2.05, doubleDeck: false, tableTheme: 'purple', motion: stageMotion },
-      { x: 2.42, y: 0, z: 0, width: 1.08, depth: 1.75, doubleDeck: false, tableTheme: 'purple' },
-    ];
-    [-2.42, 2.42].forEach((px) => {
-      for (let r = 0; r < 4; r++) addIceBlock(pieces, px, r * 0.7, 0, 0.74, 0.69, 0.72);
-    });
-    addDominoBeam(pieces, -1.1, 0, 0, 0.68, 2.08, 0.7, 'orange');
-    addDominoBeam(pieces, 1.1, 0, 0, 0.68, 2.08, 0.7, 'orange');
-    addCrownCube(pieces, -0.37, 0, 0, 0.7, 0.7, 0.7, 'orange', 1);
-    addCrownCube(pieces, 0.37, 0, 0, 0.7, 0.7, 0.7, 'orange', 1);
-    addIceBlock(pieces, -0.37, 0.71, 0, 0.7, 0.68, 0.7);
-    addIceBlock(pieces, 0.37, 0.71, 0, 0.7, 0.68, 0.7);
-    addCrownCube(pieces, -0.37, 1.4, 0, 0.7, 0.69, 0.7, 'sky', 1);
-    addCrownCube(pieces, 0.37, 1.4, 0, 0.7, 0.69, 0.7, 'sky', 1);
-    [-0.74, 0, 0.74].forEach((x) => addCrownCube(pieces, x, 2.1, 0, 0.7, 0.68, 0.7, 'sky', 1));
-    addGiftBox(pieces, 0, 2.79, 0, 0.7);
-    obstacles.push({ kind: 'propeller', pivotX: 0, pivotY: 2.25, z: 1.5, poleLength: 5.6, bladeSpan: 2.1, speed: obstacleSpeed * 0.9 });
-  } else if (arch === 'crystalGlassPalace') {
-    const cols = wide ? 6 : 5;
-    const sp = wide ? 1.0 : 0.96;
-    const sx = -((cols - 1) * sp) / 2;
-    for (let i = 0; i < cols; i++) {
-      const x = sx + i * sp;
-      addGlassBlock(pieces, x, 0, -0.35, 0.82, 0.84, 0.74, GLASS_KEYS[(i + lv) % 5]);
-      pieces.push({ kind: 'glassBottle', x, y: 1.32, z: -0.35, radius: 0.29, height: 0.92, glassColor: GLASS_KEYS[(i + lv + 2) % 5] });
-      if (i > 0 && i < cols - 1) {
-        pieces.push({ kind: 'canister', x, y: 2.16, z: -0.35, radius: 0.31, height: 0.66, color: CAN_COLORS[(i + lv) % 8] });
-      }
-    }
-    addColorRowPyramid(pieces, isHard ? 4 : 3, 0, 0.56, 0.32, 0.66, lv % 7, 0, 'glass');
-    if (lv % 3 === 0) addGiftBox(pieces, 0, 2.52, -0.35, 0.72);
-  } else if (arch === 'glassBridgeFort') {
-    addTempleBay(pieces, -1.55, 0, -0.15, 'glassBlock', 1.28, 2.35, rng, 'bottles');
-    addTempleBay(pieces, 1.55, 0, -0.15, 'glassBottle', 1.22, 2.35, rng, hasGold ? 'gold' : 'canister');
-    if (wide) {
-      addGlassBlock(pieces, 0, 0, 0.55, 0.9, 0.85, 0.74, 'ruby');
-      addGiftBox(pieces, 0, 0.86, 0.55, 0.72);
-    }
-  } else if (arch === 'rubberPinballArena') {
-    // Bouncy Pinball Arena with flanking rubber bumpers & center rubber trampoline blocks!
-    const bx = wide ? 2.45 : 2.05;
-    addRubberBumper(pieces, -bx, 0, 0.45, 0.44, 0.82, 'hotpink');
-    addRubberBumper(pieces, bx, 0, 0.45, 0.44, 0.82, 'cyan');
-    [-1.05, 0, 1.05].forEach((x, idx) => {
-      addRubberBlock(pieces, x, 0, 0.4, 0.88, 0.82, 0.74, RUBBER_KEYS[(idx + lv) % 4]);
-      pieces.push({ kind: hasGlass ? 'glassBottle' : 'canister', x, y: 1.28, z: 0.4, radius: 0.3, height: 0.88, color: CAN_COLORS[(idx + lv) % 8], glassColor: GLASS_KEYS[(idx + lv) % 5] });
-    });
-    const backCols = wide ? 6 : 5;
-    const sp = 0.96;
-    const sx = -((backCols - 1) * sp) / 2;
-    for (let i = 0; i < backCols; i++) {
-      const x = sx + i * sp;
-      addTallTube(pieces, x, 0, -0.5, 1.65, CAN_COLORS[(i + lv) % 8], 0.3);
-      addJarStack(pieces, x, -0.5, isHard ? 2 : 1, 1.67, 0.31, 0.65, i + lv + 2);
-    }
-    if (lv % 2 === 0) addGiftBox(pieces, 0, 2.35, -0.5, 0.72);
-  } else if (arch === 'bouncyCastle') {
-    addTempleBay(pieces, -1.55, 0, -0.2, 'rubberBlock', 1.25, 2.35, rng, 'bottles');
-    addTempleBay(pieces, 1.55, 0, -0.2, 'rubberBlock', 1.25, 2.35, rng, 'gift');
-    addColorRowPyramid(pieces, 3, 0, 0.6, 0.32, 0.66, lv % 7, 0, hasGlass ? 'glass' : 'classic');
-  } else if (arch === 'royalFacade') {
-    const cols = wide ? [-2.4, -1.55, -0.75, 0.75, 1.55, 2.4] : [-1.9, -1.15, 1.15, 1.9];
-    cols.forEach((x, idx) => {
-      addTallTube(pieces, x, 0, -0.45, 1.65, idx % 2 === 0 ? 'purple' : 'red', 0.3);
-      pieces.push({ kind: 'canister', x, y: 2.0, z: -0.45, radius: 0.31, height: 0.66, color: 'yellow' });
-    });
-    addCobaltStone(pieces, 0, 0, -0.45, 0.9, 1.65, 0.72, stoneHp);
-    addCobaltStone(pieces, 0, 1.67, -0.45, 2.8, 0.52, 0.72, 2);
-    addColorRowPyramid(pieces, 3, 2.21, -0.45, 0.31, 0.65, lv % 7, 0, hasGlass ? 'glass' : 'classic');
-    addColorRowPyramid(pieces, isHard ? 4 : 3, 0, 0.55, 0.32, 0.66, (lv + 2) % 7, 0, 'classic');
-    if (lv % 4 === 0) addGiftBox(pieces, 0, 4.18, -0.45, 0.7);
-  } else if (arch === 'organColonnade') {
-    const cols = wide ? 7 : isHard ? 6 : 5;
-    const spacing = cols >= 7 ? 0.88 : cols === 6 ? 0.92 : 1.04;
-    const startX = -((cols - 1) * spacing) / 2;
-    for (let i = 0; i < cols; i++) {
-      const x = startX + i * spacing;
-      if (hasTemple && i % 2 === 1) {
-        pieces.push({ kind: 'pillar', x, y: 0.85, z: -0.2, radius: 0.28, height: 1.68 });
-        pieces.push({ kind: 'glassBottle', x, y: 2.15, z: -0.2, radius: 0.29, height: 0.9, glassColor: GLASS_KEYS[(i + lv) % 5] });
-      } else {
-        const hTube = 1.42 + ((i + lv) % 3) * 0.22;
-        addTallTube(pieces, x, 0, -0.2, hTube, CAN_COLORS[(i + lv) % CAN_COLORS.length], 0.3);
-        addJarStack(pieces, x, -0.2, 2, hTube + 0.02, 0.31, 0.65, i + lv + 2);
-      }
-    }
-    [-1.35, 0, 1.35].forEach((x, idx) => {
-      if (hasRubber && idx === 1) addRubberBumper(pieces, x, 0, 0.64, 0.42, 0.78, 'lime');
-      else addCobaltStone(pieces, x, 0, 0.64, 0.88, 0.8, 0.66, 2);
-    });
-  } else if (arch === 'twinCitadels') {
-    const twinShift = wide ? 2.15 : 1.88;
-    tables = [
-      {
-        x: -twinShift, y: 0.1, z: 0, width: wide ? 2.9 : 2.55, depth: 2.55, doubleDeck: isHard,
-        motion: hasMovingStage ? { kind: 'slideX', rangeX: 0.65, rangeY: 0.18, speed: motionSpeed, phase: 0 } : null,
-      },
-      {
-        x: twinShift, y: 0.1, z: 0, width: wide ? 2.9 : 2.55, depth: 2.55, doubleDeck: isHard,
-        motion: hasMovingStage ? { kind: 'slideX', rangeX: 0.65, rangeY: 0.18, speed: motionSpeed, phase: Math.PI } : null,
-      },
-    ];
-    [-twinShift, twinShift].forEach((tx, side) => {
-      if (hasTemple) {
-        addTempleBay(pieces, tx, 0.1, 0, side === 0 ? 'pillar' : 'glassBlock', 1.4, 2.25, rng, hasGold ? 'gold' : 'bottles');
-      } else {
-        addCobaltStone(pieces, tx, 0.1, 0.48, 0.96, 0.82, 0.68, stoneHp);
-        addTallTube(pieces, tx - 0.62, 0.1, -0.35, 1.68, side === 0 ? 'red' : 'purple', 0.3);
-        addTallTube(pieces, tx + 0.62, 0.1, -0.35, 1.68, side === 0 ? 'purple' : 'magenta', 0.3);
-        addCobaltStone(pieces, tx, 1.8, -0.35, 1.85, 0.48, 0.68, 2);
-        addColorRowPyramid(pieces, 3, 2.3, -0.35, 0.3, 0.64, side * 3 + lv, tx);
-      }
-    });
-  } else if (arch === 'lapisVault') {
-    const frontXs = wide ? [-2.15, -1.08, 0, 1.08, 2.15] : [-1.55, -0.52, 0.52, 1.55];
-    frontXs.forEach((x) => {
-      addCobaltStone(pieces, x, 0, 0.52, 0.92, 0.88, 0.7, stoneHp);
-      pieces.push({ kind: 'canister', x, y: 1.24, z: 0.52, radius: 0.31, height: 0.66, color: CAN_COLORS[lv % 8] });
-    });
-    pieces.push({ kind: 'tnt', x: 0, y: 0.44, z: -0.45, radius: 0.38, height: 0.84 });
-    [-1.85, -0.92, 0.92, 1.85].forEach((x, i) => {
-      addTallTube(pieces, x, 0, -0.45, 1.72, i % 2 === 0 ? 'purple' : 'red', 0.31);
-      addJarStack(pieces, x, -0.45, 2, 1.74, 0.31, 0.65, i + lv);
-    });
-    addGiftBox(pieces, 0, 0.92, -0.45, 0.72);
-  } else if (arch === 'tieredPyramid') {
-    addColorRowPyramid(pieces, isHard || wide ? 5 : 4, 0, -0.18, 0.34, 0.7, lv % 8, 0, hasGlass ? 'glass' : 'classic');
-    addCobaltStone(pieces, -1.55, 0, 0.68, 0.92, 0.88, 0.7, stoneHp);
-    addCobaltStone(pieces, 1.55, 0, 0.68, 0.92, 0.88, 0.7, stoneHp);
-    if (hasRubber) addRubberBumper(pieces, 0, 0, 0.72, 0.42, 0.76, 'hotpink');
-    addTallTube(pieces, -2.3, 0, -0.18, 1.65, 'red', 0.3);
-    addTallTube(pieces, 2.3, 0, -0.18, 1.65, 'red', 0.3);
-  } else if (arch === 'templeArchway') {
-    addTempleBay(pieces, -1.6, 0, -0.1, 'pillar', 1.7, 2.45, rng, 'bottles');
-    addTempleBay(pieces, 1.6, 0, -0.1, 'pillar', 1.7, 2.45, rng, 'prism');
-    if (hasRubber) addRubberBumper(pieces, 0, 0, 0.56, 0.4, 0.74, 'lime');
-  } else if (arch === 'seesawArena') {
-    tables = [{ x: 0, y: 0, z: 0, width: stageWidth, depth: 2.35, doubleDeck: true, tableTheme: 'purple' }];
-    [-2.05, -1.18, 1.18, 2.05].forEach((x, idx) => {
-      pieces.push({
-        kind: idx % 2 === 0 ? 'glassBottle' : 'canister',
-        x, y: 0.48, z: 0, radius: 0.31, height: 0.92,
-        color: CAN_COLORS[(idx + lv) % 8], glassColor: GLASS_KEYS[(idx + lv) % 5],
-      });
-    });
-    pieces.push({ kind: hasGold ? 'goldBlock' : 'pharaohStone', x: -1.6, y: 1.32, z: 0, w: 0.85, h: 0.72, d: 0.72, hp: 2 });
-    pieces.push({ kind: hasGold ? 'goldBlock' : 'pharaohStone', x: 1.6, y: 1.32, z: 0, w: 0.85, h: 0.72, d: 0.72, hp: 2 });
-    addGiftBox(pieces, 0, 0, 0, 0.7);
-  } else if (arch === 'portalSanctum') {
-    addTempleBay(pieces, 0, 0, -0.35, 'glassBottle', 1.15, 3.0, rng, 'gold');
-    pieces.push({ kind: 'tnt', x: 0, y: 0.45, z: -0.35, radius: 0.38, height: 0.84 });
-    pieces.push({ kind: 'crystalPrism', x: -2.05, y: 0.56, z: 0, radius: 0.34, height: 1.06 });
-    pieces.push({ kind: 'crystalPrism', x: 2.05, y: 0.56, z: 0, radius: 0.34, height: 1.06 });
-    addRubberBumper(pieces, -2.05, 1.12, 0, 0.38, 0.72, 'cyan');
-    addRubberBumper(pieces, 2.05, 1.12, 0, 0.38, 0.72, 'hotpink');
-    const side = lv % 2 === 0 ? 1 : -1;
-    portals.push({ entry: { x: side * 2.45, y: 3.35, z: 1.25 }, exit: { x: 0, y: 3.9, z: -0.35 }, exitDir: { x: 0, y: -1, z: 0 } });
-  } else {
-    // goldKarnakVault
-    addTempleBay(pieces, -1.65, 0, -0.3, 'pillar', 1.65, 2.4, rng, 'prism');
-    addTempleBay(pieces, 1.65, 0, -0.3, 'pillar', 1.65, 2.4, rng, 'gold');
-    addCobaltStone(pieces, 0, 0, 0.62, 1.0, 0.88, 0.74, stoneHp);
-    pieces.push({ kind: 'crystalPrism', x: 0, y: 1.44, z: 0.62, radius: 0.34, height: 1.06 });
-    addGiftBox(pieces, -1.65, 3.15, -0.3, 0.7);
-  }
-
-  // Smoothly escalating dynamic obstacles from Level 5+
-  if (obstacles.length === 0 && seesaws.length === 0 && portals.length === 0 && lv >= 5 && (isHard || lv % 3 === 0)) {
-    if (lv % 9 === 0) {
-      obstacles.push({ kind: 'propeller', pivotX: 0, pivotY: 2.25, z: 1.5, poleLength: 5.6, bladeSpan: 2.1, speed: obstacleSpeed * 0.9 });
-    } else if (lv % 6 === 0) {
-      obstacles.push({ kind: 'shield', y: 1.75, z: 1.75, rangeX: 2.15, speed: obstacleSpeed, w: 1.46, h: 0.88 });
-    } else {
-      obstacles.push({ kind: 'hammer', pivotX: 0, pivotY: 7.75, z: 1.88, armLength: 5.35, maxAngle: 0.7, speed: obstacleSpeed * 0.92 });
+    switch (slot) {
+      case 0: return attachEnv(buildV15IceEncasedFortress(lv, ch, prof));
+      case 1: return attachEnv(buildV15PurpleHammerSanctum(lv, ch, prof));
+      case 2: return attachEnv(buildV15TntMascotWall(lv, ch, prof));
+      case 3: return attachEnv(buildV15RoundMarbleTemple(lv, ch, prof)); // Level 164 lands RIGHT HERE!
+      case 4: return attachEnv(buildV15WhiteMarbleVault(lv, ch, prof));
+      case 5: return attachEnv(buildV15JengaEmeraldTower(lv, ch, prof));
+      case 6:
+      default:
+        return attachEnv(buildV15RainbowCakeSphere(lv, ch, prof));
     }
   }
 
-  // Smart auto-scaling ball budget!
-  const ratio = Math.max(0.42, 0.64 - tier * 0.18);
-  const balls = Math.max(8, Math.min(20, Math.round(pieces.length * ratio) + (isHard ? 3 : 3) + (hasMovingStage ? 2 : 0)));
-
-  return attachEnv({
-    id: lv,
-    mode: 'clear',
-    balls,
-    tactical: { split: 2 + (isHard ? 1 : 0), ricochet: 2, heavy: hasGold ? 3 : 2 },
-    ...ch,
-    unlock: getCycleUnlock(lv),
-    difficulty: isHard ? 'hard' : lv <= 10 ? 'normal' : 'medium',
-    superHard: false,
-    stageWidth,
-    hasMovingStage: tables.some((t) => Boolean(t.motion && t.motion.kind)),
-    tables,
-    staticWalls,
-    obstacles,
-    portals,
-    seesaws,
-    pieces,
-  });
+  return attachEnv(buildMegaCitadel(lv, ch, prof));
 }

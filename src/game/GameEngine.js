@@ -1243,8 +1243,11 @@ export class GameEngine {
     (cfg.tables || []).forEach((tb) => {
       const resolvedTheme = tb.tableTheme || (env ? env.tableTheme : 'wood') || 'wood';
       const isColonnade = resolvedTheme === 'colonnade';
-      const thickness = isColonnade ? 0.34 : 0.26;
-      const mesh = isColonnade
+      const isRound = tb.tableShape === 'round';
+      const thickness = isRound ? 0.28 : isColonnade ? 0.34 : 0.26;
+      const mesh = isRound
+        ? this.assets.createRoundTempleTableGroup(tb.width * 0.5, thickness)
+        : isColonnade
         ? this.assets.createTempleColonnadeGroup(tb.width, tb.depth, thickness)
         : this.assets.createWoodenTableGroup(tb.width, tb.depth, thickness, tb.doubleDeck, false, resolvedTheme);
       mesh.position.set(tb.x, tb.y, tb.z);
@@ -1253,13 +1256,16 @@ export class GameEngine {
 
       const deckH = tb.doubleDeck ? thickness * 1.9 : thickness;
       const physDepth = Math.max(0.85, tb.depth * 0.94);
+      const deckShape = isRound
+        ? new CANNON.Cylinder(tb.width * 0.49, tb.width * 0.49, deckH, 20)
+        : new CANNON.Box(new CANNON.Vec3((tb.width * 0.96) / 2, deckH / 2, physDepth / 2));
       const body = new CANNON.Body({
         mass: 0,
         type: CANNON.Body.STATIC,
         material: this.matTable,
         collisionFilterGroup: GROUP_SOLID,
         collisionFilterMask: GROUP_SOLID | GROUP_PROJECTILE,
-        shape: new CANNON.Box(new CANNON.Vec3((tb.width * 0.96) / 2, deckH / 2, physDepth / 2)),
+        shape: deckShape,
         position: new CANNON.Vec3(tb.x, tb.y - deckH / 2, tb.z),
       });
       body.velocity.set(0, 0, 0);
@@ -1540,16 +1546,39 @@ export class GameEngine {
     } else if (p.kind === 'crownCube') {
       mesh = this.assets.createCrownCubeMesh(p.w, p.h, p.d, p.color || 'orange');
       shape = new CANNON.Box(new CANNON.Vec3(p.w / 2, p.h / 2, p.d / 2));
-      mass = 1.55;
-      const cmap = { orange: 0xff6e0a, blue: 0x1c6cff, sky: 0x42a2ff, gold: 0xffbe18, purple: 0x8a22f5, red: 0xea1d38 };
-      colorHex = cmap[p.color] || 0xff6e0a;
-      hp = p.hp || 1;
+      mass = p.mass || 1.55;
+      const cmap = { orange: 0xff7d14, blue: 0x147bff, sky: 0x1ac8ff, iceband: 0x40a8ff, gold: 0xffd018, yellow: 0xffd014, purple: 0x8a24f5, purpleGold: 0x8a24f5, red: 0xe61436, green: 0x18db2c, pink: 0xff2b9d, white: 0xf2f5ff };
+      colorHex = cmap[p.color] || 0xff7d14;
+      hp = p.hp !== undefined ? p.hp : 1;
     } else if (p.kind === 'dominoBeam') {
       mesh = this.assets.createCrownCubeMesh(p.w, p.h, p.d, p.color || 'blue');
       shape = new CANNON.Box(new CANNON.Vec3(p.w / 2, p.h / 2, p.d / 2));
-      mass = 2.05;
-      const cmap = { orange: 0xff6e0a, blue: 0x1c6cff, gold: 0xffbe18, purple: 0x8a22f5 };
-      colorHex = cmap[p.color] || 0x1c6cff;
+      mass = p.mass || 2.15;
+      const cmap = { orange: 0xff7d14, blue: 0x147bff, sky: 0x1ac8ff, iceband: 0x40a8ff, gold: 0xffd018, yellow: 0xffd014, purple: 0x8a24f5, purpleGold: 0x8a24f5, red: 0xe61436, green: 0x18db2c, pink: 0xff2b9d, white: 0xf2f5ff };
+      colorHex = cmap[p.color] || 0x147bff;
+      hp = p.hp !== undefined ? p.hp : 2;
+    } else if (p.kind === 'lionCubCube') {
+      mesh = this.assets.createLionCubCubeMesh(p.w || 0.72, p.h || 0.72, p.d || 0.7, p.color || 'pink');
+      shape = new CANNON.Box(new CANNON.Vec3((p.w || 0.72) / 2, (p.h || 0.72) / 2, (p.d || 0.7) / 2));
+      mass = p.mass || 1.45;
+      const cmap = { pink: 0xff2b9d, yellow: 0xffd014, blue: 0x147bff, orange: 0xff7d14, green: 0x18db2c, purple: 0x8a24f5 };
+      colorHex = cmap[p.color] || 0xff2b9d;
+      hp = p.hp !== undefined ? p.hp : 1;
+    } else if (p.kind === 'pinkSphere') {
+      const r = p.radius || 0.36;
+      mesh = this.assets.createPinkSphereMesh(r);
+      shape = new CANNON.Sphere(r);
+      mass = p.mass || 1.25;
+      colorHex = 0xff2b9d;
+      hp = 99;
+    } else if (p.kind === 'spiralRubber') {
+      const r = p.radius || 0.38;
+      const h = p.height || 2.6;
+      mesh = this.assets.createSpiralRubberPillarMesh(r, h);
+      shape = new CANNON.Cylinder(r, r, h, 14);
+      mass = p.mass || 3.2;
+      colorHex = 0xff2a9d;
+      hp = 99;
     } else if (p.kind === 'iceBlock') {
       mesh = this.assets.createIceBlockMesh(p.w, p.h, p.d);
       shape = new CANNON.Box(new CANNON.Vec3(p.w / 2, p.h / 2, p.d / 2));
@@ -1599,20 +1628,21 @@ export class GameEngine {
     } else if (p.kind === 'pillar') {
       mesh = this.assets.createPharaohPillarMesh(p.radius, p.height);
       shape = new CANNON.Cylinder(p.radius * 1.05, p.radius * 1.1, p.height, 14);
-      mass = 3.4;
-      colorHex = 0xe8c488;
-      hp = p.hp || 3;
+      mass = p.mass || 5.6;
+      colorHex = 0xfff0d4;
+      // Sturdy heavy cream marble columns NEVER shatter on first hit — they block, tilt, slide & topple off!
+      hp = 99;
     } else if (p.kind === 'lintel') {
       mesh = this.assets.createTempleLintelMesh(p.w, p.h, p.d);
       shape = new CANNON.Box(new CANNON.Vec3(p.w / 2, p.h / 2, p.d / 2));
-      mass = 2.1;
-      colorHex = 0xe6bc78;
-      hp = p.hp || 2;
+      mass = 2.4;
+      colorHex = 0xfff0d4;
+      hp = p.hp || 3;
     } else if (p.kind === 'goldBlock') {
       mesh = this.assets.createGoldBlockMesh(p.w, p.h, p.d);
       shape = new CANNON.Box(new CANNON.Vec3(p.w / 2, p.h / 2, p.d / 2));
       mass = 3.6;
-      colorHex = 0xffcb2b;
+      colorHex = 0xffdc36;
       hp = 99;
     } else if (p.kind === 'crystalPrism') {
       mesh = this.assets.createCrystalPrismMesh(p.radius, p.height);
@@ -2373,10 +2403,20 @@ export class GameEngine {
       );
     }
 
-    const activeBallTrail = ballSpec ? ballSpec.trailHex : (this.equippedBallSpec ? this.equippedBallSpec.trailHex : 0x3da8ff);
+    const equippedTrail =
+      this.equippedBallSpec && this.equippedBallSpec.id && this.equippedBallSpec.id !== 'royal_blue'
+        ? this.equippedBallSpec.trailHex
+        : 0xfff8e6;
+    const activeBallTrail = ballSpec
+      ? ballSpec.id === 'royal_blue'
+        ? 0xfff8e6
+        : ballSpec.trailHex
+      : equippedTrail;
     const ribbonColor =
       ballSpec
-        ? ballSpec.trailHex
+        ? ballSpec.id === 'royal_blue'
+          ? 0xfff8e6
+          : ballSpec.trailHex
         : effectiveMode === 'rocket'
         ? 0xff9422
         : effectiveMode === 'star'
@@ -2392,7 +2432,7 @@ export class GameEngine {
         : effectiveMode === 'heavy'
         ? 0xffd233
         : activeBallTrail;
-    const ribbonData = this._acquireRibbonSlot(ribbonColor, effectiveMode === 'mega' ? 0.18 : radius > 0.23 ? 0.135 : 0.11);
+    const ribbonData = this._acquireRibbonSlot(ribbonColor, effectiveMode === 'mega' ? 0.2 : radius > 0.23 ? 0.165 : 0.15);
     if (ribbonData) {
       this.updateTrailRibbon(ribbonData, muzzle);
     }

@@ -1,34 +1,39 @@
 import * as THREE from 'three';
 
 export const PALETTE = {
-  red: { main: '#ff2448', light: '#ff8096', dark: '#b80a28', band: '#ffe652' },
-  purple: { main: '#8e2eff', light: '#cf8aff', dark: '#540eb8', band: '#ffe854' },
-  pink: { main: '#ff42b0', light: '#ff96d4', dark: '#b30d6e', band: '#fff080' },
-  magenta: { main: '#ff30c8', light: '#ff8ee0', dark: '#a60d7e', band: '#ffeb66' },
-  yellow: { main: '#ffc800', light: '#fff078', dark: '#d67800', band: '#fffce0' },
-  blue: { main: '#1e88ff', light: '#7ed0ff', dark: '#0b4cd4', band: '#ffea54' },
-  sky: { main: '#26d6ff', light: '#a3f2ff', dark: '#0c88c4', band: '#ffffff' },
-  orange: { main: '#ff7b14', light: '#ffc65c', dark: '#cc4400', band: '#fff078' },
+  red: { main: '#e61436', light: '#ff6e84', dark: '#a60822', band: '#ffe652' },
+  purple: { main: '#8a24f5', light: '#cc82ff', dark: '#520cb3', band: '#ffdf38' },
+  purpleGold: { main: '#8a24f5', light: '#cc82ff', dark: '#520cb3', band: '#ffd824' },
+  pink: { main: '#ff2b9d', light: '#ff8cd0', dark: '#b50c6b', band: '#fff080' },
+  magenta: { main: '#ff24be', light: '#ff88df', dark: '#a80c7b', band: '#ffeb66' },
+  yellow: { main: '#ffd014', light: '#fff27a', dark: '#d47f00', band: '#fffce0' },
+  blue: { main: '#147bff', light: '#78caff', dark: '#0848c4', band: '#ffea54' },
+  sky: { main: '#1ac8ff', light: '#99f0ff', dark: '#0a82c4', band: '#ffffff' },
+  iceband: { main: '#40a8ff', light: '#b3e6ff', dark: '#1462b8', band: '#ffffff' },
+  orange: { main: '#ff7d14', light: '#ffc85c', dark: '#c94800', band: '#fff078' },
   turquoise: { main: '#00d8eb', light: '#82faff', dark: '#007d96', band: '#ffeb5c' },
-  green: { main: '#18db58', light: '#7effa4', dark: '#098732', band: '#ffeb66' },
-  gold: { main: '#ffca18', light: '#fff280', dark: '#c96a00', band: '#fffce0' },
+  green: { main: '#18db2c', light: '#84ff66', dark: '#0b8c18', band: '#ffeb66' },
+  gold: { main: '#ffd018', light: '#fff488', dark: '#cc7a00', band: '#fffce0' },
+  white: { main: '#f2f5ff', light: '#ffffff', dark: '#b8c4e0', band: '#ffe478' },
 };
 
-// Joyful, jewel-bright, eye-pleasing translucent candy glass colors (Yellow, Red, Blue, Green, Sky-Blue, Pink + Amethyst & Amber!)
+// Pure, vivid, candy-glossy OPAQUE jar colors (exact Video 1, 3 & 4 look: red, yellow, blue, sky, pink, green, orange, purple!)
 export const GLASS_COLORS = {
-  clear: { glass: 0x08c4ff, core: 0xbaf6ff, rim: 0xffffff, opacity: 0.72 },
-  sky: { glass: 0x08b8ff, core: 0xa6f2ff, rim: 0xffffff, opacity: 0.86 },
-  yellow: { glass: 0xffb200, core: 0xffe966, rim: 0xfffce0, opacity: 0.9 },
-  sunshine: { glass: 0xffb200, core: 0xffe966, rim: 0xfffce0, opacity: 0.9 },
-  red: { glass: 0xf20c36, core: 0xff708d, rim: 0xffe3ea, opacity: 0.9 },
-  ruby: { glass: 0xf20c36, core: 0xff708d, rim: 0xffe3ea, opacity: 0.9 },
-  blue: { glass: 0x0a66ff, core: 0x70beff, rim: 0xe6f4ff, opacity: 0.9 },
-  sapphire: { glass: 0x0a66ff, core: 0x70beff, rim: 0xe6f4ff, opacity: 0.9 },
-  green: { glass: 0x06c444, core: 0x6bff9c, rim: 0xe0ffeb, opacity: 0.9 },
-  emerald: { glass: 0x06c444, core: 0x6bff9c, rim: 0xe0ffeb, opacity: 0.9 },
-  pink: { glass: 0xff1e92, core: 0xff8ed0, rim: 0xffe8f6, opacity: 0.9 },
-  amber: { glass: 0xf56e00, core: 0xffc654, rim: 0xfff3d4, opacity: 0.9 },
-  amethyst: { glass: 0x9018ff, core: 0xd896ff, rim: 0xf5e3ff, opacity: 0.9 },
+  clear: { glass: 0x26d2ff, core: 0xc2f8ff, rim: 0xffffff, opacity: 0.42, hexStr: '#26d2ff' },
+  sky: { glass: 0x1ac4ff, core: 0x99eeff, rim: 0xffffff, opacity: 1.0, hexStr: '#1ac4ff' },
+  yellow: { glass: 0xffcf14, core: 0xfff078, rim: 0xfffce0, opacity: 1.0, hexStr: '#ffcf14' },
+  sunshine: { glass: 0xffcf14, core: 0xfff078, rim: 0xfffce0, opacity: 1.0, hexStr: '#ffcf14' },
+  red: { glass: 0xe61436, core: 0xff6e84, rim: 0xffe3ea, opacity: 1.0, hexStr: '#e61436' },
+  ruby: { glass: 0xe61436, core: 0xff6e84, rim: 0xffe3ea, opacity: 1.0, hexStr: '#e61436' },
+  blue: { glass: 0x1478ff, core: 0x78c8ff, rim: 0xe6f4ff, opacity: 1.0, hexStr: '#1478ff' },
+  sapphire: { glass: 0x1478ff, core: 0x78c8ff, rim: 0xe6f4ff, opacity: 1.0, hexStr: '#1478ff' },
+  green: { glass: 0x14d43a, core: 0x78ff8f, rim: 0xe0ffeb, opacity: 1.0, hexStr: '#14d43a' },
+  emerald: { glass: 0x14d43a, core: 0x78ff8f, rim: 0xe0ffeb, opacity: 1.0, hexStr: '#14d43a' },
+  pink: { glass: 0xff289a, core: 0xff8ed0, rim: 0xffe8f6, opacity: 1.0, hexStr: '#ff289a' },
+  amber: { glass: 0xff7814, core: 0xffc654, rim: 0xfff3d4, opacity: 1.0, hexStr: '#ff7814' },
+  orange: { glass: 0xff7814, core: 0xffc654, rim: 0xfff3d4, opacity: 1.0, hexStr: '#ff7814' },
+  amethyst: { glass: 0x8a24f5, core: 0xd896ff, rim: 0xf5e3ff, opacity: 1.0, hexStr: '#8a24f5' },
+  purple: { glass: 0x8a24f5, core: 0xd896ff, rim: 0xf5e3ff, opacity: 1.0, hexStr: '#8a24f5' },
 };
 
 export const RUBBER_COLORS = {
@@ -994,26 +999,46 @@ export class AssetFactory {
     ctx.stroke();
 
     // 1:1 Aspect-Locked Embossed Royal Crown dead-center (NEVER stretched on tall or wide dominoes!)
+    if (colorKey === 'iceband') {
+      // Vivid sky-blue horizontal wave stripe (ref Video 4 Lv 328)
+      ctx.save();
+      ctx.fillStyle = '#ffffff';
+      ctx.globalAlpha = 0.72;
+      ctx.beginPath();
+      const wy = ch * 0.5;
+      ctx.moveTo(0, wy - ch * 0.14);
+      for (let x = 0; x <= cw; x += cw / 8) {
+        ctx.lineTo(x, wy - ch * 0.14 + Math.sin((x / cw) * Math.PI * 4) * ch * 0.06);
+      }
+      for (let x = cw; x >= 0; x -= cw / 8) {
+        ctx.lineTo(x, wy + ch * 0.12 + Math.sin((x / cw) * Math.PI * 4) * ch * 0.06);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
     const stampSize = Math.min(cw, ch) * 0.42;
     const cx = cw / 2;
     const cy = ch / 2;
     ctx.save();
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
-    ctx.fillStyle = 'rgba(0,0,0,0.22)';
+    const isGoldEmblem = colorKey === 'purpleGold' || colorKey === 'white';
+    ctx.fillStyle = isGoldEmblem ? 'rgba(90,50,0,0.28)' : 'rgba(0,0,0,0.22)';
     drawCrownPath(ctx, cx, cy + 3.5, stampSize);
     ctx.fill();
 
-    ctx.fillStyle = pal.main;
+    ctx.fillStyle = colorKey === 'purpleGold' ? '#ffd824' : colorKey === 'white' ? '#ffd954' : pal.main;
     drawCrownPath(ctx, cx, cy, stampSize);
     ctx.fill();
 
-    ctx.strokeStyle = pal.dark;
+    ctx.strokeStyle = isGoldEmblem ? '#a86400' : pal.dark;
     ctx.lineWidth = 4.5;
     drawCrownPath(ctx, cx, cy, stampSize);
     ctx.stroke();
 
-    ctx.strokeStyle = 'rgba(255,255,255,0.38)';
+    ctx.strokeStyle = isGoldEmblem ? 'rgba(255,255,230,0.75)' : 'rgba(255,255,255,0.38)';
     ctx.lineWidth = 2;
     drawCrownPath(ctx, cx, cy - 1.5, stampSize * 0.94);
     ctx.stroke();
@@ -1879,108 +1904,119 @@ export class AssetFactory {
     return { root, weakpoints };
   }
 
-  createGlassBottleMesh(radius, height, glassColorKey = 'emerald') {
+  getStripedLidTexture(colorKey = 'red') {
+    const key = `striped_lid_v15_${colorKey}`;
+    if (this.texCache.has(key)) return this.texCache.get(key);
+    const pal = GLASS_COLORS[colorKey] || GLASS_COLORS.red;
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 64;
+    const ctx = c.getContext('2d');
+    const stripes = 14;
+    const sw = c.width / stripes;
+    for (let i = 0; i < stripes; i++) {
+      ctx.fillStyle = i % 2 === 0 ? (pal.hexStr || '#e61436') : '#ffffff';
+      ctx.fillRect(i * sw, 0, Math.ceil(sw), c.height);
+    }
+    const sh = ctx.createLinearGradient(0, 0, 0, c.height);
+    sh.addColorStop(0, 'rgba(255,255,255,0.42)');
+    sh.addColorStop(0.28, 'rgba(255,255,255,0)');
+    sh.addColorStop(0.8, 'rgba(0,0,0,0)');
+    sh.addColorStop(1, 'rgba(0,0,0,0.22)');
+    ctx.fillStyle = sh;
+    ctx.fillRect(0, 0, c.width, c.height);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = THREE.RepeatWrapping;
+    this.texCache.set(key, tex);
+    return tex;
+  }
+
+  createGlassBottleMesh(radius, height, glassColorKey = 'red') {
     const group = new THREE.Group();
-    const pal = GLASS_COLORS[glassColorKey] || GLASS_COLORS.emerald;
+    const pal = GLASS_COLORS[glassColorKey] || GLASS_COLORS.red;
     const r = radius;
     const hh = height / 2;
+    const bodyH = height * 0.84;
 
-    const geoKey = `bottle_geo_v12_${r.toFixed(2)}_${height.toFixed(2)}`;
-    let bottleGeo = this.geoCache.get(geoKey);
-    if (!bottleGeo) {
+    // Thick smooth glossy solid jar body (rounded shoulder & flat grounded base — exact Videos 1, 3 & 4!)
+    const geoKey = `opaque_jar_v15_${r.toFixed(2)}_${height.toFixed(2)}`;
+    let jarGeo = this.geoCache.get(geoKey);
+    if (!jarGeo) {
       const pts = [
         new THREE.Vector2(0.001, -hh),
         new THREE.Vector2(r * 0.84, -hh),
-        new THREE.Vector2(r * 1.0, -hh + height * 0.1),
-        new THREE.Vector2(r * 1.03, -hh + height * 0.48),
-        new THREE.Vector2(r * 0.92, -hh + height * 0.68),
-        new THREE.Vector2(r * 0.56, -hh + height * 0.79),
-        new THREE.Vector2(r * 0.54, -hh + height * 0.88),
-        new THREE.Vector2(r * 0.68, -hh + height * 0.94),
-        new THREE.Vector2(r * 0.62, hh - height * 0.02),
-        new THREE.Vector2(0.001, hh - height * 0.02),
+        new THREE.Vector2(r * 0.96, -hh + bodyH * 0.06),
+        new THREE.Vector2(r * 1.0, -hh + bodyH * 0.14),
+        new THREE.Vector2(r * 1.0, -hh + bodyH * 0.86),
+        new THREE.Vector2(r * 0.93, -hh + bodyH * 0.95),
+        new THREE.Vector2(r * 0.78, -hh + bodyH),
+        new THREE.Vector2(0.001, -hh + bodyH),
       ];
-      bottleGeo = new THREE.LatheGeometry(pts, 22);
-      this.geoCache.set(geoKey, bottleGeo);
+      jarGeo = new THREE.LatheGeometry(pts, 20);
+      this.geoCache.set(geoKey, jarGeo);
     }
 
-    // Vibrant jewel-bright colored elixir inside the crystal-clear bottle (Yellow, Red, Blue, Green, Sky-Blue, Pink!)
-    const coreMatKey = `bottle_core_v13_${glassColorKey}`;
-    let coreMat = this.matCache.get(coreMatKey);
-    if (!coreMat) {
-      coreMat = new THREE.MeshStandardMaterial({
+    // 100% OPAQUE pure candy-glossy fill (ZERO transparency — never bleeds background!)
+    const bodyMatKey = `opaque_jar_mat_v15_${glassColorKey}`;
+    let bodyMat = this.matCache.get(bodyMatKey);
+    if (!bodyMat) {
+      bodyMat = new THREE.MeshStandardMaterial({
         color: pal.glass,
         metalness: 0.02,
-        roughness: 0.14,
+        roughness: 0.13,
         emissive: pal.glass,
-        emissiveIntensity: 0.08,
-        transparent: true,
-        opacity: 0.96,
-        envMapIntensity: 0.85,
+        emissiveIntensity: 0.14,
+        transparent: false,
+        envMapIntensity: 1.15,
       });
-      this.matCache.set(coreMatKey, coreMat);
+      this.matCache.set(bodyMatKey, bodyMat);
     }
-    const core = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.84, r * 0.86, height * 0.62, 18), coreMat);
-    core.position.y = -hh + height * 0.36;
-    group.add(core);
+    group.add(new THREE.Mesh(jarGeo, bodyMat));
 
-    // Bright glowing liquid meniscus surface inside the bottle
-    const menMatKey = `bottle_men_v13_${glassColorKey}`;
-    let menMat = this.matCache.get(menMatKey);
-    if (!menMat) {
-      menMat = new THREE.MeshBasicMaterial({ color: pal.core, transparent: true, opacity: 0.94 });
-      this.matCache.set(menMatKey, menMat);
-    }
-    const meniscus = new THREE.Mesh(new THREE.CircleGeometry(r * 0.83, 18), menMat);
-    meniscus.rotation.x = -Math.PI / 2;
-    meniscus.position.y = -hh + height * 0.675;
-    group.add(meniscus);
-
-    // Bright clear high-gloss outer glass bottle wall
-    const gMatKey = `bottle_mat_v13_${glassColorKey}`;
-    let glassMat = this.matCache.get(gMatKey);
-    if (!glassMat) {
-      glassMat = new THREE.MeshStandardMaterial({
-        color: 0xffffff,
-        metalness: 0.0,
-        roughness: 0.03,
-        transparent: true,
-        opacity: 0.22,
-        depthWrite: false,
-        envMapIntensity: 1.85,
-      });
-      this.matCache.set(gMatKey, glassMat);
-    }
-    const outerGlass = new THREE.Mesh(bottleGeo, glassMat);
-    outerGlass.renderOrder = 2;
-    group.add(outerGlass);
-
-    // Crisp glossy Pixar glass specular shine stripe on shoulder
-    const gleamMat = this.matCache.get('jar_gleam_v12') || (() => {
-      const m = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.68, depthWrite: false });
-      this.matCache.set('jar_gleam_v12', m);
+    // Crisp glossy white vertical highlight strip simulating thick coated glass sheen
+    const gleamMat = this.matCache.get('opaque_jar_gleam_v15') || (() => {
+      const m = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.65 });
+      this.matCache.set('opaque_jar_gleam_v15', m);
       return m;
     })();
-    const gleam = new THREE.Mesh(new THREE.CapsuleGeometry(r * 0.08, height * 0.28, 4, 6), gleamMat);
-    gleam.position.set(-r * 0.56, -hh + height * 0.42, r * 0.78);
-    gleam.renderOrder = 3;
+    const gleamGeoKey = `jar_gleam_geo_${r.toFixed(2)}_${bodyH.toFixed(2)}`;
+    let gleamGeo = this.geoCache.get(gleamGeoKey);
+    if (!gleamGeo) {
+      gleamGeo = new THREE.CapsuleGeometry(r * 0.085, Math.max(0.08, bodyH * 0.52), 3, 5);
+      this.geoCache.set(gleamGeoKey, gleamGeo);
+    }
+    const gleam = new THREE.Mesh(gleamGeo, gleamMat);
+    gleam.position.set(-r * 0.42, -hh + bodyH * 0.5, r * 0.88);
     group.add(gleam);
 
-    // Sculpted translucent glass rim + golden collar ring
-    const collar = new THREE.Mesh(new THREE.TorusGeometry(r * 0.58, r * 0.075, 8, 18), this.goldMat);
-    collar.rotation.x = Math.PI / 2;
-    collar.position.y = -hh + height * 0.83;
-    group.add(collar);
-
-    // Warm chunky natural cork stopper
-    const corkMat = this.matCache.get('jar_cork_v12') || (() => {
-      const m = new THREE.MeshStandardMaterial({ color: 0xd08c48, roughness: 0.68, metalness: 0.04, envMapIntensity: 0.65 });
-      this.matCache.set('jar_cork_v12', m);
+    // Scalloped candy-striped twist lid
+    const lidH = Math.max(0.11, height * 0.16);
+    const lidKey = `jar_lid_mat_v15_${glassColorKey}`;
+    let lidMat = this.matCache.get(lidKey);
+    if (!lidMat) {
+      lidMat = new THREE.MeshStandardMaterial({
+        map: this.getStripedLidTexture(glassColorKey),
+        roughness: 0.22,
+        metalness: 0.04,
+        envMapIntensity: 0.9,
+      });
+      this.matCache.set(lidKey, lidMat);
+    }
+    const lidTopMat = this.matCache.get(`jar_lid_top_v15_${glassColorKey}`) || (() => {
+      const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.2, metalness: 0.05 });
+      this.matCache.set(`jar_lid_top_v15_${glassColorKey}`, m);
       return m;
     })();
-    const stopper = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.48, r * 0.4, height * 0.17, 14), corkMat);
-    stopper.position.y = hh + height * 0.04;
-    group.add(stopper);
+    const lid = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.92, r * 0.96, lidH, 16), [lidMat, lidTopMat, lidTopMat]);
+    lid.position.y = -hh + bodyH + lidH * 0.42;
+    group.add(lid);
+
+    // Thin glossy gold neck collar
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(r * 0.88, r * 0.05, 6, 16), this.goldMat);
+    rim.rotation.x = Math.PI / 2;
+    rim.position.y = -hh + bodyH - 0.01;
+    group.add(rim);
 
     return group;
   }
@@ -2006,25 +2042,24 @@ export class AssetFactory {
       geo = new THREE.LatheGeometry(pts, 20);
       this.geoCache.set(geoKey, geo);
     }
-    let mat = this.matCache.get('pillar_mat_v12');
+    let mat = this.matCache.get('pillar_mat_v15');
     if (!mat) {
       mat = new THREE.MeshStandardMaterial({
         map: this.getPillarTexture(),
-        metalness: 0.06,
-        roughness: 0.36,
-        envMapIntensity: 1.1,
+        color: 0xfff4e0,
+        metalness: 0.02,
+        roughness: 0.28,
+        emissive: 0x4d3a1e,
+        emissiveIntensity: 0.14,
+        envMapIntensity: 1.0,
       });
-      this.matCache.set('pillar_mat_v12', mat);
+      this.matCache.set('pillar_mat_v15', mat);
     }
     group.add(new THREE.Mesh(geo, mat));
 
-    // Turquoise & 24K Gold Egyptian Lotus Capital Rings for crisp 3D architectural readability!
-    const capBand = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.12, r * 0.92, height * 0.1, 18), this.turquoiseGemMat);
-    capBand.position.y = hh - height * 0.13;
-    group.add(capBand);
-
-    [-hh + height * 0.12, hh - height * 0.19, hh - height * 0.06].forEach((yPos, idx) => {
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(r * (idx === 2 ? 1.18 : 0.98), r * 0.088, 8, 18), this.goldMat);
+    // Bright 24K Gold Egyptian Capital & Base Rings (exact sturdy cream marble column look!)
+    [-hh + height * 0.09, hh - height * 0.17, hh - height * 0.05].forEach((yPos, idx) => {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(r * (idx === 2 ? 1.2 : idx === 0 ? 1.12 : 0.98), r * 0.095, 8, 18), this.goldMat);
       ring.rotation.x = Math.PI / 2;
       ring.position.y = yPos;
       group.add(ring);
@@ -2042,15 +2077,18 @@ export class AssetFactory {
     for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getX(i) / w + 0.5, pos.getY(i) / h + 0.5);
     uv.needsUpdate = true;
 
-    let mat = this.matCache.get('lintel_mat_v12');
+    let mat = this.matCache.get('lintel_mat_v15');
     if (!mat) {
       mat = new THREE.MeshStandardMaterial({
         map: this.getLintelTexture(),
-        metalness: 0.08,
-        roughness: 0.34,
-        envMapIntensity: 1.1,
+        color: 0xfff5e4,
+        metalness: 0.04,
+        roughness: 0.26,
+        emissive: 0x453218,
+        emissiveIntensity: 0.12,
+        envMapIntensity: 1.0,
       });
-      this.matCache.set('lintel_mat_v12', mat);
+      this.matCache.set('lintel_mat_v15', mat);
     }
     return new THREE.Mesh(geo, mat);
   }
@@ -2065,17 +2103,18 @@ export class AssetFactory {
     for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getX(i) / w + 0.5, pos.getY(i) / h + 0.5);
     uv.needsUpdate = true;
 
-    let mat = this.matCache.get('gold_blk_v12');
+    let mat = this.matCache.get('gold_blk_v15');
     if (!mat) {
       mat = new THREE.MeshStandardMaterial({
         map: this.getGoldBlockTexture(),
-        metalness: 0.72,
-        roughness: 0.22,
-        emissive: 0x522a00,
-        emissiveIntensity: 0.16,
-        envMapIntensity: 1.45,
+        color: 0xffdc36,
+        metalness: 0.22,
+        roughness: 0.18,
+        emissive: 0x7a4e00,
+        emissiveIntensity: 0.22,
+        envMapIntensity: 1.25,
       });
-      this.matCache.set('gold_blk_v12', mat);
+      this.matCache.set('gold_blk_v15', mat);
     }
     return new THREE.Mesh(geo, mat);
   }
@@ -2333,18 +2372,18 @@ export class AssetFactory {
       rimMat = this.woodRimMat;
       legMat = this.goldMat;
     } else if (isOasis) {
-      topMat = this.matCache.get('table_oasis_top') || new THREE.MeshPhongMaterial({ color: 0x18c994, specular: 0xc8ffe8, shininess: 82 });
-      this.matCache.set('table_oasis_top', topMat);
+      topMat = this.matCache.get('table_oasis_top_v15') || new THREE.MeshStandardMaterial({ color: 0x18c994, roughness: 0.28, metalness: 0.06, envMapIntensity: 1.0 });
+      this.matCache.set('table_oasis_top_v15', topMat);
       rimMat = this.goldMat;
       legMat = this.sandstoneCreamMat;
     } else if (isFortress) {
-      topMat = this.matCache.get('table_fortress_top') || new THREE.MeshPhongMaterial({ color: 0xd99b66, specular: 0xffe4c4, shininess: 56 });
-      this.matCache.set('table_fortress_top', topMat);
+      topMat = this.matCache.get('table_fortress_top_v15') || new THREE.MeshStandardMaterial({ color: 0xe3a86b, roughness: 0.34, metalness: 0.04, envMapIntensity: 0.95 });
+      this.matCache.set('table_fortress_top_v15', topMat);
       rimMat = this.goldMat;
       legMat = this.sandstoneCreamMat;
     } else if (isNile) {
-      topMat = this.matCache.get('table_nile_top') || new THREE.MeshPhongMaterial({ color: 0x2299ff, specular: 0xd8f4ff, shininess: 90 });
-      this.matCache.set('table_nile_top', topMat);
+      topMat = this.matCache.get('table_nile_top_v15') || new THREE.MeshStandardMaterial({ color: 0x2299ff, roughness: 0.22, metalness: 0.08, envMapIntensity: 1.1 });
+      this.matCache.set('table_nile_top_v15', topMat);
       rimMat = this.goldMat;
       legMat = this.sandstoneCreamMat;
     }
@@ -2437,6 +2476,361 @@ export class AssetFactory {
       group.add(shad);
     });
 
+    return group;
+  }
+
+  // ==================== V15 ROUND PURPLE-GOLD TEMPLE TABLE (Videos 1 & 4 Lv 324/330!) ====================
+  createRoundTempleTableGroup(radius = 2.65, thickness = 0.28) {
+    const group = new THREE.Group();
+
+    const deckMat = this.matCache.get('round_deck_cream_v15') || (() => {
+      const m = new THREE.MeshStandardMaterial({
+        color: 0xfff3dc,
+        roughness: 0.26,
+        metalness: 0.04,
+        emissive: 0x453216,
+        emissiveIntensity: 0.1,
+        envMapIntensity: 0.95,
+      });
+      this.matCache.set('round_deck_cream_v15', m);
+      return m;
+    })();
+    const rimPurpleMat = this.matCache.get('round_rim_purple_v15') || (() => {
+      const m = new THREE.MeshStandardMaterial({
+        color: 0x6f20cc,
+        roughness: 0.22,
+        metalness: 0.12,
+        emissive: 0x260852,
+        emissiveIntensity: 0.16,
+        envMapIntensity: 1.2,
+      });
+      this.matCache.set('round_rim_purple_v15', m);
+      return m;
+    })();
+
+    // Main circular purple rim slab (top flush at y = 0!)
+    const rimGeoKey = `round_rim_${radius.toFixed(2)}_${thickness.toFixed(2)}`;
+    let rimGeo = this.geoCache.get(rimGeoKey);
+    if (!rimGeo) {
+      rimGeo = new THREE.CylinderGeometry(radius, radius * 0.96, thickness, 36);
+      this.geoCache.set(rimGeoKey, rimGeo);
+    }
+    const rimMesh = new THREE.Mesh(rimGeo, rimPurpleMat);
+    rimMesh.position.y = -thickness / 2;
+    group.add(rimMesh);
+
+    // Warm cream marble inner deck inlaid cleanly on top
+    const topDeck = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.93, radius * 0.93, 0.04, 36), deckMat);
+    topDeck.position.y = -0.018;
+    group.add(topDeck);
+
+    // Subtle inlaid golden solar ring on top surface
+    const sunRing = new THREE.Mesh(new THREE.TorusGeometry(radius * 0.62, 0.025, 6, 36), this.goldMat);
+    sunRing.rotation.x = Math.PI / 2;
+    sunRing.position.y = 0.002;
+    group.add(sunRing);
+
+    // Twin gleaming 24K gold bevel bands around perimeter
+    [-0.03, -thickness + 0.04].forEach((ry) => {
+      const band = new THREE.Mesh(new THREE.TorusGeometry(radius * (ry > -0.1 ? 0.985 : 0.96), 0.052, 8, 36), this.goldMat);
+      band.rotation.x = Math.PI / 2;
+      band.position.y = ry;
+      group.add(band);
+    });
+
+    // Flared royal purple pedestal beneath circular temple
+    const pedPts = [
+      new THREE.Vector2(0.01, -2.25),
+      new THREE.Vector2(radius * 0.42, -2.25),
+      new THREE.Vector2(radius * 0.34, -1.96),
+      new THREE.Vector2(radius * 0.24, -1.65),
+      new THREE.Vector2(radius * 0.21, -0.35),
+      new THREE.Vector2(radius * 0.36, 0),
+      new THREE.Vector2(0.01, 0),
+    ];
+    const pedGeo = new THREE.LatheGeometry(pedPts, 24);
+    const ped = new THREE.Mesh(pedGeo, rimPurpleMat);
+    ped.position.y = -thickness;
+    group.add(ped);
+
+    const footCollar = new THREE.Mesh(new THREE.TorusGeometry(radius * 0.29, 0.068, 8, 24), this.goldMat);
+    footCollar.rotation.x = Math.PI / 2;
+    footCollar.position.y = -thickness - 1.82;
+    group.add(footCollar);
+
+    const shad = new THREE.Mesh(new THREE.CircleGeometry(radius * 0.65, 24), this.bakedShadowMat);
+    shad.rotation.x = -Math.PI / 2;
+    shad.position.y = -thickness - 2.24;
+    group.add(shad);
+
+    return group;
+  }
+
+  // ==================== V15 ORIGINAL EGYPTIAN PHARAOH LION CUB CUBE (100% Original IP — zero pigs!) ====================
+  getLionCubFaceTexture(colorKey = 'pink') {
+    const key = `lion_cub_face_v15_${colorKey}`;
+    if (this.texCache.has(key)) return this.texCache.get(key);
+    const pal = PALETTE[colorKey] || PALETTE.pink;
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+
+    const bg = ctx.createLinearGradient(0, 0, 0, 256);
+    bg.addColorStop(0, pal.light);
+    bg.addColorStop(0.28, pal.main);
+    bg.addColorStop(0.84, pal.main);
+    bg.addColorStop(1, pal.dark);
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, 256, 256);
+
+    // Glossy inner border frame
+    ctx.strokeStyle = 'rgba(255,255,255,0.52)';
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.roundRect(10, 10, 236, 236, 26);
+    ctx.stroke();
+
+    // Soft golden lion mane scallop behind cub face
+    ctx.fillStyle = '#ffbf1a';
+    ctx.strokeStyle = '#9e5400';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      const rOuter = i % 2 === 0 ? 92 : 76;
+      const x = 128 + Math.cos(a) * rOuter;
+      const y = 136 + Math.sin(a) * rOuter;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Cute rounded cub ears
+    [76, 180].forEach((ex) => {
+      ctx.fillStyle = '#ffd966';
+      ctx.beginPath();
+      ctx.arc(ex, 80, 22, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#ff98a8';
+      ctx.beginPath();
+      ctx.arc(ex, 80, 11, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // Chubby golden cub face
+    const faceG = ctx.createRadialGradient(118, 122, 12, 128, 138, 66);
+    faceG.addColorStop(0, '#fff2ad');
+    faceG.addColorStop(0.65, '#ffcf48');
+    faceG.addColorStop(1, '#e89614');
+    ctx.fillStyle = faceG;
+    ctx.beginPath();
+    ctx.arc(128, 138, 62, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Tiny golden Pharaoh crown on forehead
+    ctx.fillStyle = '#ffe866';
+    ctx.strokeStyle = '#9c5800';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(100, 78);
+    ctx.lineTo(108, 52);
+    ctx.lineTo(128, 68);
+    ctx.lineTo(148, 52);
+    ctx.lineTo(156, 78);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Sparkling cartoon eyes
+    [104, 152].forEach((ex) => {
+      ctx.fillStyle = '#24140a';
+      ctx.beginPath();
+      ctx.ellipse(ex, 128, 10, 12, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(ex - 3.5, 123, 4.2, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // Rosy cheeks & creamy muzzle
+    ctx.fillStyle = 'rgba(255,104,132,0.45)';
+    ctx.beginPath(); ctx.ellipse(88, 146, 12, 7, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(168, 146, 12, 7, 0, 0, Math.PI * 2); ctx.fill();
+
+    ctx.fillStyle = '#fff9df';
+    ctx.beginPath(); ctx.ellipse(128, 154, 24, 18, 0, 0, Math.PI * 2); ctx.fill();
+
+    // Heart nose & happy smile
+    ctx.fillStyle = '#d9534f';
+    ctx.beginPath();
+    ctx.arc(128, 146, 7.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = '#5c2c0e';
+    ctx.lineWidth = 4.5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(128, 153);
+    ctx.quadraticCurveTo(116, 166, 108, 158);
+    ctx.moveTo(128, 153);
+    ctx.quadraticCurveTo(140, 166, 148, 158);
+    ctx.stroke();
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    this.texCache.set(key, tex);
+    return tex;
+  }
+
+  createLionCubCubeMesh(w = 0.72, h = 0.72, d = 0.7, colorKey = 'pink') {
+    const geoKey = `lion_cub_geo_v15_${w.toFixed(2)}_${h.toFixed(2)}_${d.toFixed(2)}`;
+    let geo = this.geoCache.get(geoKey);
+    if (!geo) {
+      const bevel = Math.min(w, h, d) * 0.13;
+      const shape = makeRoundedRectShape(w - bevel * 2, h - bevel * 2, bevel * 1.25);
+      geo = new THREE.ExtrudeGeometry(shape, {
+        depth: d - bevel * 2,
+        bevelEnabled: true,
+        bevelSegments: 2,
+        steps: 1,
+        bevelSize: bevel,
+        bevelThickness: bevel,
+      });
+      geo.center();
+      const pos = geo.attributes.position;
+      const norm = geo.attributes.normal;
+      const uv = geo.attributes.uv;
+      for (let i = 0; i < pos.count; i++) {
+        if (Math.abs(norm.getZ(i)) > 0.45) {
+          uv.setXY(i, pos.getX(i) / w + 0.5, pos.getY(i) / h + 0.5);
+        } else {
+          uv.setXY(i, 0.04, 0.5);
+        }
+      }
+      uv.needsUpdate = true;
+      this.geoCache.set(geoKey, geo);
+    }
+
+    const matKey = `lion_cub_mat_v15_${colorKey}`;
+    let mat = this.matCache.get(matKey);
+    if (!mat) {
+      mat = new THREE.MeshStandardMaterial({
+        map: this.getLionCubFaceTexture(colorKey),
+        metalness: 0.05,
+        roughness: 0.2,
+        envMapIntensity: 1.15,
+      });
+      this.matCache.set(matKey, mat);
+    }
+    return new THREE.Mesh(geo, mat);
+  }
+
+  // ==================== V15 GLOSSY HOT-PINK SPHERE (Rainbow Cake separator, Video 4 Lv 330!) ====================
+  createPinkSphereMesh(radius = 0.36) {
+    const group = new THREE.Group();
+    const geoKey = `pink_sph_geo_${radius.toFixed(2)}`;
+    let geo = this.geoCache.get(geoKey);
+    if (!geo) {
+      geo = new THREE.SphereGeometry(radius, 20, 16);
+      this.geoCache.set(geoKey, geo);
+    }
+    const mat = this.matCache.get('pink_sph_mat_v15') || (() => {
+      const m = new THREE.MeshStandardMaterial({
+        color: 0xff2b9d,
+        metalness: 0.08,
+        roughness: 0.1,
+        emissive: 0x6e043c,
+        emissiveIntensity: 0.2,
+        envMapIntensity: 1.5,
+      });
+      this.matCache.set('pink_sph_mat_v15', m);
+      return m;
+    })();
+    group.add(new THREE.Mesh(geo, mat));
+
+    // Crisp specular toy-gloss dot
+    const dotMat = this.matCache.get('pink_sph_dot') || new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 });
+    this.matCache.set('pink_sph_dot', dotMat);
+    const dot = new THREE.Mesh(new THREE.CircleGeometry(radius * 0.2, 10), dotMat);
+    dot.position.set(-radius * 0.34, radius * 0.36, radius * 0.86);
+    dot.lookAt(-radius, radius * 1.2, radius * 2.5);
+    group.add(dot);
+    return group;
+  }
+
+  // ==================== V15 SPIRAL BOUNCY RUBBER PILLAR (Jenga Emerald Tower centerpiece, Video 4 Lv 329!) ====================
+  getSpiralRubberTexture() {
+    const key = 'spiral_rubber_tex_v15';
+    if (this.texCache.has(key)) return this.texCache.get(key);
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#ff2a9d';
+    ctx.fillRect(0, 0, 256, 256);
+
+    ctx.strokeStyle = '#ff99d6';
+    ctx.lineWidth = 34;
+    for (let i = -256; i < 512; i += 64) {
+      ctx.beginPath();
+      ctx.moveTo(i, 0);
+      ctx.lineTo(i + 256, 256);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = '#fff0fa';
+    ctx.lineWidth = 10;
+    for (let i = -256; i < 512; i += 64) {
+      ctx.beginPath();
+      ctx.moveTo(i - 6, 0);
+      ctx.lineTo(i + 250, 256);
+      ctx.stroke();
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    this.texCache.set(key, tex);
+    return tex;
+  }
+
+  createSpiralRubberPillarMesh(radius = 0.38, height = 2.6) {
+    const group = new THREE.Group();
+    const mat = this.matCache.get('spiral_rubber_mat_v15') || (() => {
+      const m = new THREE.MeshStandardMaterial({
+        map: this.getSpiralRubberTexture(),
+        roughness: 0.16,
+        metalness: 0.08,
+        emissive: 0x700642,
+        emissiveIntensity: 0.22,
+        envMapIntensity: 1.4,
+      });
+      this.matCache.set('spiral_rubber_mat_v15', m);
+      return m;
+    })();
+    const capMat = this.matCache.get('spiral_cap_mat_v15') || (() => {
+      const m = new THREE.MeshStandardMaterial({ color: 0x1ee6ff, roughness: 0.15, metalness: 0.3, envMapIntensity: 1.4 });
+      this.matCache.set('spiral_cap_mat_v15', m);
+      return m;
+    })();
+
+    const geo = new THREE.CylinderGeometry(radius, radius, height * 0.9, 20);
+    group.add(new THREE.Mesh(geo, mat));
+
+    [-height * 0.45, height * 0.45].forEach((cy) => {
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(radius * 1.12, radius * 1.12, height * 0.08, 20), capMat);
+      cap.position.y = cy;
+      group.add(cap);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(radius * 1.06, 0.045, 8, 20), this.goldMat);
+      ring.rotation.x = Math.PI / 2;
+      ring.position.y = cy;
+      group.add(ring);
+    });
     return group;
   }
 
@@ -3343,121 +3737,87 @@ export class AssetFactory {
     const group = new THREE.Group();
     const pal = GLASS_COLORS[potionColor] || GLASS_COLORS.ruby;
     const hh = height / 2;
+    const bodyH = height * 0.84;
 
-    const geoKey = `potion_geo_v12_${radius.toFixed(2)}_${height.toFixed(2)}`;
+    // 100% OPAQUE candy-glossy flask silhouette (exact Videos 1, 3 & 4 look — zero background bleed-through!)
+    const geoKey = `opaque_potion_v15_${radius.toFixed(2)}_${height.toFixed(2)}`;
     let geo = this.geoCache.get(geoKey);
     if (!geo) {
       const pts = [
         new THREE.Vector2(0.01, -hh),
-        new THREE.Vector2(radius * 0.62, -hh),
-        new THREE.Vector2(radius * 0.98, -hh * 0.48),
-        new THREE.Vector2(radius * 1.02, hh * 0.12),
-        new THREE.Vector2(radius * 0.66, hh * 0.5),
-        new THREE.Vector2(radius * 0.38, hh * 0.7),
-        new THREE.Vector2(radius * 0.5, hh * 0.9),
-        new THREE.Vector2(0.01, hh * 0.94),
+        new THREE.Vector2(radius * 0.72, -hh),
+        new THREE.Vector2(radius * 1.0, -hh + bodyH * 0.2),
+        new THREE.Vector2(radius * 1.02, -hh + bodyH * 0.65),
+        new THREE.Vector2(radius * 0.86, -hh + bodyH * 0.92),
+        new THREE.Vector2(radius * 0.66, -hh + bodyH),
+        new THREE.Vector2(0.01, -hh + bodyH),
       ];
-      geo = new THREE.LatheGeometry(pts, 22);
+      geo = new THREE.LatheGeometry(pts, 20);
       this.geoCache.set(geoKey, geo);
     }
 
-    // Vibrant jewel-bright inner elixir liquid (Yellow, Red, Blue, Green, Sky-Blue, Pink, Amethyst, Amber!)
-    const liqKey = `potion_liq_v13_${potionColor}`;
-    let liqMat = this.matCache.get(liqKey);
-    if (!liqMat) {
-      liqMat = new THREE.MeshStandardMaterial({
+    const bodyKey = `opaque_potion_mat_v15_${potionColor}`;
+    let bodyMat = this.matCache.get(bodyKey);
+    if (!bodyMat) {
+      bodyMat = new THREE.MeshStandardMaterial({
         color: pal.glass,
         metalness: 0.02,
-        roughness: 0.14,
+        roughness: 0.13,
         emissive: pal.glass,
-        emissiveIntensity: 0.08,
-        transparent: true,
-        opacity: 0.96,
-        envMapIntensity: 0.85,
+        emissiveIntensity: 0.14,
+        transparent: false,
+        envMapIntensity: 1.15,
       });
-      this.matCache.set(liqKey, liqMat);
+      this.matCache.set(bodyKey, bodyMat);
     }
-    const liqGeoKey = `potion_liq_geo_${radius.toFixed(2)}_${height.toFixed(2)}`;
-    let liqGeo = this.geoCache.get(liqGeoKey);
-    if (!liqGeo) {
-      const pts = [
-        new THREE.Vector2(0.01, -hh * 0.88),
-        new THREE.Vector2(radius * 0.56, -hh * 0.88),
-        new THREE.Vector2(radius * 0.86, -hh * 0.44),
-        new THREE.Vector2(radius * 0.88, hh * 0.1),
-        new THREE.Vector2(radius * 0.72, hh * 0.28),
-        new THREE.Vector2(0.01, hh * 0.28),
-      ];
-      liqGeo = new THREE.LatheGeometry(pts, 18);
-      this.geoCache.set(liqGeoKey, liqGeo);
-    }
-    group.add(new THREE.Mesh(liqGeo, liqMat));
+    group.add(new THREE.Mesh(geo, bodyMat));
 
-    // Luminous top meniscus surface inside the bottle
-    const menKey = `potion_men_v13_${potionColor}`;
-    let menMat = this.matCache.get(menKey);
-    if (!menMat) {
-      menMat = new THREE.MeshBasicMaterial({ color: pal.core, transparent: true, opacity: 0.94 });
-      this.matCache.set(menKey, menMat);
-    }
-    const meniscus = new THREE.Mesh(new THREE.CircleGeometry(radius * 0.71, 16), menMat);
-    meniscus.rotation.x = -Math.PI / 2;
-    meniscus.position.y = hh * 0.285;
-    group.add(meniscus);
-
-    // Bright clear high-gloss outer glass flask
-    const glassKey = `potion_glass_v13_${potionColor}`;
-    let glassMat = this.matCache.get(glassKey);
-    if (!glassMat) {
-      glassMat = new THREE.MeshStandardMaterial({
-        color: 0xffffff,
-        metalness: 0.0,
-        roughness: 0.03,
-        transparent: true,
-        opacity: 0.22,
-        depthWrite: false,
-        envMapIntensity: 1.85,
-      });
-      this.matCache.set(glassKey, glassMat);
-    }
-    const outerGlass = new THREE.Mesh(geo, glassMat);
-    outerGlass.renderOrder = 2;
-    group.add(outerGlass);
-
-    // Crisp glossy specular streak on glass shoulder
-    const gleamMat = this.matCache.get('jar_gleam_v12') || (() => {
-      const m = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.68, depthWrite: false });
-      this.matCache.set('jar_gleam_v12', m);
+    // Crisp glossy white specular streak along rounded shoulder
+    const gleamMat = this.matCache.get('opaque_jar_gleam_v15') || (() => {
+      const m = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.65 });
+      this.matCache.set('opaque_jar_gleam_v15', m);
       return m;
     })();
-    const gleam = new THREE.Mesh(new THREE.CapsuleGeometry(radius * 0.08, height * 0.2, 4, 6), gleamMat);
-    gleam.position.set(-radius * 0.52, -hh * 0.04, radius * 0.78);
-    gleam.renderOrder = 3;
+    const gleam = new THREE.Mesh(new THREE.CapsuleGeometry(radius * 0.09, Math.max(0.08, bodyH * 0.44), 3, 5), gleamMat);
+    gleam.position.set(-radius * 0.46, -hh + bodyH * 0.5, radius * 0.85);
     group.add(gleam);
 
-    // Gold neck collar & warm cork stopper
-    const collar = new THREE.Mesh(new THREE.TorusGeometry(radius * 0.42, 0.048, 8, 16), this.goldMat);
-    collar.rotation.x = Math.PI / 2;
-    collar.position.y = height * 0.32;
-    group.add(collar);
-
-    const corkMat = this.matCache.get('jar_cork_v12') || (() => {
-      const m = new THREE.MeshStandardMaterial({ color: 0xd08c48, roughness: 0.68, metalness: 0.04, envMapIntensity: 0.65 });
-      this.matCache.set('jar_cork_v12', m);
+    // Scalloped white-and-color striped twist lid
+    const lidH = Math.max(0.11, height * 0.16);
+    const lidKey = `jar_lid_mat_v15_${potionColor}`;
+    let lidMat = this.matCache.get(lidKey);
+    if (!lidMat) {
+      lidMat = new THREE.MeshStandardMaterial({
+        map: this.getStripedLidTexture(potionColor),
+        roughness: 0.22,
+        metalness: 0.04,
+        envMapIntensity: 0.9,
+      });
+      this.matCache.set(lidKey, lidMat);
+    }
+    const lidTopMat = this.matCache.get(`jar_lid_top_v15_${potionColor}`) || (() => {
+      const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.2, metalness: 0.05 });
+      this.matCache.set(`jar_lid_top_v15_${potionColor}`, m);
       return m;
     })();
-    const cork = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.32, radius * 0.26, height * 0.14, 12), corkMat);
-    cork.position.y = height * 0.48;
-    group.add(cork);
+    const lid = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.78, radius * 0.84, lidH, 16), [lidMat, lidTopMat, lidTopMat]);
+    lid.position.y = -hh + bodyH + lidH * 0.42;
+    group.add(lid);
+
+    // Thin gold neck collar
+    const collar = new THREE.Mesh(new THREE.TorusGeometry(radius * 0.74, 0.042, 8, 16), this.goldMat);
+    collar.rotation.x = Math.PI / 2;
+    collar.position.y = -hh + bodyH - 0.01;
+    group.add(collar);
 
     // Front glossy Ankh emblem pill
     const emblemMat = this.matCache.get('potion_ankh_dot') || new THREE.MeshBasicMaterial({ color: 0xffe86b });
     this.matCache.set('potion_ankh_dot', emblemMat);
     const barV = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.18, 0.036), emblemMat);
-    barV.position.set(0, -0.06, radius * 0.97);
+    barV.position.set(0, -0.06, radius * 0.98);
     group.add(barV);
     const barH = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.042, 0.036), emblemMat);
-    barH.position.set(0, -0.02, radius * 0.97);
+    barH.position.set(0, -0.02, radius * 0.98);
     group.add(barH);
 
     return group;

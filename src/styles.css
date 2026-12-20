@@ -10509,6 +10509,247 @@ body, button, input, select, h1, h2, h3, h4, p, span, b, small {
   background: linear-gradient(180deg, rgba(16, 110, 210, 0.14) 0%, transparent 26%, transparent 72%, rgba(12, 82, 170, 0.24) 100%) !important;
 }
 
+/* ============================================================================
+   EGYSMASH v15 — 4-VIDEO REFERENCE MASTER POLISH
+   1. Soft rounded bubbly cartoon fonts: Baloo Bhaijaan 2 (AR) & Fredoka (EN/NUM)
+   2. Bright warm cream modal interiors (#fff6ea) instead of dark navy/maroon boxes
+   3. Vivid, juicy candy-glossy buttons (lime green, honey orange, sky azure, coral)
+   4. Crisp, clean open-sky gameplay HUD & legible numbers
+   ============================================================================ */
+
+[dir='rtl'],
+[dir='rtl'] body,
+[dir='rtl'] button,
+[dir='rtl'] input,
+[dir='rtl'] select,
+[dir='rtl'] textarea {
+  font-family: 'Baloo Bhaijaan 2', 'Fredoka', 'Alexandria', 'Cairo', sans-serif !important;
+  font-weight: 700;
+  letter-spacing: 0 !important;
+}
+[dir='ltr'],
+[dir='ltr'] body,
+[dir='ltr'] button,
+[dir='ltr'] input {
+  font-family: 'Fredoka', 'Cairo', system-ui, sans-serif !important;
+}
+.balls-num,
+.egy-res-val,
+.egy-hud-level,
+.egy-obj-count,
+.egy-power-pct,
+.lb-score,
+.rs-play-label,
+.prelevel-title {
+  font-family: 'Baloo Bhaijaan 2', 'Fredoka', sans-serif !important;
+  font-weight: 800 !important;
+}
+
+/* Vivid Juicy Candy-Glossy Buttons (exact Video 2 & 3 polish — zero dark muted tones!) */
+.btn-glossy-green,
+.btn-win-next,
+.btn-prelevel-play,
+.btn-claim-welcome,
+.egy-spin-btn,
+.rs-play-btn.egy-hero-play-btn {
+  background: linear-gradient(180deg, #74f736 0%, #37d61a 50%, #1ea810 100%) !important;
+  border: 3px solid #fff394 !important;
+  border-radius: 999px !important;
+  box-shadow: 0 6px 0 #14780a, 0 10px 22px rgba(24, 148, 12, 0.34), inset 0 3px 0 rgba(255, 255, 255, 0.62) !important;
+  color: #ffffff !important;
+  text-shadow: 0 2px 0 rgba(10, 74, 4, 0.85), 0 0 8px rgba(10, 74, 4, 0.25) !important;
+  font-family: 'Baloo Bhaijaan 2', 'Fredoka', sans-serif !important;
+  font-weight: 800 !important;
+}
+.btn-glossy-orange,
+.btn-win-replay {
+  background: linear-gradient(180deg, #ffe047 0%, #ffa812 52%, #e87700 100%) !important;
+  border: 3px solid #fff6b8 !important;
+  border-radius: 999px !important;
+  box-shadow: 0 6px 0 #a34d00, 0 10px 20px rgba(186, 88, 0, 0.32), inset 0 3px 0 rgba(255, 255, 255, 0.65) !important;
+  color: #ffffff !important;
+  text-shadow: 0 2px 0 rgba(112, 42, 0, 0.88) !important;
+  font-family: 'Baloo Bhaijaan 2', 'Fredoka', sans-serif !important;
+  font-weight: 800 !important;
+}
+.btn-glossy-blue,
+.btn-win-home,
+.egy-wheel-play-btn {
+  background: linear-gradient(180deg, #54d4ff 0%, #1d98ff 52%, #0e6be0 100%) !important;
+  border: 3px solid #d4f4ff !important;
+  border-radius: 999px !important;
+  box-shadow: 0 6px 0 #0948a3, 0 10px 20px rgba(14, 107, 224, 0.32), inset 0 3px 0 rgba(255, 255, 255, 0.62) !important;
+  color: #ffffff !important;
+  text-shadow: 0 2px 0 rgba(6, 46, 118, 0.88) !important;
+  font-family: 'Baloo Bhaijaan 2', 'Fredoka', sans-serif !important;
+  font-weight: 800 !important;
+}
+.btn-glossy-red {
+  background: linear-gradient(180deg, #ff708c 0%, #f22e55 52%, #c9143b 100%) !important;
+  border: 3px solid #ffd4de !important;
+  border-radius: 999px !important;
+  box-shadow: 0 6px 0 #8a0b27, 0 10px 20px rgba(180, 18, 52, 0.3), inset 0 3px 0 rgba(255, 255, 255, 0.56) !important;
+  color: #ffffff !important;
+  text-shadow: 0 2px 0 rgba(102, 8, 28, 0.85) !important;
+  font-family: 'Baloo Bhaijaan 2', 'Fredoka', sans-serif !important;
+  font-weight: 800 !important;
+}
+
+/* Warm Cream Modal Interiors (Video 2 & 3 `Continue?` / `Level 324` / `Daily Gains` style!) */
+.win-chest-box {
+  background: linear-gradient(180deg, #fffaf0 0%, #ffedd6 100%) !important;
+  border: 3px solid #ffd447 !important;
+  border-radius: 22px !important;
+  color: #5c2808 !important;
+  box-shadow: 0 4px 14px rgba(14, 58, 128, 0.18), inset 0 2px 0 #ffffff !important;
+}
+.win-chest-box * {
+  color: #5c2808 !important;
+  text-shadow: none !important;
+}
+.win-chest-box .wcb-track {
+  background: #e6ccb0 !important;
+  border: 2px solid #c9a074 !important;
+}
+.win-chest-box .wcb-fill {
+  background: linear-gradient(90deg, #42e838 0%, #ffe036 100%) !important;
+}
+
+.prelevel-card {
+  background: linear-gradient(180deg, #32a8ff 0%, #1978e6 100%) !important;
+  border: 3.5px solid #ffe46e !important;
+  box-shadow: 0 14px 36px rgba(10, 56, 128, 0.42) !important;
+}
+.prelevel-body {
+  background: linear-gradient(180deg, #fffaf2 0%, #ffebd1 100%) !important;
+  border-radius: 22px !important;
+  margin: 8px !important;
+  color: #4d2208 !important;
+  box-shadow: inset 0 2px 0 #ffffff !important;
+}
+.prelevel-body .prelevel-world-line,
+.prelevel-body .prelevel-sec-lbl,
+.prelevel-body .prelevel-unlock-txt,
+.prelevel-body .prelevel-stat-lbl {
+  color: #5a2a0a !important;
+  text-shadow: none !important;
+}
+.prelevel-arch-header {
+  background: linear-gradient(180deg, #45c6ff 0%, #1680f0 100%) !important;
+  border-bottom: 3px solid #ffe675 !important;
+}
+
+/* Gameplay HUD Balls Plaque — Exact Crisp White/Blue Cartoon Readability */
+.balls-counter-card.rs-balls-plaque.egy-balls-compact .balls-well,
+.balls-counter-card.rs-balls-plaque.egy-balls-compact .rs-balls-well {
+  background: linear-gradient(180deg, #ffffff 0%, #eaf4ff 100%) !important;
+  border: 2.5px solid #167ee8 !important;
+  border-radius: 14px !important;
+}
+.balls-counter-card.rs-balls-plaque.egy-balls-compact .balls-num {
+  color: #0e4db8 !important;
+  text-shadow: none !important;
+  font-size: 1.55rem !important;
+}
+
+/* Store / Missions / Daily Cream Row Cards */
+.egy-store-panel .shop-card,
+.egy-mission-row,
+.mission-card,
+.lb-row,
+.rs-lb-row {
+  background: linear-gradient(180deg, #fffaf2 0%, #ffedd6 100%) !important;
+  border: 2.5px solid #ffd454 !important;
+  border-radius: 20px !important;
+  color: #4d2308 !important;
+  box-shadow: 0 4px 0 rgba(168, 98, 22, 0.25), inset 0 2px 0 #ffffff !important;
+}
+.egy-store-panel .shop-card *,
+.egy-mission-row *,
+.mission-card *,
+.lb-row *,
+.rs-lb-row * {
+  text-shadow: none;
+}
+
+/* Keep crisp open-sky HUD — slimmer, lighter top center badge! */
+.egy-hud-center-card.egy-winged-card {
+  padding: 6px 12px 6px !important;
+  border-radius: 18px !important;
+  background: linear-gradient(180deg, #3cc4ff 0%, #1582eb 100%) !important;
+  border: 2.5px solid #ffe878 !important;
+  box-shadow: 0 4px 0 #0a4999, 0 6px 14px rgba(10, 73, 153, 0.25) !important;
+}
+.egy-obj-breakdown {
+  background: linear-gradient(180deg, #3cc4ff 0%, #1582eb 100%) !important;
+  border: 2.5px solid #ffe878 !important;
+}
+
+/* Glossy Royal Sapphire Dock — keep super cheerful & crisp */
+.bottom-nav.rs-bottom-nav.egy-bottom-nav {
+  background: linear-gradient(180deg, #42baff 0%, #1882eb 56%, #0f62c7 100%) !important;
+}
+.bottom-nav.rs-bottom-nav.egy-bottom-nav .nav-tab.active {
+  background: linear-gradient(180deg, #70dcff 0%, #269bff 56%, #136ee0 100%) !important;
+}
+
+/* Cheerful Bright Welcome Gift Modal (warm cream inner tiles — matching Video 2!) */
+.welcome-card {
+  background: linear-gradient(180deg, #32b4ff 0%, #1574e8 100%) !important;
+  border: 4px solid #ffe46e !important;
+  border-radius: 30px !important;
+  box-shadow: 0 14px 36px rgba(10, 56, 128, 0.45), inset 0 3px 0 rgba(255,255,255,0.45) !important;
+}
+.welcome-card .welcome-rew-tile,
+.welcome-card .welcome-rewards-row > div,
+.welcome-card .welcome-boosters-row > div {
+  background: linear-gradient(180deg, #fffaf2 0%, #ffebd1 100%) !important;
+  border: 2.5px solid #ffd454 !important;
+  border-radius: 20px !important;
+  color: #4d2208 !important;
+  box-shadow: 0 4px 0 rgba(168, 98, 22, 0.25), inset 0 2px 0 #ffffff !important;
+}
+.welcome-card .welcome-rew-tile *,
+.welcome-card .welcome-rewards-row > div *,
+.welcome-card .welcome-boosters-row > div * {
+  color: #4d2208 !important;
+  text-shadow: none !important;
+}
+
+/* Cheerful Bright Victory & Defeat Modals (matching Prelevel & Video 2!) */
+.win-card,
+.lose-card {
+  background: linear-gradient(180deg, #32b4ff 0%, #1678eb 100%) !important;
+  border: 4px solid #ffe46e !important;
+  border-radius: 30px !important;
+  box-shadow: 0 16px 40px rgba(10, 56, 128, 0.45), inset 0 3px 0 rgba(255,255,255,0.45) !important;
+}
+.win-card .win-coins-burst {
+  background: linear-gradient(180deg, #fffaf2 0%, #ffebd1 100%) !important;
+  border: 2.5px solid #ffd454 !important;
+  border-radius: 20px !important;
+  box-shadow: 0 4px 0 rgba(168, 98, 22, 0.25), inset 0 2px 0 #ffffff !important;
+}
+.win-card .win-coins-num {
+  color: #b56500 !important;
+  text-shadow: none !important;
+}
+.win-card .win-coins-num.cyan-num {
+  color: #0b6bc9 !important;
+  text-shadow: none !important;
+}
+.win-card .win-breakdown {
+  color: #fffdf5 !important;
+  text-shadow: 0 1.5px 3px rgba(8, 42, 102, 0.55) !important;
+}
+.win-card .win-comp-pill {
+  background: rgba(255, 250, 240, 0.94) !important;
+  color: #4d2208 !important;
+  border: 2px solid #ffd859 !important;
+  text-shadow: none !important;
+}
+
+
 
 
 
