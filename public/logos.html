@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
-  <title>EGYSMASH — اختيار اللوجو الرسمي (10 أفكار)</title>
+  <title>EGYSMASH — 10 أفكار مطوّرة للوجو الرسمي</title>
   <link rel="preconnect" href="https://fonts.googleapis.com"/>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link href="https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@600;700;800&display=swap" rel="stylesheet"/>
@@ -11,68 +11,90 @@
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
       min-height: 100vh;
-      background: linear-gradient(180deg, #0b1c48 0%, #102a6c 55%, #091536 100%);
+      background: linear-gradient(180deg, #075985 0%, #0284c7 45%, #0f766e 100%);
       color: #ffffff;
       font-family: 'Baloo Bhaijaan 2', system-ui, sans-serif;
-      padding: 24px 16px 64px;
+      padding: 26px 16px 68px;
     }
-    .wrap { max-width: 1120px; margin: 0 auto; }
+    .wrap { max-width: 1140px; margin: 0 auto; }
     header {
       text-align: center;
-      margin-bottom: 26px;
+      margin-bottom: 24px;
+    }
+    .badge {
+      display: inline-block;
+      padding: 4px 16px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.18);
+      border: 2px solid #fde047;
+      color: #fef08a;
+      font-weight: 800;
+      font-size: 0.92rem;
+      margin-bottom: 10px;
     }
     h1 {
-      font-size: clamp(1.7rem, 5vw, 2.5rem);
+      font-size: clamp(1.75rem, 5vw, 2.55rem);
       font-weight: 800;
-      color: #ffe24a;
-      text-shadow: 0 3px 0 #5b119e, 0 8px 18px rgba(0,0,0,0.45);
+      color: #fffbeb;
+      text-shadow: 0 3px 0 #0f172a, 0 8px 20px rgba(0, 0, 0, 0.35);
       margin-bottom: 6px;
     }
     .sub {
-      color: #d6e4ff;
+      color: #e0f2fe;
       font-size: 1.05rem;
       font-weight: 600;
+      max-width: 720px;
+      margin: 0 auto;
     }
     .back-link {
       display: inline-block;
-      margin-top: 12px;
-      padding: 8px 20px;
+      margin-top: 14px;
+      padding: 9px 24px;
       border-radius: 999px;
-      background: linear-gradient(180deg, #4ce642 0%, #1b9e14 100%);
-      border: 2.5px solid #ffd84a;
+      background: linear-gradient(180deg, #4ade80 0%, #16a34a 100%);
+      border: 2.5px solid #fef08a;
       color: #fff;
       text-decoration: none;
       font-weight: 800;
-      font-size: 0.98rem;
-      box-shadow: 0 4px 0 #0d5e09;
+      font-size: 1rem;
+      box-shadow: 0 4px 0 #14532d;
+    }
+    .section-title {
+      font-size: 1.35rem;
+      font-weight: 800;
+      color: #fef08a;
+      margin: 26px 0 14px;
+      padding-right: 10px;
+      border-right: 4px solid #4ade80;
     }
     .grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
-      gap: 18px;
+      grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+      gap: 20px;
     }
     .card {
-      background: rgba(255,255,255,0.08);
-      border: 2.5px solid rgba(255,216,74,0.45);
+      background: rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(8px);
+      border: 2.5px solid rgba(254, 240, 138, 0.55);
       border-radius: 22px;
       overflow: hidden;
       cursor: pointer;
       transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
-      box-shadow: 0 10px 26px rgba(0,0,0,0.35);
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28);
     }
     .card:hover, .card:active {
       transform: translateY(-4px);
-      border-color: #ffe24a;
-      box-shadow: 0 14px 32px rgba(255,216,74,0.22);
+      border-color: #fde047;
+      box-shadow: 0 16px 34px rgba(253, 224, 71, 0.26);
     }
     .card.picked {
-      border: 3.5px solid #59f04e;
-      box-shadow: 0 0 0 3px rgba(89,240,78,0.28), 0 14px 32px rgba(0,0,0,0.45);
+      border: 3.5px solid #4ade80;
+      box-shadow: 0 0 0 4px rgba(74, 222, 128, 0.34), 0 16px 34px rgba(0, 0, 0, 0.38);
     }
     .thumb {
       width: 100%;
       aspect-ratio: 16/9;
-      background: #0a142d;
+      background: #0c4a6e;
       position: relative;
       overflow: hidden;
     }
@@ -86,39 +108,53 @@
       position: absolute;
       top: 10px;
       right: 10px;
-      width: 38px;
-      height: 38px;
+      width: 40px;
+      height: 40px;
       border-radius: 50%;
-      background: linear-gradient(180deg, #ffdf42 0%, #f09500 100%);
-      border: 2.5px solid #fff6c9;
-      color: #4f1282;
+      background: linear-gradient(180deg, #fde047 0%, #f59e0b 100%);
+      border: 2.5px solid #fffbeb;
+      color: #0c4a6e;
       font-weight: 800;
-      font-size: 1.15rem;
+      font-size: 1.2rem;
       display: flex;
       align-items: center;
       justify-content: center;
-      box-shadow: 0 4px 10px rgba(0,0,0,0.45);
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
     }
     .meta {
-      padding: 12px 15px 14px;
+      padding: 13px 16px 15px;
       display: flex;
       flex-direction: column;
-      gap: 3px;
+      gap: 4px;
     }
     .title {
-      font-size: 1.12rem;
+      font-size: 1.15rem;
       font-weight: 800;
-      color: #fff6c2;
+      color: #fef9c3;
     }
     .desc {
-      font-size: 0.9rem;
-      color: #cfe0ff;
-      line-height: 1.35;
+      font-size: 0.93rem;
+      color: #e0f2fe;
+      line-height: 1.38;
     }
+    details.archive {
+      margin-top: 34px;
+      background: rgba(15, 23, 42, 0.28);
+      border: 1.5px solid rgba(255, 255, 255, 0.22);
+      border-radius: 18px;
+      padding: 12px 16px;
+    }
+    details.archive summary {
+      cursor: pointer;
+      font-weight: 800;
+      color: #bae6fd;
+      font-size: 1.05rem;
+    }
+    details.archive .grid { margin-top: 14px; }
     .lightbox {
       position: fixed;
       inset: 0;
-      background: rgba(5, 10, 26, 0.92);
+      background: rgba(3, 18, 34, 0.93);
       display: none;
       align-items: center;
       justify-content: center;
@@ -131,21 +167,22 @@
       max-width: min(94vw, 960px);
       max-height: 70vh;
       border-radius: 18px;
-      border: 3px solid #ffd84a;
-      box-shadow: 0 20px 50px rgba(0,0,0,0.65);
+      border: 3px solid #fde047;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
     }
     .lb-title {
       margin-top: 14px;
       font-size: 1.35rem;
       font-weight: 800;
-      color: #ffe24a;
+      color: #fde047;
       text-align: center;
     }
     .lb-desc {
-      color: #d6e4ff;
+      color: #e0f2fe;
       font-size: 1rem;
       margin-top: 4px;
       text-align: center;
+      max-width: 680px;
     }
     .lb-actions {
       display: flex;
@@ -153,32 +190,33 @@
       margin-top: 16px;
     }
     .btn {
-      padding: 10px 24px;
+      padding: 10px 26px;
       border-radius: 999px;
-      border: 2.5px solid #ffd84a;
+      border: 2.5px solid #fef08a;
       font-family: inherit;
       font-weight: 800;
       font-size: 1rem;
       color: #fff;
       cursor: pointer;
     }
-    .btn.ok { background: linear-gradient(180deg, #52ee47 0%, #179e10 100%); }
-    .btn.close { background: linear-gradient(180deg, #e82c4d 0%, #9b0b25 100%); }
+    .btn.ok { background: linear-gradient(180deg, #4ade80 0%, #16a34a 100%); }
+    .btn.close { background: linear-gradient(180deg, #fb7185 0%, #be123c 100%); }
     .toast {
       position: fixed;
       bottom: 20px;
       left: 50%;
       transform: translateX(-50%);
-      background: #1ca616;
-      border: 2.5px solid #ffd84a;
+      background: #15803d;
+      border: 2.5px solid #fef08a;
       color: #fff;
-      padding: 10px 22px;
+      padding: 10px 24px;
       border-radius: 999px;
       font-weight: 800;
-      box-shadow: 0 10px 24px rgba(0,0,0,0.45);
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
       opacity: 0;
       pointer-events: none;
       transition: opacity 0.25s ease;
+      z-index: 120;
     }
     .toast.show { opacity: 1; }
   </style>
@@ -186,11 +224,19 @@
 <body>
   <div class="wrap">
     <header>
-      <h1>EGYSMASH — 10 أفكار مختلفة للوجو الرسمي</h1>
-      <p class="sub">اضغط على أي شعار للتكبير الكامل، ثم أخبرني برقمه (1–10) لتفريغ خلفيته وتثبيته فوراً داخل اللعبة</p>
+      <div class="badge">تم اعتماد اللوجو الرسمي رقم 5</div>
+      <h1><span dir="ltr">EGYSMASH</span> — 10 أفكار مطوّرة للوجو الرسمي</h1>
+      <p class="sub">تم تثبيت اللوجو رقم 5 رسمياً داخل اللعبة في كل اللغات (العربية والإنجليزية وغيرها) مع الاحتفاظ بجميع التصميمات للمراجعة في أي وقت</p>
       <a class="back-link" href="./">العودة إلى اللعبة</a>
     </header>
-    <div class="grid" id="grid"></div>
+
+    <div class="section-title">الاختيارات الجديدة (1–10) — التكسير والمياه والخضرة المصرية</div>
+    <div class="grid" id="grid-evo"></div>
+
+    <details class="archive">
+      <summary>الأفكار السابقة (11–20) للرجوع إليها</summary>
+      <div class="grid" id="grid-prev"></div>
+    </details>
   </div>
 
   <div class="lightbox" id="lb">
@@ -205,20 +251,33 @@
   <div class="toast" id="toast"></div>
 
   <script>
-    const LOGOS = [
-      { id: 1, title: 'أركيد الكاندي الذهبي والتاج', desc: 'حروف EGY ذهبية لامعة وSMASH سماوية بحافة بنفسجية وتاج مرصع بالجواهر.' },
-      { id: 2, title: 'نصب المعبد الحجري المتشقق', desc: 'حروف حجرية فرعونية بطاقة فيروزية داخل الشقوق وقرص الشمس المجنح الذهبي.' },
-      { id: 3, title: 'الدرع الملكي الزمردي والياقوت', desc: 'درع زمردي وذهبي فاخر مع حروف بلاتينية حادة وشظايا ياقوت أزرق.' },
-      { id: 4, title: 'انفجار كرة المدفع النارية', desc: 'خط حركي مائل تخترقه كرة مدفع مشتعلة مع شرر وشظايا زجاج متطايرة.' },
-      { id: 5, title: 'ميدالية الأسد الفرعوني الذهبي', desc: 'شعار دائري ذهبي يتوسطه الأسد الفرعوني المبتسم فوق شريط قرمزي ملكي.' },
-      { id: 6, title: 'الخرطوش الملكي الزمردي الفاخر', desc: 'تصميم مجوهرات بسيط داخل خرطوش زمردي يتوجه جعران فيروزي ذهبي.' },
-      { id: 7, title: 'مكعبات الألعاب الخشبية الملونة', desc: 'كل حرف منحوت كمكعب خشبي ملون بمسامير ذهبية وصناديق مرحة.' },
-      { id: 8, title: 'أجنحة حورس العصرية والمعدن الأسود', desc: 'أسلوب مستقبلي جريء بأجنحة حورس الذهبية وإضاءة فيروزية نيون.' },
-      { id: 9, title: 'زجاج النيل الفيروزي وزهرة اللوتس', desc: 'حروف زجاجية شفافة بموجة مياه عذبة وتعلوها زهرة لوتس ذهبية وردية.' },
-      { id: 10, title: 'الهوية العصرية البسيطة بالهرم', desc: 'خط هندسي حديث شديد الوضوح في الأيقونات مع حرف A على شكل هرم ذهبي.' },
+    const EVO_LOGOS = [
+      { id: 1, title: 'موجة النيل وتحطيم الجرار الملكية', desc: 'مدفع مصري أحمر وذهبي بزخرفة لوتس فيروزية يطلق كرة ذهبية تحطم 4 جرار زجاجية ملونة فوق موجة نيل وأوراق نخيل وأهرامات.' },
+      { id: 2, title: 'انفجار الواحة والزجاج المائي', desc: 'EGY ذهبية بنقوش فرعونية وزمردية فوق SMASH زجاجية فيروزية، ومدفع زمردي بجعران ذهبي يطلق كرة مائية تكسر الصناديق والجرار.' },
+      { id: 3, title: 'القصف الملكي الأزرق على النيل', desc: 'تدرج زمردي ومرجاني مع مدفع أزرق ملكي متوّج يضرب نجمة ذهبية داخل 3 جرار زجاجية تتشظى فوق بحيرة النيل.' },
+      { id: 4, title: 'جزيرة النيل الطافية والشلالات', desc: 'الشعار فوق جزيرة واحة خضراء طافية بأهرامات ونخيل وزهور لوتس وشلالات، والمدفع يفتت جرة كريستال بنفسجية في الجو.' },
+      { id: 5, title: 'المدفع الفرعوني بالتاج المخطط', desc: 'حروف ذهبية مرصعة بالجواهر مع عمق زمردي ومدفع يرتدي غطاء الفرعون المخطط يطلق كرة نارية تحطم صناديق خشبية ومكعبات قوس قزح.' },
+      { id: 6, title: 'معبد الشلال الزمردي وتحطيم البرج', desc: 'قوس معبد مصري وشلال فيروزي محاط بالنخيل واللوتس مع مدفع فيروزي ذهبي يهدم برجاً من الجرار الزجاجية المتكسرة.' },
+      { id: 7, title: 'مدفع الهيروغليفية وتحطيم الصندوق', desc: 'مدفع فيروزي وذهبي منقوش بالهيروغليفية يطلق كرة ضخمة بينما ينفجر صندوق خشبي وزجاجات صفراء ووردية وسماوية برذاذ الماء.' },
+      { id: 8, title: 'مغامرة الفلوكة في النيل', desc: 'EGY مطرزة بخرز فيروزي فوق SMASH خضراء لامعة تركب موجة نيل مع مركب فلوكة صغير وزهور لوتس والمدفع يحطم الجرار.' },
+      { id: 9, title: 'درع الواحة والأيقونة المدمجة', desc: 'درع ذهبي وفيروزي متكامل ومثالي لأيقونة المتجر وشاشة البداية، محاط بالنخيل وموجات النيل مع مدفع يحطم بلورات ملونة.' },
+      { id: 10, title: 'النسخة الأنقى والأكثر احترافية', desc: 'أقرب تطوير نقي للشعار الأصلي مع مدفع بشعار الجعران المجنح يطلق نجمة ذهبية تحطم جرة زرقاء ولوح خشبي فوق عشب وأهرامات الجيزة.' },
     ];
-    let activeId = null;
-    const grid = document.getElementById('grid');
+
+    const PREV_LOGOS = [
+      { id: 11, title: 'نسخة المدفع الأصلي (المرجع)', desc: 'الشعار السابق الذي تم تطوير النسخ الجديدة منه.' },
+      { id: 12, title: 'الهرم الملكي الذهبي', desc: 'شعار هرمي دائري ذهبي وأزرق.' },
+      { id: 13, title: 'حروف الجيلي الملونة', desc: 'حروف متعددة الألوان بحواف بيضاء.' },
+      { id: 14, title: 'الانفجار الكوميدي', desc: 'شعاع أصفر حركي بخطوط مائلة.' },
+      { id: 15, title: 'الصلصال ثلاثي الأبعاد', desc: 'أسلوب الطين واللعب المصنوعة يدوياً.' },
+      { id: 16, title: 'بصمة كف الأسد الفرعوني', desc: 'كف أسد ذهبي كرتوني فوق حروف أركيد.' },
+      { id: 17, title: 'شريط الاحتفال الملكي', desc: 'حروف عاجية وذهبية فوق شريط قرمزي.' },
+      { id: 18, title: 'الفقاعات الزجاجية الفيروزية', desc: 'زجاج فيروزي شفاف بحواف ذهبية سائلة.' },
+      { id: 19, title: 'أجنحة الجعران الذهبي', desc: 'درع أزرق ملكي مجنح بقرص شمس.' },
+      { id: 20, title: 'ملصق الفينيل والتاج', desc: 'حروف ذهبية ومرجانية بحدود مزدوجة وتاج صغير.' },
+    ];
+
+    let activeItem = null;
     const lb = document.getElementById('lb');
     const lbImg = document.getElementById('lb-img');
     const lbTitle = document.getElementById('lb-title');
@@ -228,35 +287,40 @@
     function showToast(msg) {
       toast.textContent = msg;
       toast.classList.add('show');
-      setTimeout(() => toast.classList.remove('show'), 2600);
+      setTimeout(() => toast.classList.remove('show'), 2800);
     }
 
-    LOGOS.forEach(item => {
-      const card = document.createElement('div');
-      card.className = 'card';
-      card.id = 'card-' + item.id;
-      const src = './assets/logo-concepts/logo_' + String(item.id).padStart(2, '0') + '.jpg';
-      card.innerHTML = '<div class="thumb"><img src="' + src + '" alt="' + item.title + '"/><div class="num">' + item.id + '</div></div>'
-        + '<div class="meta"><div class="title">' + item.title + '</div><div class="desc">' + item.desc + '</div></div>';
-      card.onclick = () => {
-        activeId = item.id;
-        lbImg.src = src;
-        lbTitle.textContent = item.id + ' — ' + item.title;
-        lbDesc.textContent = item.desc;
-        lb.classList.add('open');
-      };
-      grid.appendChild(card);
-    });
+    function mountCards(containerId, list, prefix, fileFn) {
+      const container = document.getElementById(containerId);
+      list.forEach(item => {
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.id = 'card-' + prefix + '-' + item.id;
+        const src = fileFn(item.id);
+        card.innerHTML = '<div class="thumb"><img src="' + src + '" alt="' + item.title + '"/><div class="num">' + item.id + '</div></div>'
+          + '<div class="meta"><div class="title">' + item.title + '</div><div class="desc">' + item.desc + '</div></div>';
+        card.onclick = () => {
+          activeItem = { ...item, prefix, src };
+          lbImg.src = src;
+          lbTitle.textContent = item.id + ' — ' + item.title;
+          lbDesc.textContent = item.desc;
+          lb.classList.add('open');
+        };
+        container.appendChild(card);
+      });
+    }
+
+    mountCards('grid-evo', EVO_LOGOS, 'evo', id => './assets/logo-concepts/evo_' + String(id).padStart(2, '0') + '.jpg');
+    mountCards('grid-prev', PREV_LOGOS, 'prev', id => './assets/logo-concepts/logo_' + String(id).padStart(2, '0') + '.jpg');
 
     document.getElementById('lb-close').onclick = () => lb.classList.remove('open');
     lb.onclick = (e) => { if (e.target === lb) lb.classList.remove('open'); };
     document.getElementById('lb-pick').onclick = () => {
-      if (!activeId) return;
+      if (!activeItem) return;
       document.querySelectorAll('.card').forEach(c => c.classList.remove('picked'));
-      document.getElementById('card-' + activeId).classList.add('picked');
+      document.getElementById('card-' + activeItem.prefix + '-' + activeItem.id)?.classList.add('picked');
       lb.classList.remove('open');
-      showToast('تم تحديد اللوجو رقم ' + activeId + ' — اكتب الرقم في الشات لتثبيته!');
-      if (navigator.clipboard) navigator.clipboard.writeText('اختار اللوجو رقم ' + activeId).catch(() => {});
+      showToast('تم تحديد رقم ' + activeItem.id + ' — اكتب لي الرقم لتثبيته داخل اللعبة!');
     };
   </script>
 </body>

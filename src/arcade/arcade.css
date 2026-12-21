@@ -222,11 +222,12 @@
   cursor: pointer;
 }
 
-.arc-gear-btn svg {
-  width: 28px;
-  height: 28px;
-  fill: #ffffff;
-  filter: drop-shadow(0 2px 0 #570518);
+.arc-gear-btn img {
+  width: 78%;
+  height: 78%;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 2px 3px rgba(58, 4, 16, 0.55));
 }
 
 /* 4 Locked Circular Purple-Gold Corner Booster Medallions */
@@ -297,11 +298,12 @@
   position: absolute;
   left: 54%;
   top: 52%;
-  width: 58px;
-  height: 58px;
-  font-size: 2.8rem;
+  width: 74px;
+  height: 74px;
+  object-fit: contain;
+  display: block;
   animation: arcTapHand 1.05s ease-in-out infinite;
-  filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.45));
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.5));
 }
 
 @keyframes arcTapHand {
@@ -707,10 +709,12 @@
 
 .arc-unlock-item-art {
   position: relative;
-  width: 150px;
-  height: 150px;
+  width: 176px;
+  height: 176px;
+  object-fit: contain;
+  display: block;
   z-index: 2;
-  filter: drop-shadow(0 10px 22px rgba(0, 0, 0, 0.45));
+  filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.45));
 }
 
 .arc-unlock-item-name {

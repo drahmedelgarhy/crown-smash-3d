@@ -219,83 +219,19 @@ class ArcadeSFX {
   }
 }
 
-// High-craft original SVG art for the 3 New Item Unlocked! showcases
-function renderUnlockArtSVG(itemId) {
-  if (itemId === 'colorBox') {
-    return `
-      <svg viewBox="0 0 160 160" class="arc-unlock-item-art">
-        <defs>
-          <linearGradient id="cbRainbow" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stop-color="#ff3b3b"/>
-            <stop offset="28%" stop-color="#ffbb1c"/>
-            <stop offset="55%" stop-color="#22e056"/>
-            <stop offset="78%" stop-color="#2286ff"/>
-            <stop offset="100%" stop-color="#9e38ff"/>
-          </linearGradient>
-          <linearGradient id="cbInner" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stop-color="#ff5858"/>
-            <stop offset="50%" stop-color="#30e864"/>
-            <stop offset="100%" stop-color="#8b2cf5"/>
-          </linearGradient>
-        </defs>
-        <rect x="14" y="14" width="132" height="132" rx="22" fill="url(#cbRainbow)" stroke="#fff7c2" stroke-width="5"/>
-        <rect x="34" y="34" width="92" height="92" rx="14" fill="url(#cbInner)" stroke="rgba(255,255,255,0.55)" stroke-width="4"/>
-        <path d="M48 98 L44 64 L64 78 L80 54 L96 78 L116 64 L112 98 Z" fill="#ff9e1c" stroke="#7d2e00" stroke-width="4" stroke-linejoin="round"/>
-      </svg>`;
-  }
-  if (itemId === 'woodBox') {
-    return `
-      <svg viewBox="0 0 160 160" class="arc-unlock-item-art">
-        <defs>
-          <linearGradient id="wbFrame" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#ffce47"/>
-            <stop offset="100%" stop-color="#e07e12"/>
-          </linearGradient>
-          <linearGradient id="wbCore" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stop-color="#f28c22"/>
-            <stop offset="100%" stop-color="#c95a06"/>
-          </linearGradient>
-        </defs>
-        <rect x="14" y="14" width="132" height="132" rx="22" fill="url(#wbFrame)" stroke="#a64802" stroke-width="4"/>
-        <rect x="36" y="36" width="88" height="88" rx="10" fill="url(#wbCore)" stroke="#9e4300" stroke-width="3"/>
-        <path d="M46 58 Q80 48 114 58 M44 82 Q80 94 116 80 M48 106 Q80 96 112 108" stroke="rgba(120,44,0,0.42)" stroke-width="4" fill="none" stroke-linecap="round"/>
-        <rect x="24" y="24" width="112" height="10" rx="5" fill="rgba(255,255,255,0.4)"/>
-      </svg>`;
-  }
-  return `
-    <svg viewBox="0 0 160 160" class="arc-unlock-item-art">
-      <defs>
-        <linearGradient id="jjBody" x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0%" stop-color="#5d18ba"/>
-          <stop offset="35%" stop-color="#9b42ff"/>
-          <stop offset="65%" stop-color="#7c28e8"/>
-          <stop offset="100%" stop-color="#4e109e"/>
-        </linearGradient>
-        <linearGradient id="jjLid" x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0%" stop-color="#ff384c"/>
-          <stop offset="20%" stop-color="#ffbf14"/>
-          <stop offset="40%" stop-color="#2ee64d"/>
-          <stop offset="60%" stop-color="#2094ff"/>
-          <stop offset="80%" stop-color="#a83bff"/>
-          <stop offset="100%" stop-color="#ff384c"/>
-        </linearGradient>
-        <linearGradient id="jjLabel" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#ff2e48"/>
-          <stop offset="25%" stop-color="#ffba14"/>
-          <stop offset="50%" stop-color="#2ae050"/>
-          <stop offset="75%" stop-color="#1f8eff"/>
-          <stop offset="100%" stop-color="#9832ff"/>
-        </linearGradient>
-      </defs>
-      <rect x="26" y="42" width="108" height="104" rx="26" fill="url(#jjBody)" stroke="#d9b2ff" stroke-width="3"/>
-      <rect x="20" y="20" width="120" height="28" rx="10" fill="url(#jjLid)" stroke="#fff4c4" stroke-width="3"/>
-      <rect x="50" y="64" width="60" height="58" rx="16" fill="url(#jjLabel)" stroke="#ffffff" stroke-width="4"/>
-      <rect x="36" y="54" width="10" height="68" rx="5" fill="rgba(255,255,255,0.45)"/>
-    </svg>`;
+// Real Blender 4.0.2 Cycles 3D studio renders of the ACTUAL in-game GLB assets (zero flat SVGs!)
+function renderUnlockArt3D(itemId) {
+  const fileMap = {
+    colorBox: 'ico_unlock_colorbox_3d.png',
+    woodBox: 'ico_unlock_woodbox_3d.png',
+    jamJar: 'ico_unlock_jamjar_3d.png',
+  };
+  const file = fileMap[itemId] || 'ico_unlock_jamjar_3d.png';
+  return `<img class="arc-unlock-item-art" src="./assets/arcade/${file}" alt="${itemId}" draggable="false"/>`;
 }
 
 const LOCK_SVG = `<img class="arc-ico-3d lock" src="./assets/arcade/ico_lock_3d.png" alt="Locked" draggable="false"/>`;
-const GEAR_SVG = `<svg viewBox="0 0 24 24"><path d="M19.14 12.94a7.9 7.9 0 0 0 .06-.94 7.9 7.9 0 0 0-.06-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.3 7.3 0 0 0-1.62-.94l-.36-2.54A.5.5 0 0 0 13.9 2h-3.8a.5.5 0 0 0-.49.42l-.36 2.54c-.58.23-1.12.54-1.62.94l-2.39-.96a.5.5 0 0 0-.6.22L2.72 8.48a.5.5 0 0 0 .12.64l2.03 1.58a7.9 7.9 0 0 0-.06.94 7.9 7.9 0 0 0 .06.94l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.13.22.39.3.6.22l2.39-.96c.5.4 1.04.72 1.62.94l.36 2.54c.05.24.25.42.49.42h3.8c.24 0 .44-.18.49-.42l.36-2.54c.58-.23 1.12-.54 1.62-.94l2.39.96c.22.08.47 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58zM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg>`;
+const GEAR_HTML = `<img class="arc-ico-3d gear" src="./assets/arcade/ico_gear_3d.png" alt="Settings" draggable="false"/>`;
 const CLOSE_X_HTML = `<img class="arc-ico-3d closex" src="./assets/arcade/ico_close_x_3d.png" alt="Close" draggable="false"/>`;
 const TINY_CROWN_SVG = `<img class="arc-ico-3d crown" src="./assets/arcade/ico_crown_3d.png" alt="Crown" draggable="false"/>`;
 
@@ -417,7 +353,7 @@ export function mountArcadeApp() {
             <div class="arc-balls-label" id="arc-balls-lbl">Balls</div>
             <div class="arc-balls-well"><div class="arc-balls-num" id="arc-balls-num">30</div></div>
           </div>
-          <button class="arc-gear-btn" id="arc-gear-btn" aria-label="Settings">${GEAR_SVG}</button>
+          <button class="arc-gear-btn" id="arc-gear-btn" aria-label="Settings">${GEAR_HTML}</button>
         </div>
         <div class="arc-boosters-corner left">
           <div class="arc-lock-medallion">${LOCK_SVG}</div>
@@ -432,7 +368,7 @@ export function mountArcadeApp() {
       <!-- Level 1 Spotlight Tutorial -->
       <div class="arc-spotlight hidden" id="arc-spotlight">
         <div class="arc-tut-bubble" id="arc-tut-bubble">اضغط على القطع لإطلاق المدفع!</div>
-        <div class="arc-tut-hand">👆</div>
+        <img class="arc-tut-hand" src="./assets/arcade/ico_hand_3d.png" alt="Tap" draggable="false"/>
       </div>
 
       <!-- Win Confetti Celebration -->
@@ -526,11 +462,11 @@ export function mountArcadeApp() {
           <div class="arc-prelevel-body">
             <div class="arc-setting-row">
               <button class="arc-mini-btn" id="arc-lang-btn">EN / عربي</button>
-              <button class="arc-mini-btn" id="arc-sound-btn">🔊 الصوت</button>
+              <button class="arc-mini-btn" id="arc-sound-btn">الصوت</button>
             </div>
             <div class="arc-setting-row">
-              <button class="arc-mini-btn" id="arc-restart-btn">↺ إعادة الدور</button>
-              <button class="arc-mini-btn alt" id="arc-classic-btn">🏰 المملكة</button>
+              <button class="arc-mini-btn" id="arc-restart-btn">إعادة الدور</button>
+              <button class="arc-mini-btn alt" id="arc-classic-btn">المملكة</button>
             </div>
             <div class="arc-prelevel-sub" style="margin:6px 0 4px;font-size:0.95rem;" id="arc-jump-lbl">الانتقال السريع للدور:</div>
             <div class="arc-settings-grid" id="arc-jump-grid"></div>
@@ -605,9 +541,9 @@ export function mountArcadeApp() {
     elTapCont.textContent = isAr() ? 'اضغط للمتابعة' : 'Tap to Continue';
     elSetTitle.textContent = isAr() ? 'الإعدادات' : 'Settings';
     elJumpLbl.textContent = isAr() ? 'الانتقال السريع للدور:' : 'Jump to Level:';
-    elSoundBtn.textContent = sfx.enabled ? (isAr() ? '🔊 الصوت' : '🔊 Sound') : (isAr() ? '🔇 صامت' : '🔇 Muted');
-    document.getElementById('arc-restart-btn').textContent = isAr() ? '↺ إعادة الدور' : '↺ Restart';
-    document.getElementById('arc-classic-btn').textContent = isAr() ? '🏰 المملكة' : '🏰 Kingdom';
+    elSoundBtn.textContent = sfx.enabled ? (isAr() ? 'الصوت' : 'Sound') : (isAr() ? 'صامت' : 'Muted');
+    document.getElementById('arc-restart-btn').textContent = isAr() ? 'إعادة الدور' : 'Restart';
+    document.getElementById('arc-classic-btn').textContent = isAr() ? 'المملكة' : 'Kingdom';
     renderJumpGrid();
   }
 
@@ -703,7 +639,7 @@ export function mountArcadeApp() {
       engine.paused = false;
       if (showUnlock && cfg.unlockItem && ARCADE_UNLOCK_META[cfg.unlockItem]) {
         const meta = ARCADE_UNLOCK_META[cfg.unlockItem];
-        elUnlockArt.innerHTML = renderUnlockArtSVG(meta.id);
+        elUnlockArt.innerHTML = renderUnlockArt3D(meta.id);
         elUnlockName.textContent = isAr() ? meta.nameAr : meta.nameEn;
         elUnlock.classList.remove('hidden');
         engine.paused = true;
