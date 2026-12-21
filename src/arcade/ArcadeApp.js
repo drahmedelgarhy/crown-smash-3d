@@ -13,6 +13,7 @@ const BG_MAP = {
   oasis: './assets/arcade/bg_oasis.jpg',
   lagoon: './assets/arcade/bg_lagoon.jpg',
   beach: './assets/arcade/bg_beach.jpg',
+  alpine: './assets/arcade/bg_alpine.jpg',
 };
 
 function loadSave() {
@@ -33,11 +34,13 @@ function writeSave(s) {
   }
 }
 
-// Lightweight Web Audio SFX (zero external MP3 dependencies!)
+// Multi-layered Realistic Material-Specific Web Audio Foley SFX (zero external MP3 lag!)
 class ArcadeSFX {
   constructor() {
     this.ctx = null;
     this.enabled = true;
+    this._noiseBuf = null;
+    this._lastPlay = {};
   }
   _ensure() {
     if (!this.enabled) return null;
@@ -46,62 +49,160 @@ class ArcadeSFX {
       if (AC) this.ctx = new AC();
     }
     if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+    if (this.ctx && !this._noiseBuf) {
+      const len = Math.floor(this.ctx.sampleRate * 0.45);
+      this._noiseBuf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+      const d = this._noiseBuf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    }
     return this.ctx;
   }
   play(kind, intensity = 0.8) {
     const ctx = this._ensure();
     if (!ctx) return;
     const now = ctx.currentTime;
+    // Gentle per-kind throttle so collapsing cascades sound rich, never distorted!
+    const minGap = kind === 'glass' ? 0.055 : kind === 'shoot' ? 0.05 : 0.065;
+    if (this._lastPlay[kind] && now - this._lastPlay[kind] < minGap) return;
+    this._lastPlay[kind] = now;
+    const v = Math.max(0.25, Math.min(1.0, intensity));
+
     if (kind === 'shoot') {
+      // Punchy royal cannon boom: sub-bass thump + tight filtered black-powder burst!
       const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
+      const g = ctx.createGain();
       osc.type = 'triangle';
-      osc.frequency.setValueAtTime(220, now);
-      osc.frequency.exponentialRampToValueAtTime(75, now + 0.12);
-      gain.gain.setValueAtTime(0.24, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
-      osc.connect(gain).connect(ctx.destination);
+      osc.frequency.setValueAtTime(165, now);
+      osc.frequency.exponentialRampToValueAtTime(42, now + 0.16);
+      g.gain.setValueAtTime(0.32 * v, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.19);
+      osc.connect(g).connect(ctx.destination);
       osc.start(now);
-      osc.stop(now + 0.15);
-    } else if (kind === 'hit') {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(280 + Math.random() * 140, now);
-      osc.frequency.exponentialRampToValueAtTime(110, now + 0.08);
-      gain.gain.setValueAtTime(0.11 * intensity, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
-      osc.connect(gain).connect(ctx.destination);
-      osc.start(now);
-      osc.stop(now + 0.1);
+      osc.stop(now + 0.20);
+
+      const n = ctx.createBufferSource();
+      n.buffer = this._noiseBuf;
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(920, now);
+      lp.frequency.exponentialRampToValueAtTime(220, now + 0.14);
+      const ng = ctx.createGain();
+      ng.gain.setValueAtTime(0.20 * v, now);
+      ng.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+      n.connect(lp).connect(ng).connect(ctx.destination);
+      n.start(now);
+      n.stop(now + 0.17);
     } else if (kind === 'glass') {
-      [1480, 2120, 2680].forEach((f, idx) => {
+      // Authentic crisp glass crash: white-noise crack transient + 8 scattered crystalline tinkles!
+      const n = ctx.createBufferSource();
+      n.buffer = this._noiseBuf;
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.setValueAtTime(3200, now);
+      const ng = ctx.createGain();
+      ng.gain.setValueAtTime(0.18 * v, now);
+      ng.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+      n.connect(hp).connect(ng).connect(ctx.destination);
+      n.start(now);
+      n.stop(now + 0.13);
+
+      const freqs = [2450, 3180, 3890, 4420, 5110, 5860, 6540, 7200];
+      for (let i = 0; i < 8; i++) {
+        const dt = i * 0.018 + Math.random() * 0.025;
         const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
+        const bp = ctx.createBiquadFilter();
+        const g = ctx.createGain();
+        osc.type = i % 2 === 0 ? 'triangle' : 'sine';
+        const f0 = freqs[i] * (0.92 + Math.random() * 0.18);
+        osc.frequency.setValueAtTime(f0, now + dt);
+        osc.frequency.exponentialRampToValueAtTime(f0 * 0.86, now + dt + 0.09);
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(f0, now + dt);
+        bp.Q.setValueAtTime(6.0, now + dt);
+        g.gain.setValueAtTime((0.065 - i * 0.005) * v, now + dt);
+        g.gain.exponentialRampToValueAtTime(0.001, now + dt + 0.09 + Math.random() * 0.08);
+        osc.connect(bp).connect(g).connect(ctx.destination);
+        osc.start(now + dt);
+        osc.stop(now + dt + 0.18);
+      }
+    } else if (kind === 'glassHit') {
+      // Gentle crystalline glass clink when leaning/sliding without breaking!
+      [2950, 4120].forEach((f, idx) => {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
         osc.type = 'sine';
-        osc.frequency.setValueAtTime(f + Math.random() * 240, now + idx * 0.015);
-        osc.frequency.exponentialRampToValueAtTime(f * 0.65, now + 0.14 + idx * 0.02);
-        gain.gain.setValueAtTime(0.08, now + idx * 0.015);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18 + idx * 0.02);
-        osc.connect(gain).connect(ctx.destination);
-        osc.start(now + idx * 0.015);
-        osc.stop(now + 0.2 + idx * 0.02);
+        osc.frequency.setValueAtTime(f + Math.random() * 320, now + idx * 0.008);
+        g.gain.setValueAtTime(0.038 * v, now + idx * 0.008);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+        osc.connect(g).connect(ctx.destination);
+        osc.start(now + idx * 0.008);
+        osc.stop(now + 0.085);
       });
+    } else if (kind === 'wood') {
+      // Warm solid oak cavity knock + crisp dry transient snap!
+      const n = ctx.createBufferSource();
+      n.buffer = this._noiseBuf;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(520 + Math.random() * 140, now);
+      bp.Q.setValueAtTime(2.6, now);
+      const ng = ctx.createGain();
+      ng.gain.setValueAtTime(0.24 * v, now);
+      ng.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+      n.connect(bp).connect(ng).connect(ctx.destination);
+      n.start(now);
+      n.stop(now + 0.065);
+
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'triangle';
+      const base = 155 + Math.random() * 45;
+      osc.frequency.setValueAtTime(base * 1.45, now);
+      osc.frequency.exponentialRampToValueAtTime(base * 0.68, now + 0.068);
+      g.gain.setValueAtTime(0.22 * v, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.082);
+      osc.connect(g).connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.09);
+    } else if (kind === 'can') {
+      // Crisp hollow tin can clink!
+      [780, 1290, 2060].forEach((f, idx) => {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = idx === 0 ? 'square' : 'sine';
+        osc.frequency.setValueAtTime(f * (0.94 + Math.random() * 0.14), now);
+        osc.frequency.exponentialRampToValueAtTime(f * 0.88, now + 0.11);
+        g.gain.setValueAtTime((idx === 0 ? 0.032 : 0.048) * v, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+        osc.connect(g).connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.13);
+      });
+    } else if (kind === 'block' || kind === 'hit') {
+      // Crisp painted wood/plastic block clack
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(340 + Math.random() * 90, now);
+      osc.frequency.exponentialRampToValueAtTime(140, now + 0.052);
+      g.gain.setValueAtTime(0.14 * v, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+      osc.connect(g).connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.068);
     } else if (kind === 'splash') {
-      const buf = ctx.createBuffer(1, ctx.sampleRate * 0.22, ctx.sampleRate);
-      const d = buf.getChannelData(0);
-      for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
-      const src = ctx.createBufferSource();
-      src.buffer = buf;
+      const n = ctx.createBufferSource();
+      n.buffer = this._noiseBuf;
       const filter = ctx.createBiquadFilter();
       filter.type = 'bandpass';
-      filter.frequency.setValueAtTime(1200, now);
-      filter.frequency.exponentialRampToValueAtTime(400, now + 0.2);
+      filter.frequency.setValueAtTime(1350, now);
+      filter.frequency.exponentialRampToValueAtTime(380, now + 0.24);
       const gain = ctx.createGain();
-      gain.gain.setValueAtTime(0.18, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
-      src.connect(filter).connect(gain).connect(ctx.destination);
-      src.start(now);
+      gain.gain.setValueAtTime(0.18 * v, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+      n.connect(filter).connect(gain).connect(ctx.destination);
+      n.start(now);
+      n.stop(now + 0.27);
     } else if (kind === 'win') {
       [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
         const osc = ctx.createOscillator();

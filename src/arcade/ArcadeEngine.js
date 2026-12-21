@@ -31,7 +31,9 @@ const COLOR_HEX = {
   yellow: 0xffb300,
   green: 0x0ec236,
   blue: 0x0d68ff,
-  purple: 0x7a17e6,
+  sky: 0x56beff,
+  purple: 0x7c2cf5,
+  pink: 0xf729b8,
   wood: 0xd97312,
 };
 
@@ -41,7 +43,9 @@ const COLOR_DARK = {
   yellow: 0xb87400,
   green: 0x06781e,
   blue: 0x063ca3,
-  purple: 0x450894,
+  sky: 0x1e84d8,
+  purple: 0x4b0ca8,
+  pink: 0xb30c82,
   wood: 0x8f4003,
 };
 
@@ -441,6 +445,10 @@ export class ArcadeEngine {
     this._pendingLevel = null;
     this._pendingShatters = [];
     this._supportCheckTimer = 0;
+    this.aimTargetYaw = 0;
+    this.aimTargetPitch = 0.22;
+    this._pointerDown = false;
+    this.world.solver.iterations = 14;
 
     this._bindEvents();
     this.handleResize();
@@ -464,6 +472,8 @@ export class ArcadeEngine {
       ['woodBox', 'arcade_wood_box.glb'],
       ['beam', 'arcade_beam.glb'],
       ['jamJar', 'arcade_jam_jar.glb'],
+      ['jarTall', 'arcade_jar_tall.glb'],
+      ['jarPillar', 'arcade_jar_pillar.glb'],
       ['cannon', 'arcade_cannon.glb'],
     ];
     let done = 0;
@@ -662,7 +672,7 @@ export class ArcadeEngine {
     this.levelCfg = cfg;
     this.ballsLeft = cfg.balls;
 
-    // Adjust subtle shadow tint per environment (blue-grey on crisp oasis, warm amber on golden beach, soft off on lagoon water!)
+    // Adjust subtle shadow tint per environment
     const sMat = this.shadowFloor.material;
     if (cfg.env === 'lagoon') {
       sMat.opacity = 0.09;
@@ -670,6 +680,9 @@ export class ArcadeEngine {
     } else if (cfg.env === 'beach') {
       sMat.opacity = 0.26;
       sMat.color.setHex(0x70481e);
+    } else if (cfg.env === 'alpine') {
+      sMat.opacity = 0.18;
+      sMat.color.setHex(0x5f7da8);
     } else {
       sMat.opacity = 0.22;
       sMat.color.setHex(0x526b8c);
@@ -697,20 +710,20 @@ export class ArcadeEngine {
       if (p.rotZ) obj.rotation.z = p.rotZ;
       this.stageGroup.add(obj);
 
-      const isGlass = p.kind === 'jamJar';
+      const isGlass = p.kind === 'jamJar' || p.kind === 'jarTall' || p.kind === 'jarPillar';
       const isWood = p.kind === 'woodBox' || p.kind === 'woodBeam';
       const isCan = p.kind === 'can' || p.kind === 'coneCan';
 
       const physMat = isGlass ? this.matGlass : isWood ? this.matWood : isCan ? this.matCan : this.matBlock;
-      const defaultMass = isGlass ? 1.35 : isWood ? 1.45 : isCan ? 0.68 : 1.12;
+      const defaultMass = isGlass ? (p.kind === 'jarPillar' ? 1.95 : p.kind === 'jarTall' ? 1.45 : 1.15) : isWood ? 1.45 : isCan ? 0.68 : 1.12;
 
       const body = new CANNON.Body({
         mass: p.mass || defaultMass,
         material: physMat,
         shape: new CANNON.Box(new CANNON.Vec3(p.w / 2, p.h / 2, p.d / 2)),
         position: new CANNON.Vec3(p.x, p.y, p.z),
-        linearDamping: isGlass ? 0.04 : 0.08,
-        angularDamping: isGlass ? 0.10 : 0.16,
+        linearDamping: isGlass ? 0.14 : 0.10,
+        angularDamping: isGlass ? 0.24 : 0.18,
       });
       if (p.rotX) body.quaternion.setFromEuler(p.rotX, 0, p.rotZ || 0);
       else if (p.rotZ) body.quaternion.setFromEuler(0, 0, p.rotZ);
@@ -734,29 +747,45 @@ export class ArcadeEngine {
       };
       body.userData = { type: 'item', item };
 
-      // True fragile glass shatter physics — ZERO rubber bouncing!
+      // Realistic glass physics: cannonball shatters cleanly; gentle 1-row slumps lean/clink without nuking the whole tower!
       if (isGlass) {
         body.addEventListener('collide', (ev) => {
           if (item.shattered || item.cleared || item._shatterQueued) return;
           const relSpeed = Math.abs(ev.contact.getImpactVelocityAlongNormal());
           const other = ev.body.userData;
-          const threshold = other && other.type === 'ball' ? 1.35 : 2.05;
+          const threshold = other && other.type === 'ball' ? 3.2 : 6.2;
           if (relSpeed >= threshold) {
             item._shatterQueued = true;
             this._pendingShatters.push({ item, relSpeed, mode: 'glass' });
+          } else if (relSpeed >= 1.2 && this.callbacks.onSound) {
+            this.callbacks.onSound('glassHit', Math.min(1, relSpeed / 6));
           }
         });
       } else if (isWood) {
-        // Heavy timber tumbles naturally, and splinters only under extreme dead-center high-speed cannonball impact!
+        // Heavy timber tumbles with authentic oak knock Foley, splinters only under high-speed direct hit!
         body.addEventListener('collide', (ev) => {
           if (item.shattered || item.cleared || item._shatterQueued) return;
+          const relSpeed = Math.abs(ev.contact.getImpactVelocityAlongNormal());
           const other = ev.body.userData;
-          if (other && other.type === 'ball') {
-            const relSpeed = Math.abs(ev.contact.getImpactVelocityAlongNormal());
-            if (relSpeed >= 18.0) {
-              item._shatterQueued = true;
-              this._pendingShatters.push({ item, relSpeed, mode: 'wood' });
-            }
+          if (other && other.type === 'ball' && relSpeed >= 18.0) {
+            item._shatterQueued = true;
+            this._pendingShatters.push({ item, relSpeed, mode: 'wood' });
+          } else if (relSpeed >= 1.8 && this.callbacks.onSound) {
+            this.callbacks.onSound('wood', Math.min(1, relSpeed / 10));
+          }
+        });
+      } else if (isCan) {
+        body.addEventListener('collide', (ev) => {
+          const relSpeed = Math.abs(ev.contact.getImpactVelocityAlongNormal());
+          if (relSpeed >= 2.2 && this.callbacks.onSound) {
+            this.callbacks.onSound('can', Math.min(1, relSpeed / 10));
+          }
+        });
+      } else {
+        body.addEventListener('collide', (ev) => {
+          const relSpeed = Math.abs(ev.contact.getImpactVelocityAlongNormal());
+          if (relSpeed >= 2.2 && this.callbacks.onSound) {
+            this.callbacks.onSound('block', Math.min(1, relSpeed / 10));
           }
         });
       }
@@ -766,6 +795,8 @@ export class ArcadeEngine {
     });
 
     // Aim default gently toward center of tower
+    this.aimTargetYaw = 0;
+    this.aimTargetPitch = 0.22;
     if (this.cannonYaw) this.cannonYaw.rotation.y = 0;
     if (this.cannonPitch) this.cannonPitch.rotation.x = -0.22;
 
@@ -929,8 +960,11 @@ export class ArcadeEngine {
       return m;
     }
 
-    // Candy Jewel Glass Jam Jar — silky 48-seg glass, vivid jewel saturation & crisp specular clearcoat!
-    const m = this.assets.jamJar.clone(true);
+    // Candy Jewel Glass Jam Jar / Tall Tube / Giant Pillar — silky 48-seg glass & un-stretched fluted pinwheel cap!
+    const assetKey = p.kind === 'jarPillar' ? 'jarPillar' : p.kind === 'jarTall' ? 'jarTall' : 'jamJar';
+    const nativeH = p.kind === 'jarPillar' ? 2.80 : p.kind === 'jarTall' ? 1.95 : 1.0;
+    const nativeW = p.kind === 'jamJar' ? 0.82 : 0.73;
+    const m = this.assets[assetKey].clone(true);
     const bodyTex = this._getJarBodyTex(colHex);
     const lidTex = this._getJarLidTex(colHex);
     const topTex = this._getJarTopTex(colHex);
@@ -942,7 +976,7 @@ export class ArcadeEngine {
         clearcoat: 0.85,
         clearcoatRoughness: 0.05,
         reflectivity: 0.9,
-        envMapIntensity: 0.42,
+        envMapIntensity: 0.46,
       })
     );
     const lidSideMat = this._getMat(`jar_ls_${p.color}`, () =>
@@ -961,7 +995,7 @@ export class ArcadeEngine {
         o.receiveShadow = true;
       }
     });
-    m.scale.set(p.w / 0.82, p.h / 1.0, p.d / 0.82);
+    m.scale.set(p.w / nativeW, p.h / nativeH, p.d / nativeW);
     return m;
   }
 
@@ -1116,42 +1150,56 @@ export class ArcadeEngine {
     return pivot.add(new THREE.Vector3(-len * Math.cos(pitch) * Math.sin(yaw), len * Math.sin(pitch), -len * Math.cos(pitch) * Math.cos(yaw)));
   }
 
+  _solveClientAim(clientX, clientY) {
+    const rect = this.canvas.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return null;
+    const ndcX = ((clientX - rect.left) / rect.width) * 2 - 1;
+    const ndcY = -((clientY - rect.top) / rect.height) * 2 + 1;
+    this.raycaster.setFromCamera(new THREE.Vector2(ndcX, ndcY), this.camera);
+
+    const pickMeshes = this.items.filter((it) => !it.removed).map((it) => it.mesh);
+    const target = new THREE.Vector3(0, 1.2, 0);
+    const hits = this.raycaster.intersectObjects(pickMeshes, true);
+    if (hits.length > 0) {
+      target.copy(hits[0].point);
+    } else if (!this.raycaster.ray.intersectPlane(this.targetPlane, target)) {
+      return null;
+    }
+
+    target.x = THREE.MathUtils.clamp(target.x, -4.4, 4.4);
+    target.y = THREE.MathUtils.clamp(target.y, -0.4, 6.2);
+    target.z = THREE.MathUtils.clamp(target.z, -1.6, 1.2);
+
+    let sol = solveVelocity(CANNON_POS, target, BALL_SPEED, GRAVITY);
+    const muzzle = this._computeMuzzlePos(sol.yaw, sol.pitch);
+    sol = solveVelocity(muzzle, target, BALL_SPEED, GRAVITY);
+    return { target, muzzle, sol };
+  }
+
+  aimAtClientPoint(clientX, clientY) {
+    if (!this.ready || this.paused || this.outcome) return false;
+    const res = this._solveClientAim(clientX, clientY);
+    if (!res) return false;
+    this.aimTargetYaw = res.sol.yaw;
+    this.aimTargetPitch = res.sol.pitch;
+    return true;
+  }
+
   fireAtClientPoint(clientX, clientY) {
     if (!this.ready || this.paused || this.outcome || this.fireCooldown > 0 || this.ballsLeft <= 0) return false;
-    const rect = this.canvas.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return false;
+    const res = this._solveClientAim(clientX, clientY);
+    if (!res) return false;
 
     if (!this._firstTapDone) {
       this._firstTapDone = true;
       if (this.callbacks.onFirstTap) this.callbacks.onFirstTap();
     }
 
-    const ndcX = ((clientX - rect.left) / rect.width) * 2 - 1;
-    const ndcY = -((clientY - rect.top) / rect.height) * 2 + 1;
-    this.raycaster.setFromCamera(new THREE.Vector2(ndcX, ndcY), this.camera);
-
-    // 1. Exact pick directly onto live 3D piece meshes!
-    const pickMeshes = this.items.filter((it) => !it.removed).map((it) => it.mesh);
-    let target = new THREE.Vector3(0, 1.2, 0);
-    const hits = this.raycaster.intersectObjects(pickMeshes, true);
-    if (hits.length > 0) {
-      target.copy(hits[0].point);
-    } else if (!this.raycaster.ray.intersectPlane(this.targetPlane, target)) {
-      return false;
-    }
-
-    // Clamp modestly inside arena
-    target.x = THREE.MathUtils.clamp(target.x, -4.4, 4.4);
-    target.y = THREE.MathUtils.clamp(target.y, -0.4, 6.2);
-    target.z = THREE.MathUtils.clamp(target.z, -1.6, 1.2);
-
-    // Two-iteration analytical muzzle solve for pinpoint accuracy!
-    let sol = solveVelocity(CANNON_POS, target, BALL_SPEED, GRAVITY);
-    const muzzle = this._computeMuzzlePos(sol.yaw, sol.pitch);
-    sol = solveVelocity(muzzle, target, BALL_SPEED, GRAVITY);
-
+    const { muzzle, sol } = res;
+    this.aimTargetYaw = sol.yaw;
+    this.aimTargetPitch = sol.pitch;
     if (this.cannonYaw) this.cannonYaw.rotation.y = sol.yaw;
-    if (this.cannonPitch) this.cannonPitch.rotation.x = -sol.pitch; // flipped PI root reverses pitch sign
+    if (this.cannonPitch) this.cannonPitch.rotation.x = -sol.pitch;
 
     this.recoil = 0.24;
     this.muzzleFlash.position.copy(muzzle);
@@ -1179,8 +1227,7 @@ export class ArcadeEngine {
     body.addEventListener('collide', (ev) => {
       const ud = ev.body.userData;
       if (ud && ud.type === 'item' && ud.item && !ud.item.removed) {
-        this._wakeNearby(body.position, 1.35);
-        if (this.callbacks.onSound) this.callbacks.onSound('hit', 0.65);
+        this._wakeNearby(body.position, 1.55);
       }
     });
 
@@ -1209,12 +1256,31 @@ export class ArcadeEngine {
   }
 
   _bindEvents() {
+    // Live continuous cannon tracking on BOTH desktop mouse hover & mobile touch drag-to-aim + release-to-fire!
     this._onPointerDown = (e) => {
       if (e.button !== undefined && e.button !== 0) return;
+      this._pointerDown = true;
+      if (this.canvas.setPointerCapture) {
+        try { this.canvas.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+      }
+      this.aimAtClientPoint(e.clientX, e.clientY);
+    };
+    this._onPointerMove = (e) => {
+      this.aimAtClientPoint(e.clientX, e.clientY);
+    };
+    this._onPointerUp = (e) => {
+      if (!this._pointerDown) return;
+      this._pointerDown = false;
       this.fireAtClientPoint(e.clientX, e.clientY);
+    };
+    this._onPointerCancel = () => {
+      this._pointerDown = false;
     };
     this._onResize = () => this.handleResize();
     this.canvas.addEventListener('pointerdown', this._onPointerDown);
+    this.canvas.addEventListener('pointermove', this._onPointerMove);
+    this.canvas.addEventListener('pointerup', this._onPointerUp);
+    this.canvas.addEventListener('pointercancel', this._onPointerCancel);
     window.addEventListener('resize', this._onResize);
   }
 
@@ -1237,6 +1303,16 @@ export class ArcadeEngine {
     this.elapsed += dt;
 
     if (this.fireCooldown > 0) this.fireCooldown = Math.max(0, this.fireCooldown - dt);
+
+    // Smooth continuous cannon tracking toward live mouse/touch aim!
+    const aimLerp = 1 - Math.exp(-22 * dt);
+    if (this.cannonYaw) {
+      this.cannonYaw.rotation.y += (this.aimTargetYaw - this.cannonYaw.rotation.y) * aimLerp;
+    }
+    if (this.cannonPitch) {
+      const targetPitchX = -this.aimTargetPitch;
+      this.cannonPitch.rotation.x += (targetPitchX - this.cannonPitch.rotation.x) * aimLerp;
+    }
 
     // Cannon recoil recovery & muzzle flash
     if (this.recoil > 0) {
@@ -1296,10 +1372,11 @@ export class ArcadeEngine {
         it.mesh.position.set(bp.x, bp.y, bp.z);
         it.mesh.quaternion.set(bq.x, bq.y, bq.z, bq.w);
 
-        // Glass jar realism: if an awake jar tips sideways past ~44°, it shatters instead of acting like rubber!
-        if (it.cfg.kind === 'jamJar' && !it.shattered && !it.cleared && !it._shatterQueued && it.body.sleepState !== CANNON.Body.SLEEPING) {
+        // Glass jar realism: lean/tilt naturally up to ~69° while settling; shatter only when knocked flat sideways!
+        const kind = it.cfg.kind;
+        if ((kind === 'jamJar' || kind === 'jarTall' || kind === 'jarPillar') && !it.shattered && !it.cleared && !it._shatterQueued && it.body.sleepState !== CANNON.Body.SLEEPING) {
           const upY = 1 - 2 * (bq.x * bq.x + bq.z * bq.z);
-          if (upY < 0.72) {
+          if (upY < 0.36) {
             it._shatterQueued = true;
             this._pendingShatters.push({ item: it, relSpeed: 6.5, mode: 'glass' });
           }
@@ -1395,6 +1472,9 @@ export class ArcadeEngine {
   dispose() {
     if (this.rafId) cancelAnimationFrame(this.rafId);
     this.canvas.removeEventListener('pointerdown', this._onPointerDown);
+    this.canvas.removeEventListener('pointermove', this._onPointerMove);
+    this.canvas.removeEventListener('pointerup', this._onPointerUp);
+    this.canvas.removeEventListener('pointercancel', this._onPointerCancel);
     window.removeEventListener('resize', this._onResize);
     this.renderer.dispose();
   }

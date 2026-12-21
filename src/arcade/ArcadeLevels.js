@@ -586,7 +586,85 @@ function buildLevel12() {
   };
 }
 
-export const TOTAL_ARCADE_LEVELS = 12;
+function addJarScaled(list, kind, x, yBot, z, color, h, w = 0.52, mass = 1.35) {
+  list.push({
+    kind,
+    x,
+    y: yBot + h / 2 + EPS,
+    z,
+    w,
+    h,
+    d: w,
+    color,
+    mass,
+  });
+}
+
+function addHalfCan(list, x, yBot, z = 0, h = 0.58) {
+  list.push({
+    kind: 'can',
+    x,
+    y: yBot + h / 2 + EPS,
+    z,
+    w: 0.52,
+    h,
+    d: 0.52,
+    rotX: 0,
+    color: 'blue',
+    mass: 0.72,
+  });
+}
+
+function buildLevel13() {
+  const pieces = [];
+  const stepX = 0.56;
+  // Exact flush 3-tier alpine glass palace inspired by user's showcase!
+  // Tier 0 (0.00 -> 1.16)
+  for (let c = 0; c < 7; c++) {
+    const x = (c - 3) * stepX;
+    if (c % 2 === 0) {
+      addJarScaled(pieces, 'jarTall', x, 0, 0, 'pink', 1.16, 0.52, 1.45);
+    } else {
+      addJarScaled(pieces, 'jamJar', x, 0, 0, 'pink', 0.56, 0.52, 1.15);
+      addHalfCan(pieces, x, 0.56 + EPS, 0, 0.598);
+    }
+  }
+  // Tier 1 (1.16 -> 2.88)
+  const y1 = 1.16 + EPS * 2;
+  for (let c = 0; c < 7; c++) {
+    const x = (c - 3) * stepX;
+    if (c % 2 === 1) {
+      addJarScaled(pieces, 'jarPillar', x, y1, 0, 'purple', 1.72, 0.52, 1.95);
+    } else {
+      addHalfCan(pieces, x, y1, 0, 0.56);
+      addColorBox(pieces, x, y1 + 0.56 + EPS, 0, 'sky', 0.58);
+      addHalfCan(pieces, x, y1 + 0.56 + 0.58 + EPS * 2, 0, 0.576);
+    }
+  }
+  // Tier 2 (2.88 -> 4.04)
+  const y2 = y1 + 1.72 + EPS * 2;
+  for (let c = 0; c < 7; c++) {
+    const x = (c - 3) * stepX;
+    if (c % 2 === 0) {
+      addJarScaled(pieces, 'jarTall', x, y2, 0, 'pink', 1.16, 0.52, 1.45);
+    } else {
+      addHalfCan(pieces, x, y2, 0, 0.58);
+      addJarScaled(pieces, 'jamJar', x, y2 + 0.58 + EPS, 0, 'pink', 0.578, 0.52, 1.15);
+    }
+  }
+  return {
+    id: 13,
+    env: 'alpine',
+    balls: 27,
+    tutorial: false,
+    unlockItem: null,
+    progressStep: 1,
+    tables: [{ x: 0, y: 0, z: 0, w: 4.18, d: 1.52, theme: 'wood' }],
+    pieces,
+  };
+}
+
+export const TOTAL_ARCADE_LEVELS = 13;
 
 export function getArcadeLevel(num) {
   const lv = Math.max(1, Math.floor(num || 1));
@@ -603,9 +681,10 @@ export function getArcadeLevel(num) {
     case 10: return buildLevel10();
     case 11: return buildLevel11();
     case 12: return buildLevel12();
+    case 13: return buildLevel13();
     default: {
-      // Seamlessly cycle vibrant handcrafted architectures past Lv 12!
-      const wrapped = ((lv - 4) % 9) + 4;
+      // Seamlessly cycle vibrant handcrafted architectures past Lv 13!
+      const wrapped = ((lv - 4) % 10) + 4;
       const base = getArcadeLevel(wrapped);
       return { ...base, id: lv, unlockItem: null, balls: Math.max(18, base.balls - 1) };
     }
