@@ -4279,9 +4279,16 @@ function bindUIEvents() {
 }
 
 function boot() {
-  if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('benchmark') === '1') {
-    import('./benchmark/VisualBenchmark.js').then((mod) => mod.mountVisualBenchmark());
-    return;
+  if (typeof window !== 'undefined') {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('benchmark') === '1') {
+      import('./benchmark/VisualBenchmark.js').then((mod) => mod.mountVisualBenchmark());
+      return;
+    }
+    if (params.get('classic') !== '1') {
+      import('./arcade/ArcadeApp.js').then((mod) => mod.mountArcadeApp());
+      return;
+    }
   }
   sound.configure(store.state.settings);
   bindUIEvents();
