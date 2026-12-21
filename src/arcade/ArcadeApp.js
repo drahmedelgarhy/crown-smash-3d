@@ -5,7 +5,7 @@
 
 import './arcade.css';
 import { ArcadeEngine } from './ArcadeEngine.js';
-import { ARCADE_CHARACTER_CARDS, ARCADE_UNLOCK_META, TOTAL_ARCADE_LEVELS, getArcadeLevel } from './ArcadeLevels.js';
+import { ARCADE_CHARACTER_CARDS, ARCADE_UNLOCK_META, MAX_ARCADE_LEVEL, TOTAL_ARCADE_LEVELS, getArcadeLevel } from './ArcadeLevels.js';
 
 const SAVE_KEY = 'egysmash_arcade_v1';
 
@@ -14,6 +14,7 @@ const BG_MAP = {
   lagoon: './assets/arcade/bg_lagoon.jpg',
   beach: './assets/arcade/bg_beach.jpg',
   alpine: './assets/arcade/bg_alpine.jpg',
+  waterfall: './assets/arcade/bg_waterfall.jpg',
 };
 
 function loadSave() {
@@ -470,6 +471,10 @@ export function mountArcadeApp() {
             </div>
             <div class="arc-prelevel-sub" style="margin:6px 0 4px;font-size:0.95rem;" id="arc-jump-lbl">الانتقال السريع للدور:</div>
             <div class="arc-settings-grid" id="arc-jump-grid"></div>
+            <div class="arc-jump-custom">
+              <input id="arc-jump-input" type="number" min="1" max="${MAX_ARCADE_LEVEL}" placeholder="1 - 1,000,000"/>
+              <button id="arc-jump-go">انطلق</button>
+            </div>
           </div>
         </div>
       </div>
@@ -521,6 +526,8 @@ export function mountArcadeApp() {
   const elSoundBtn = document.getElementById('arc-sound-btn');
   const elJumpGrid = document.getElementById('arc-jump-grid');
   const elJumpLbl = document.getElementById('arc-jump-lbl');
+  const elJumpInput = document.getElementById('arc-jump-input');
+  const elJumpGo = document.getElementById('arc-jump-go');
   const elSplash = document.getElementById('arc-splash');
 
   function isAr() { return save.lang === 'ar'; }
@@ -529,7 +536,9 @@ export function mountArcadeApp() {
     root.dir = isAr() ? 'rtl' : 'ltr';
     elBallsLbl.textContent = isAr() ? 'الكرات' : 'Balls';
     elTutBubble.textContent = isAr() ? 'اضغط على القطع لإطلاق المدفع!' : 'Tap on items to fire the cannon.';
-    elWinTitle.textContent = isAr() ? 'أحسنت!' : 'Well Done!';
+    elWinTitle.innerHTML = isAr()
+      ? `<img class="arc-well-done-img" src="./assets/arcade/title_ahsen_ar.png" alt="أحسنت!" draggable="false"/>`
+      : 'Well Done!';
     elProgTitle.textContent = isAr() ? 'أكمل الأدوار لفتح عنصر جديد!' : 'Complete levels to unlock new item!';
     elWinCont.textContent = isAr() ? 'متابعة' : 'Continue';
     elLoseTitle.textContent = isAr() ? 'انتهت الكرات!' : 'Out of Balls!';
@@ -540,7 +549,8 @@ export function mountArcadeApp() {
     elUnlockHead.innerHTML = isAr() ? 'تم فتح<br/>عنصر جديد!' : 'New Item<br/>Unlocked!';
     elTapCont.textContent = isAr() ? 'اضغط للمتابعة' : 'Tap to Continue';
     elSetTitle.textContent = isAr() ? 'الإعدادات' : 'Settings';
-    elJumpLbl.textContent = isAr() ? 'الانتقال السريع للدور:' : 'Jump to Level:';
+    elJumpLbl.textContent = isAr() ? 'الانتقال السريع للدور (1–1,000,000):' : 'Jump to Level (1–1,000,000):';
+    elJumpGo.textContent = isAr() ? 'انطلق' : 'Go';
     elSoundBtn.textContent = sfx.enabled ? (isAr() ? 'الصوت' : 'Sound') : (isAr() ? 'صامت' : 'Muted');
     document.getElementById('arc-restart-btn').textContent = isAr() ? 'إعادة الدور' : 'Restart';
     document.getElementById('arc-classic-btn').textContent = isAr() ? 'المملكة' : 'Kingdom';
@@ -727,6 +737,16 @@ export function mountArcadeApp() {
   document.getElementById('arc-classic-btn').onclick = () => {
     window.location.href = `${window.location.pathname}?classic=1`;
   };
+  const goCustomLevel = () => {
+    const raw = parseInt(elJumpInput.value, 10);
+    if (!Number.isFinite(raw)) return;
+    const lv = Math.max(1, Math.min(MAX_ARCADE_LEVEL, raw));
+    elSet.classList.add('hidden');
+    engine.paused = false;
+    launchLevel(lv, { showCharCard: Boolean(ARCADE_CHARACTER_CARDS[lv]), showUnlock: false });
+  };
+  elJumpGo.onclick = goCustomLevel;
+  elJumpInput.onkeydown = (e) => { if (e.key === 'Enter') goCustomLevel(); };
 
   applyLang();
 

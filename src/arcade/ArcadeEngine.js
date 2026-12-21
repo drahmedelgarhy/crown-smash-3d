@@ -1,12 +1,14 @@
-// EGYSMASH Arcade — Clean, Fast, 60Hz Three.js + cannon-es + Blender 4.0.2 GLB Engine
+// EGYSMASH Arcade — Engineered 3D Physics & Approved Asset Engine
+// Renders 100% owner-approved Blender 4.0.2 GLBs:
+//   - B1 Color Crown Boxes (glossy enamel + thin white trim + 4 brass studs + sculpted gold crown)
+//   - W1 Honey-Oak X-Brace Crates + W3 Golden-Maple Dovetail Crates & un-stretched metal-banded Beams
+//   - J1 Full 4-Jar Candy Glass Family (classic, tall, wide, round) — solid opaque core + thick clear glass shell + diagonal striped lids!
+//   - L3 Carved Blue Wave Stone Blocks & L4 STATIC Dark-Bronze Anchor Pillars
+//   - ALL 6 Egyptian 3D Tables (T1 Marble Lotus, T2 Temple Twin, T3 Oasis 2-Tier, T4 Wood Brass, T5 Crystal Ice, T6 Pyramid 3-Tier)
 // Features:
-//  - Exact Tap-to-Fire precision (mouse/touch hits exact tapped 3D item/point)
-//  - Continuous unrestricted multi-ball fire (balls persist while rolling on table/air, vanish only on ground/splash/timeout)
-//  - True fragile Glass Jam Jar shattering (only hit/hard-dropped jars shatter; neighbors stay intact!)
-//  - Solid beveled Color Boxes, Wooden Boxes, Long Beams, Blue Wavy Cans, Cone-Top Pillars
-//  - Real PCFSoftShadowMap on transparent ShadowMaterial catching sand/oasis shadows
-//  - Animated turquoise circular water ripple rings on freshwater lagoon levels
-//  - Zero-obstruction centered chunky Red-Blue-Gold Royal Cannon with muzzle flash & sparkling trail
+//   - Exact Newtonian ballistic tap-to-fire + live continuous mouse/touch cannon tracking
+//   - Engineered multi-HP structural durability (chip/crack feedback) + STATIC anchor support
+//   - Zero self-collapse, zero floating pieces, balanced ball momentum for 1,000,000 levels!
 
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
@@ -15,38 +17,51 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { getArcadeLevel } from './ArcadeLevels.js';
 
 const GRAVITY = -19.0;
-const BALL_SPEED = 27.5;
-const TABLE_TOP_Y = 0.0;
-const GROUND_Y = -1.68; // Where fallen items bounce, land & cast soft shadows before sinking/fading
-const WATER_Y = -1.18;  // Lagoon freshwater surface height
-const CLEAR_Y = -0.78;  // Below pedestal top -> counts as knocked off!
+const BALL_SPEED = 24.5;
+const BALL_MASS = 2.4;
+const GROUND_Y = -1.68;
+const WATER_Y = -1.18;
+const CLEAR_Y = -0.78;
 const CANNON_POS = new THREE.Vector3(0, -1.52, 5.95);
 const CANNON_SCALE = 0.72;
 const PITCH_LOCAL_Y = 0.65;
 const MUZZLE_LOCAL_LEN = 1.48;
 
+// Exact approved vibrant palette matching B1, J1, L3, L4, L5
 const COLOR_HEX = {
-  red: 0xe8122b,
-  orange: 0xff6200,
-  yellow: 0xffb300,
-  green: 0x0ec236,
-  blue: 0x0d68ff,
-  sky: 0x56beff,
-  purple: 0x7c2cf5,
-  pink: 0xf729b8,
-  wood: 0xd97312,
+  red: 0xe62b38,
+  orange: 0xf77820,
+  yellow: 0xffc400,
+  green: 0x22b84a,
+  blue: 0x2278e6,
+  sky: 0x42bce8,
+  purple: 0x8642d9,
+  pink: 0xeb5a9c,
+  wood: 0xd48436,
 };
 
 const COLOR_DARK = {
-  red: 0x990617,
-  orange: 0xb33b00,
-  yellow: 0xb87400,
-  green: 0x06781e,
-  blue: 0x063ca3,
-  sky: 0x1e84d8,
-  purple: 0x4b0ca8,
-  pink: 0xb30c82,
-  wood: 0x8f4003,
+  red: 0xa81622,
+  orange: 0xbd4c08,
+  yellow: 0xc98200,
+  green: 0x107a2c,
+  blue: 0x1047a6,
+  sky: 0x1a82b5,
+  purple: 0x551b9e,
+  pink: 0xb0286b,
+  wood: 0x8c4d18,
+};
+
+// Deeper jewel-candy core colors specifically for J1 jars so ACES sunlight keeps them vividly saturated!
+const JAR_CORE_HEX = {
+  red: 0xd90f24,
+  orange: 0xf25800,
+  yellow: 0xf59d00,
+  green: 0x0aa638,
+  blue: 0x0a5ce6,
+  sky: 0x069ce8,
+  purple: 0x6b14db,
+  pink: 0xe61c76,
 };
 
 // ==================== CRISP HIGH-RES PROCEDURAL TEXTURES ====================
@@ -61,13 +76,9 @@ function makeWavyCanTex() {
   g.addColorStop(1, '#36a4f8');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 512, 512);
-
-  // Crisp metallic shade rims
   ctx.fillStyle = 'rgba(12, 72, 165, 0.24)';
   ctx.fillRect(0, 0, 512, 48);
   ctx.fillRect(0, 464, 512, 48);
-
-  // Razor-sharp white sine wave ribbon around can center
   ctx.strokeStyle = '#ffffff';
   ctx.lineWidth = 34;
   ctx.lineCap = 'round';
@@ -78,7 +89,6 @@ function makeWavyCanTex() {
     else ctx.lineTo(x, y);
   }
   ctx.stroke();
-
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
@@ -86,26 +96,35 @@ function makeWavyCanTex() {
   return tex;
 }
 
-function makePinwheelLidTex(hex) {
+// Exact J1 diagonal candy-striped metallic lid texture!
+function makeDiagonalStripeLidTex(hex) {
   const c = document.createElement('canvas');
   c.width = 1024;
   c.height = 256;
   const ctx = c.getContext('2d');
   const colStr = '#' + hex.toString(16).padStart(6, '0');
-  const stripes = 16;
-  const sw = c.width / stripes;
-  for (let i = 0; i < stripes; i++) {
-    ctx.fillStyle = i % 2 === 0 ? '#fffdf8' : colStr;
-    ctx.fillRect(i * sw, 0, sw + 0.6, c.height);
+  ctx.fillStyle = '#fffdf9';
+  ctx.fillRect(0, 0, 1024, 256);
+  ctx.fillStyle = colStr;
+  const stripes = 18;
+  const sw = 1024 / stripes;
+  for (let i = -4; i < stripes + 4; i++) {
+    ctx.beginPath();
+    ctx.moveTo(i * sw + 44, 0);
+    ctx.lineTo(i * sw + 44 + sw * 0.5, 0);
+    ctx.lineTo(i * sw - 44 + sw * 0.5, 256);
+    ctx.lineTo(i * sw - 44, 256);
+    ctx.closePath();
+    ctx.fill();
   }
   // Crisp sculpted metal bevel shading top & bottom rim
-  const g = ctx.createLinearGradient(0, 0, 0, c.height);
-  g.addColorStop(0, 'rgba(255,255,255,0.34)');
-  g.addColorStop(0.22, 'rgba(255,255,255,0.0)');
-  g.addColorStop(0.82, 'rgba(0,0,0,0.0)');
-  g.addColorStop(1, 'rgba(0,0,0,0.30)');
+  const g = ctx.createLinearGradient(0, 0, 0, 256);
+  g.addColorStop(0, 'rgba(255,255,255,0.40)');
+  g.addColorStop(0.20, 'rgba(255,255,255,0.0)');
+  g.addColorStop(0.80, 'rgba(0,0,0,0.0)');
+  g.addColorStop(1, 'rgba(0,0,0,0.28)');
   ctx.fillStyle = g;
-  ctx.fillRect(0, 0, c.width, c.height);
+  ctx.fillRect(0, 0, 1024, 256);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
@@ -121,81 +140,45 @@ function makePinwheelTopTex(hex) {
   const cx = 256;
   const cy = 256;
   const colStr = '#' + hex.toString(16).padStart(6, '0');
-  const slices = 16;
-  for (let i = 0; i < slices; i++) {
-    const a0 = (i / slices) * Math.PI * 2;
-    const a1 = ((i + 1) / slices) * Math.PI * 2;
+  ctx.fillStyle = '#fffdf9';
+  ctx.fillRect(0, 0, 512, 512);
+  ctx.fillStyle = colStr;
+  // Diagonal candy stripes matching J1 top cap!
+  for (let i = -8; i < 16; i++) {
     ctx.beginPath();
-    ctx.moveTo(cx, cy);
-    ctx.arc(cx, cy, 260, a0, a1);
+    ctx.moveTo(i * 48, 0);
+    ctx.lineTo(i * 48 + 24, 0);
+    ctx.lineTo(i * 48 - 180 + 24, 512);
+    ctx.lineTo(i * 48 - 180, 512);
     ctx.closePath();
-    ctx.fillStyle = i % 2 === 0 ? '#fffdf8' : colStr;
     ctx.fill();
   }
-  // Crisp central cap medallion
   ctx.beginPath();
-  ctx.arc(cx, cy, 42, 0, Math.PI * 2);
-  ctx.fillStyle = '#fffdf8';
-  ctx.fill();
-  ctx.lineWidth = 6;
-  ctx.strokeStyle = colStr;
+  ctx.arc(cx, cy, 248, 0, Math.PI * 2);
+  ctx.lineWidth = 10;
+  ctx.strokeStyle = 'rgba(255,255,255,0.45)';
   ctx.stroke();
-
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
 
-function makeBeamWoodTex() {
-  const c = document.createElement('canvas');
-  c.width = 1024;
-  c.height = 256;
-  const ctx = c.getContext('2d');
-  ctx.fillStyle = '#cf7418';
-  ctx.fillRect(0, 0, 1024, 256);
-  for (let y = 0; y < 256; y++) {
-    const wave = Math.sin(y * 0.14) * 0.5 + 0.5;
-    const fine = Math.sin(y * 0.65) * 0.5 + 0.5;
-    const t = wave * 0.65 + fine * 0.35;
-    ctx.fillStyle = `rgba(${Math.floor(156 + t * 88)}, ${Math.floor(78 + t * 62)}, ${Math.floor(12 + t * 24)}, 0.52)`;
-    ctx.fillRect(0, y, 1024, 1.5);
-  }
-  // Subtle horizontal plank seam line down center & shaded beveled edge borders
-  ctx.fillStyle = 'rgba(72, 26, 2, 0.42)';
-  ctx.fillRect(0, 125, 1024, 5);
-  const edge = ctx.createLinearGradient(0, 0, 0, 256);
-  edge.addColorStop(0, 'rgba(255,220,145,0.28)');
-  edge.addColorStop(0.14, 'rgba(0,0,0,0.0)');
-  edge.addColorStop(0.86, 'rgba(0,0,0,0.0)');
-  edge.addColorStop(1, 'rgba(65,24,2,0.34)');
-  ctx.fillStyle = edge;
-  ctx.fillRect(0, 0, 1024, 256);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  return tex;
-}
-
-function makeJarBodyTex(hex) {
+function makeJarCoreTex(hex) {
   const c = document.createElement('canvas');
   c.width = 512;
   c.height = 512;
   const ctx = c.getContext('2d');
   const col = new THREE.Color(hex);
-  const deepBase = col.clone().multiplyScalar(0.56);
-  const richMid = col.clone().multiplyScalar(0.96);
-  const glowShoulder = col.clone().lerp(new THREE.Color(0xffffff), 0.05);
+  const deep = col.clone().multiplyScalar(0.66);
+  const mid = col.clone();
+  const softTop = col.clone().lerp(new THREE.Color(0xffffff), 0.05);
   const g = ctx.createLinearGradient(0, 512, 0, 0);
-  // Deep saturated jewel glass base -> vivid rich candy core -> jewel shoulder collar
-  g.addColorStop(0.0, '#' + deepBase.getHexString());
-  g.addColorStop(0.22, '#' + richMid.getHexString());
-  g.addColorStop(0.66, '#' + glowShoulder.getHexString());
-  g.addColorStop(0.90, '#' + richMid.getHexString());
-  g.addColorStop(1.0, '#' + deepBase.getHexString());
+  g.addColorStop(0.0, '#' + deep.getHexString());
+  g.addColorStop(0.28, '#' + mid.getHexString());
+  g.addColorStop(0.76, '#' + softTop.getHexString());
+  g.addColorStop(1.0, '#' + mid.getHexString());
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 512, 512);
-
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
@@ -209,7 +192,7 @@ function makeRoyalBallTex() {
   const ctx = c.getContext('2d');
   ctx.fillStyle = '#ffbe18';
   ctx.fillRect(0, 0, 512, 256);
-  ctx.fillStyle = '#e61c5d';
+  ctx.fillStyle = '#d91642';
   ctx.beginPath();
   ctx.moveTo(0, 92);
   for (let x = 0; x <= 512; x += 64) {
@@ -234,35 +217,23 @@ function makeRoyalBallTex() {
   return tex;
 }
 
-// ==================== EXACT NEWTONIAN BALLISTIC SOLVER ====================
 function solveVelocity(origin, target, speed = BALL_SPEED, g = GRAVITY) {
   const dx = target.x - origin.x;
   const dy = target.y - origin.y;
   const dz = target.z - origin.z;
   const R = Math.hypot(dx, dz);
-  if (R < 1e-4) {
-    return { v: new THREE.Vector3(0, speed, -0.01), yaw: 0, pitch: 0.4 };
-  }
+  if (R < 1e-4) return { v: new THREE.Vector3(0, speed, -0.01), yaw: 0, pitch: 0.4 };
   const yaw = Math.atan2(-dx, -dz);
   const absG = Math.abs(g);
   const v2 = speed * speed;
   const a = (absG * R * R) / (2 * v2);
   const disc = R * R - 4 * a * (a + dy);
-  let tanP;
-  if (disc >= 0) {
-    tanP = (R - Math.sqrt(disc)) / (2 * a);
-  } else {
-    tanP = v2 / (absG * R);
-  }
+  const tanP = disc >= 0 ? (R - Math.sqrt(disc)) / (2 * a) : v2 / (absG * R);
   const pitch = Math.max(-0.20, Math.min(1.02, Math.atan(tanP)));
   const cp = Math.cos(pitch);
   const sp = Math.sin(pitch);
   const vh = speed * cp;
-  return {
-    v: new THREE.Vector3((dx / R) * vh, speed * sp, (dz / R) * vh),
-    yaw,
-    pitch,
-  };
+  return { v: new THREE.Vector3((dx / R) * vh, speed * sp, (dz / R) * vh), yaw, pitch };
 }
 
 export class ArcadeEngine {
@@ -274,7 +245,7 @@ export class ArcadeEngine {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.5));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 0.88;
+    this.renderer.toneMappingExposure = 0.94;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.maxAniso = Math.min(8, (this.renderer.capabilities && this.renderer.capabilities.getMaxAnisotropy()) || 4);
@@ -283,16 +254,15 @@ export class ArcadeEngine {
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 
-    // Locked elevated front camera matching the exact clean portrait proportions of owner's screenshots!
     this.camera = new THREE.PerspectiveCamera(42, 9 / 16, 0.2, 60);
-    this.camera.position.set(0, 2.55, 12.6);
+    this.camera.position.set(0, 2.55, 12.7);
     this.camera.lookAt(0, 1.15, 0);
 
-    // Bright joyful 3-point lighting with crisp soft PCF ground shadow
-    this.hemi = new THREE.HemisphereLight(0xdaf2ff, 0xf2c98d, 0.62);
+    // Bright joyful studio daylight matching our approved concept renders 1:1!
+    this.hemi = new THREE.HemisphereLight(0xe4f5ff, 0xf6d5a2, 0.72);
     this.scene.add(this.hemi);
-    this.sun = new THREE.DirectionalLight(0xfff7e4, 1.68);
-    this.sun.position.set(6.5, 11.5, 7.8);
+    this.sun = new THREE.DirectionalLight(0xfff9ea, 1.72);
+    this.sun.position.set(6.0, 11.5, 8.2);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(1024, 1024);
     this.sun.shadow.camera.near = 1;
@@ -305,59 +275,51 @@ export class ArcadeEngine {
     this.sun.shadow.normalBias = 0.02;
     this.scene.add(this.sun);
 
-    this.rim = new THREE.DirectionalLight(0x88dcff, 0.42);
-    this.rim.position.set(-6, 5, -5);
+    this.rim = new THREE.DirectionalLight(0x9ce2ff, 0.48);
+    this.rim.position.set(-6, 5.5, -5);
     this.scene.add(this.rim);
 
-    // Transparent Shadow Catcher Plane on the exact ground/sand floor!
     this.shadowFloor = new THREE.Mesh(
       new THREE.PlaneGeometry(24, 24),
-      new THREE.ShadowMaterial({ opacity: 0.24, color: 0x3b2c1a })
+      new THREE.ShadowMaterial({ opacity: 0.22, color: 0x3b2c1a })
     );
     this.shadowFloor.rotation.x = -Math.PI / 2;
     this.shadowFloor.position.y = GROUND_Y + 0.01;
     this.shadowFloor.receiveShadow = true;
     this.scene.add(this.shadowFloor);
 
-    // Water ripple rings group (shown only on freshwater lagoon levels!)
     this.rippleGroup = new THREE.Group();
     this.rippleRings = [];
     this.scene.add(this.rippleGroup);
 
-    // Cannon-es Physics World with material-specific physical behavior!
+    // Cannon-es Physics World — calibrated for natural multi-hit satisfaction!
     this.world = new CANNON.World({ gravity: new CANNON.Vec3(0, GRAVITY, 0) });
     this.world.allowSleep = true;
     this.world.broadphase = new CANNON.SAPBroadphase(this.world);
-    this.world.solver.iterations = 10;
+    this.world.solver.iterations = 14;
 
     this.matDefault = new CANNON.Material('def');
     this.matBall = new CANNON.Material('ball');
-    this.matGlass = new CANNON.Material('glass'); // Zero rubber bounce, fragile!
-    this.matWood = new CANNON.Material('wood');   // Solid heavy timber, splinters under extreme hit
-    this.matCan = new CANNON.Material('can');     // Light hollow metal, lively spin & bounce
-    this.matBlock = new CANNON.Material('block'); // Rubberized painted toy block, tumbles & flies
+    this.matGlass = new CANNON.Material('glass');
+    this.matWood = new CANNON.Material('wood');
+    this.matCan = new CANNON.Material('can');
+    this.matBlock = new CANNON.Material('block');
 
-    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matDefault, this.matGlass, { friction: 0.48, restitution: 0.02 }));
-    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matGlass, this.matGlass, { friction: 0.46, restitution: 0.02 }));
-    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matBall, this.matGlass, { friction: 0.20, restitution: 0.02 }));
+    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matDefault, this.matGlass, { friction: 0.50, restitution: 0.02 }));
+    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matGlass, this.matGlass, { friction: 0.48, restitution: 0.02 }));
+    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matBall, this.matGlass, { friction: 0.22, restitution: 0.03 }));
+    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matDefault, this.matWood, { friction: 0.68, restitution: 0.06 }));
+    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matWood, this.matWood, { friction: 0.70, restitution: 0.06 }));
+    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matBall, this.matWood, { friction: 0.34, restitution: 0.16 }));
+    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matDefault, this.matCan, { friction: 0.52, restitution: 0.12 }));
+    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matCan, this.matCan, { friction: 0.54, restitution: 0.12 }));
+    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matBall, this.matCan, { friction: 0.25, restitution: 0.24 }));
+    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matDefault, this.matBlock, { friction: 0.60, restitution: 0.10 }));
+    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matBlock, this.matBlock, { friction: 0.62, restitution: 0.08 }));
+    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matBall, this.matBlock, { friction: 0.30, restitution: 0.20 }));
+    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matWood, this.matBlock, { friction: 0.64, restitution: 0.08 }));
+    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matBall, this.matDefault, { friction: 0.35, restitution: 0.36 }));
 
-    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matDefault, this.matWood, { friction: 0.62, restitution: 0.08 }));
-    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matWood, this.matWood, { friction: 0.64, restitution: 0.08 }));
-    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matBall, this.matWood, { friction: 0.30, restitution: 0.14 }));
-
-    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matDefault, this.matCan, { friction: 0.50, restitution: 0.14 }));
-    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matCan, this.matCan, { friction: 0.52, restitution: 0.12 }));
-    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matBall, this.matCan, { friction: 0.24, restitution: 0.26 }));
-
-    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matDefault, this.matBlock, { friction: 0.56, restitution: 0.12 }));
-    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matBlock, this.matBlock, { friction: 0.58, restitution: 0.10 }));
-    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matBall, this.matBlock, { friction: 0.28, restitution: 0.24 }));
-
-    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matWood, this.matBlock, { friction: 0.58, restitution: 0.10 }));
-    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matCan, this.matBlock, { friction: 0.52, restitution: 0.14 }));
-    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matBall, this.matDefault, { friction: 0.35, restitution: 0.40 }));
-
-    // Static invisible sand/ground catching fallen items & balls!
     this.groundBody = new CANNON.Body({
       mass: 0,
       material: this.matDefault,
@@ -367,28 +329,33 @@ export class ArcadeEngine {
     this.groundBody.quaternion.setFromEuler(-Math.PI / 2, 0, 0);
     this.world.addBody(this.groundBody);
 
-    // High-res PBR texture & material cache with anisotropy
+    // Load stylized 1024px PBR textures
     const tl = new THREE.TextureLoader();
+    const loadTex = (path, srgb = true) => {
+      const t = tl.load(path);
+      if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+      t.wrapS = THREE.RepeatWrapping;
+      t.wrapT = THREE.RepeatWrapping;
+      t.anisotropy = this.maxAniso;
+      return t;
+    };
     this.wavyCanTex = makeWavyCanTex();
     this.wavyCanTex.anisotropy = this.maxAniso;
     this.royalBallTex = makeRoyalBallTex();
     this.royalBallTex.anisotropy = this.maxAniso;
 
-    this.woodTex = tl.load('./assets/arcade/tex_wood_diff.jpg');
-    this.woodTex.colorSpace = THREE.SRGBColorSpace;
-    this.woodTex.wrapS = THREE.RepeatWrapping;
-    this.woodTex.wrapT = THREE.RepeatWrapping;
-    this.woodTex.anisotropy = this.maxAniso;
+    this.texOak = loadTex('./assets/arcade/tex_stylized_oak.jpg');
+    this.texOakBump = loadTex('./assets/arcade/tex_stylized_oak_bump.png', false);
+    this.texMaple = loadTex('./assets/arcade/tex_stylized_maple.jpg');
+    this.texMapleBump = loadTex('./assets/arcade/tex_stylized_maple_bump.png', false);
+    this.texMarble = loadTex('./assets/arcade/tex_marble_cream.jpg');
+    this.texSand = loadTex('./assets/arcade/tex_sandstone_egy.jpg');
+    this.texSandBump = loadTex('./assets/arcade/tex_sandstone_egy_bump.png', false);
+    this.texIce = loadTex('./assets/arcade/tex_ice_crystal.jpg');
+    this.texWave = loadTex('./assets/arcade/tex_wave_cube.jpg');
+    this.texWaveBump = loadTex('./assets/arcade/tex_wave_cube_bump.png', false);
 
-    this.woodBump = tl.load('./assets/arcade/tex_wood_bump.png');
-    this.woodBump.wrapS = THREE.RepeatWrapping;
-    this.woodBump.wrapT = THREE.RepeatWrapping;
-    this.woodBump.anisotropy = this.maxAniso;
-
-    this.beamWoodTex = makeBeamWoodTex();
-    this.beamWoodTex.anisotropy = this.maxAniso;
-
-    this.jarBodyTexCache = new Map();
+    this.jarCoreTexCache = new Map();
     this.jarLidTexCache = new Map();
     this.jarTopTexCache = new Map();
     this.matCache = new Map();
@@ -397,19 +364,20 @@ export class ArcadeEngine {
     this.shardGeo = new THREE.OctahedronGeometry(0.11, 0);
     this.woodChipGeo = new THREE.BoxGeometry(0.16, 0.05, 0.08);
     this.dropGeo = new THREE.SphereGeometry(0.085, 8, 6);
-    this.ballGeo = new THREE.SphereGeometry(0.20, 24, 18);
+    this.rivetGeo = new THREE.SphereGeometry(0.028, 10, 8);
+    this.ballGeo = new THREE.SphereGeometry(0.195, 24, 18);
     this.ballMat = new THREE.MeshStandardMaterial({
       map: this.royalBallTex,
-      roughness: 0.20,
-      metalness: 0.14,
-      envMapIntensity: 0.85,
+      roughness: 0.18,
+      metalness: 0.18,
+      envMapIntensity: 0.9,
     });
 
-    // Runtime containers
     this.stageGroup = new THREE.Group();
     this.scene.add(this.stageGroup);
     this.items = [];
     this.staticBodies = [];
+    this.staticBoxes = []; // Exact AABB top faces for _wakeUnsupportedBodies()
     this.projectiles = [];
     this.particles = [];
     this.raycaster = new THREE.Raycaster();
@@ -428,10 +396,9 @@ export class ArcadeEngine {
     this.scene.add(this.muzzleFlash);
     this.muzzleFlashTimer = 0;
 
-    // Level state
     this.levelCfg = null;
     this.ballsLeft = 0;
-    this.outcome = null; // null | 'won' | 'lost'
+    this.outcome = null;
     this.fireCooldown = 0;
     this.lastShotTime = -1;
     this.paused = false;
@@ -443,12 +410,11 @@ export class ArcadeEngine {
     this._accumulator = 0;
     this._firstTapDone = false;
     this._pendingLevel = null;
-    this._pendingShatters = [];
+    this._pendingEvents = [];
     this._supportCheckTimer = 0;
     this.aimTargetYaw = 0;
     this.aimTargetPitch = 0.22;
     this._pointerDown = false;
-    this.world.solver.iterations = 14;
 
     this._bindEvents();
     this.handleResize();
@@ -469,11 +435,22 @@ export class ArcadeEngine {
       ['can', 'arcade_can.glb'],
       ['coneCan', 'arcade_cone_can.glb'],
       ['colorBox', 'arcade_color_box.glb'],
-      ['woodBox', 'arcade_wood_box.glb'],
-      ['beam', 'arcade_beam.glb'],
-      ['jamJar', 'arcade_jam_jar.glb'],
+      ['woodBoxW1', 'arcade_wood_box_w1.glb'],
+      ['woodBoxW3', 'arcade_wood_box_w3.glb'],
+      ['beamWood', 'arcade_beam_wood.glb'],
+      ['beamColor', 'arcade_beam.glb'],
+      ['waveBlock', 'arcade_wave_block.glb'],
+      ['jamJar', 'arcade_jar_classic.glb'],
       ['jarTall', 'arcade_jar_tall.glb'],
-      ['jarPillar', 'arcade_jar_pillar.glb'],
+      ['jarWide', 'arcade_jar_wide.glb'],
+      ['jarRound', 'arcade_jar_round.glb'],
+      ['anchorPillar', 'prop_anchor_pillar.glb'],
+      ['t1', 'tbl_t1_marble_lotus.glb'],
+      ['t2', 'tbl_t2_temple_twin.glb'],
+      ['t3', 'tbl_t3_oasis_tier2.glb'],
+      ['t4', 'tbl_t4_wood_brass.glb'],
+      ['t5', 'tbl_t5_crystal_ice.glb'],
+      ['t6', 'tbl_t6_pyramid_3tier.glb'],
       ['cannon', 'arcade_cannon.glb'],
     ];
     let done = 0;
@@ -482,23 +459,16 @@ export class ArcadeEngine {
         this.assets[key] = gltf.scene;
         if (key === 'cannon') {
           const c = gltf.scene.clone(true);
-          c.rotation.y = Math.PI; // Blender -Y muzzle -> +Z in Three -> rotate PI to point -Z!
+          c.rotation.y = Math.PI;
           c.traverse((o) => {
             if (o.isMesh) {
               o.castShadow = true;
               o.receiveShadow = true;
-              if (o.material) {
-                const n = o.material.name || '';
-                if (n.includes('Gold')) {
-                  o.material = new THREE.MeshStandardMaterial({ color: 0xffc618, metalness: 0.86, roughness: 0.22, envMapIntensity: 1.05 });
-                } else if (n.includes('Red')) {
-                  o.material = new THREE.MeshStandardMaterial({ color: 0xd9121e, metalness: 0.14, roughness: 0.20, envMapIntensity: 0.58 });
-                } else if (n.includes('Blue')) {
-                  o.material = new THREE.MeshStandardMaterial({ color: 0x0b6cff, metalness: 0.16, roughness: 0.20, envMapIntensity: 0.58 });
-                } else if (n.includes('Bore')) {
-                  o.material = new THREE.MeshBasicMaterial({ color: 0x0a0a16 });
-                }
-              }
+              const n = (o.material && o.material.name) || '';
+              if (n.includes('Gold')) o.material = new THREE.MeshStandardMaterial({ color: 0xffc618, metalness: 0.88, roughness: 0.20, envMapIntensity: 1.08 });
+              else if (n.includes('Red')) o.material = new THREE.MeshStandardMaterial({ color: 0xd91c28, metalness: 0.14, roughness: 0.20, envMapIntensity: 0.58 });
+              else if (n.includes('Blue')) o.material = new THREE.MeshStandardMaterial({ color: 0x0b6cff, metalness: 0.16, roughness: 0.20, envMapIntensity: 0.58 });
+              else if (n.includes('Bore')) o.material = new THREE.MeshBasicMaterial({ color: 0x0a0a16 });
             }
           });
           this.cannonRoot.add(c);
@@ -511,9 +481,9 @@ export class ArcadeEngine {
         if (done === files.length) {
           this.ready = true;
           if (this._pendingLevel !== null) {
-            const pending = this._pendingLevel;
+            const p = this._pendingLevel;
             this._pendingLevel = null;
-            this.loadLevel(pending);
+            this.loadLevel(p);
           }
           if (this.callbacks.onReady) this.callbacks.onReady();
         }
@@ -526,109 +496,121 @@ export class ArcadeEngine {
     return this.matCache.get(key);
   }
 
-  _getJarBodyTex(hex) {
-    if (!this.jarBodyTexCache.has(hex)) this.jarBodyTexCache.set(hex, makeJarBodyTex(hex));
-    return this.jarBodyTexCache.get(hex);
+  _applyTableMaterials(obj) {
+    const mapByName = {
+      Tbl_Marble: () => this._getMat('tbl_marble', () => new THREE.MeshStandardMaterial({ map: this.texMarble, roughness: 0.26, metalness: 0.04, envMapIntensity: 0.72 })),
+      Tbl_Sand: () => this._getMat('tbl_sand', () => new THREE.MeshStandardMaterial({ map: this.texSand, bumpMap: this.texSandBump, bumpScale: 0.028, roughness: 0.52, metalness: 0.02, envMapIntensity: 0.35 })),
+      Tbl_Gold: () => this._getMat('tbl_gold', () => new THREE.MeshStandardMaterial({ color: 0xf2c144, metalness: 0.86, roughness: 0.22, envMapIntensity: 1.05 })),
+      Tbl_Turq: () => this._getMat('tbl_turq', () => new THREE.MeshStandardMaterial({ color: 0x1cb2aa, roughness: 0.24, metalness: 0.14, envMapIntensity: 0.65 })),
+      Tbl_Emerald: () => this._getMat('tbl_emerald', () => new THREE.MeshStandardMaterial({ color: 0x127858, roughness: 0.26, metalness: 0.14, envMapIntensity: 0.65 })),
+      Tbl_Wood: () => this._getMat('tbl_wood_pbr', () => new THREE.MeshStandardMaterial({ map: this.texOak, bumpMap: this.texOakBump, bumpScale: 0.024, roughness: 0.38, metalness: 0.04, envMapIntensity: 0.42 })),
+      Tbl_Cream: () => this._getMat('tbl_cream', () => new THREE.MeshStandardMaterial({ color: 0xfcf4e6, roughness: 0.45, metalness: 0.02 })),
+      Tbl_Crimson: () => this._getMat('tbl_crimson', () => new THREE.MeshStandardMaterial({ color: 0xb2222c, roughness: 0.28, metalness: 0.10, envMapIntensity: 0.55 })),
+      Tbl_Lapis: () => this._getMat('tbl_lapis', () => new THREE.MeshStandardMaterial({ color: 0x204ec2, roughness: 0.28, metalness: 0.12, envMapIntensity: 0.60 })),
+      Tbl_Ice: () => this._getMat('tbl_ice', () => new THREE.MeshStandardMaterial({ map: this.texIce, roughness: 0.12, metalness: 0.08, envMapIntensity: 0.92 })),
+      Tbl_Crystal: () => this._getMat('tbl_crys', () => new THREE.MeshStandardMaterial({ color: 0x20c0e6, roughness: 0.08, metalness: 0.18, transparent: true, opacity: 0.88, envMapIntensity: 1.25 })),
+    };
+    obj.traverse((o) => {
+      if (o.isMesh) {
+        const nm = (o.material && o.material.name) || '';
+        for (const [key, fn] of Object.entries(mapByName)) {
+          if (nm.includes(key)) {
+            o.material = fn();
+            break;
+          }
+        }
+        o.castShadow = true;
+        o.receiveShadow = true;
+      }
+    });
   }
 
-  _getJarLidTex(hex) {
-    if (!this.jarLidTexCache.has(hex)) {
-      const t = makePinwheelLidTex(hex);
-      t.anisotropy = this.maxAniso;
-      this.jarLidTexCache.set(hex, t);
-    }
-    return this.jarLidTexCache.get(hex);
-  }
-
-  _getJarTopTex(hex) {
-    if (!this.jarTopTexCache.has(hex)) {
-      const t = makePinwheelTopTex(hex);
-      t.anisotropy = this.maxAniso;
-      this.jarTopTexCache.set(hex, t);
-    }
-    return this.jarTopTexCache.get(hex);
-  }
-
-  _buildTableMesh(t, env) {
+  _buildTableAndShelves(t) {
     const g = new THREE.Group();
-    const isPurple = t.theme === 'purple' || env === 'lagoon';
-    const deckMat = this._getMat(isPurple ? 'tbl_purple' : 'tbl_wood', () =>
-      new THREE.MeshStandardMaterial({
-        color: isPurple ? 0x8d2cf0 : 0xd47118,
-        roughness: 0.34,
-        metalness: 0.08,
-        envMapIntensity: 0.65,
-      })
-    );
-    const rimMat = this._getMat('tbl_gold', () =>
-      new THREE.MeshStandardMaterial({
-        color: 0xffc61c,
-        roughness: 0.24,
-        metalness: 0.62,
-        envMapIntensity: 1.0,
-      })
-    );
-    const creamTopMat = this._getMat('tbl_cream', () =>
-      new THREE.MeshStandardMaterial({
-        color: 0xffebd0,
-        roughness: 0.45,
-        metalness: 0.04,
-      })
-    );
+    const modelKey = this.assets[t.model] ? t.model : 't1';
+    const baseMesh = this.assets[modelKey].clone(true);
+    this._applyTableMaterials(baseMesh);
+    // Scale X & Z cleanly to requested deck dimensions (Y kept 1:1 so heights stay mathematically exact!)
+    baseMesh.scale.set(t.w / 4.0, 1.0, t.d / 1.6);
+    baseMesh.position.set(t.x, t.y, t.z);
+    g.add(baseMesh);
 
+    // Primary static table physics collider (exact top surface at t.y)
     const deckH = 0.22;
-    const deck = new THREE.Mesh(new THREE.BoxGeometry(t.w, deckH, t.d), deckMat);
-    deck.position.set(0, -deckH / 2, 0);
-    deck.castShadow = true;
-    deck.receiveShadow = true;
-    g.add(deck);
+    const tb = new CANNON.Body({
+      mass: 0,
+      material: this.matDefault,
+      shape: new CANNON.Box(new CANNON.Vec3(t.w / 2, deckH / 2, t.d / 2)),
+      position: new CANNON.Vec3(t.x, t.y - deckH / 2, t.z),
+    });
+    this.world.addBody(tb);
+    this.staticBodies.push(tb);
+    this.staticBoxes.push({ x: t.x, yTop: t.y, w: t.w, d: t.d });
 
-    const trim = new THREE.Mesh(new THREE.BoxGeometry(t.w + 0.14, 0.085, t.d + 0.14), rimMat);
-    trim.position.set(0, -0.042, 0);
-    trim.castShadow = true;
-    trim.receiveShadow = true;
-    g.add(trim);
+    // Multi-tier FIXED elevated shelves (internal=true means GLB already renders it visually!)
+    (t.shelves || []).forEach((s) => {
+      const sh = 0.14;
+      const sb = new CANNON.Body({
+        mass: 0,
+        material: this.matDefault,
+        shape: new CANNON.Box(new CANNON.Vec3(s.w / 2, sh / 2, s.d / 2)),
+        position: new CANNON.Vec3(s.x, s.y - sh / 2, s.z || 0),
+      });
+      this.world.addBody(sb);
+      this.staticBodies.push(sb);
+      this.staticBoxes.push({ x: s.x, yTop: s.y, w: s.w, d: s.d });
 
-    const inlay = new THREE.Mesh(new THREE.BoxGeometry(t.w - 0.18, 0.025, t.d - 0.18), creamTopMat);
-    inlay.position.set(0, -0.008, 0);
-    inlay.receiveShadow = true;
-    g.add(inlay);
+      if (!s.internal) {
+        const sg = new THREE.Group();
+        const isCrystal = s.theme === 'crystal';
+        const topMat = isCrystal
+          ? this._getMat('tbl_ice', () => new THREE.MeshStandardMaterial({ map: this.texIce, roughness: 0.12, metalness: 0.08, envMapIntensity: 0.92 }))
+          : this._getMat('tbl_marble', () => new THREE.MeshStandardMaterial({ map: this.texMarble, roughness: 0.26, metalness: 0.04, envMapIntensity: 0.72 }));
+        const rimMat = isCrystal
+          ? this._getMat('tbl_crys', () => new THREE.MeshStandardMaterial({ color: 0x20c0e6, roughness: 0.08, metalness: 0.18, transparent: true, opacity: 0.88, envMapIntensity: 1.25 }))
+          : this._getMat('tbl_emerald', () => new THREE.MeshStandardMaterial({ color: 0x127858, roughness: 0.26, metalness: 0.14 }));
+        const goldMat = this._getMat('tbl_gold', () => new THREE.MeshStandardMaterial({ color: 0xf2c144, metalness: 0.86, roughness: 0.22, envMapIntensity: 1.05 }));
 
-    // Tapered central pedestal column dipping straight down into sand / freshwater lagoon!
-    const pedBottomY = env === 'lagoon' ? WATER_Y - 0.1 : GROUND_Y;
-    const pedH = Math.max(0.8, -deckH - pedBottomY);
-    const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.28, pedH, 20), deckMat);
-    ped.position.set(0, -deckH - pedH / 2, 0);
-    ped.castShadow = true;
-    ped.receiveShadow = true;
-    g.add(ped);
+        const slab = new THREE.Mesh(new THREE.BoxGeometry(s.w, sh, s.d), topMat);
+        slab.position.set(s.x, s.y - sh / 2, s.z || 0);
+        slab.castShadow = true;
+        slab.receiveShadow = true;
+        sg.add(slab);
 
-    // Decorative gold foot collar right on ground/sand
-    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.40, 0.16, 20), rimMat);
-    collar.position.set(0, pedBottomY + 0.08, 0);
-    collar.castShadow = true;
-    collar.receiveShadow = true;
-    g.add(collar);
+        const trim = new THREE.Mesh(new THREE.BoxGeometry(s.w + 0.10, sh * 0.72, s.d + 0.08), rimMat);
+        trim.position.set(s.x, s.y - sh * 0.68, s.z || 0);
+        sg.add(trim);
 
-    g.position.set(t.x, t.y, t.z);
+        const goldLip = new THREE.Mesh(new THREE.BoxGeometry(s.w + 0.14, 0.045, s.d + 0.12), goldMat);
+        goldLip.position.set(s.x, s.y - 0.035, s.z || 0);
+        sg.add(goldLip);
+
+        // Sturdy decorative back-side support legs down to y = 0 so elevated shelf NEVER looks suspended mid-air!
+        const legH = Math.max(0.1, s.y - sh - t.y);
+        const legMat = isCrystal ? rimMat : this._getMat('tbl_sand', () => new THREE.MeshStandardMaterial({ map: this.texSand, bumpMap: this.texSandBump, bumpScale: 0.028, roughness: 0.52, metalness: 0.02 }));
+        [-1, 1].forEach((side) => {
+          const lx = s.x + side * (s.w * 0.5 - 0.22);
+          const leg = new THREE.Mesh(new THREE.BoxGeometry(0.22, legH, 0.22), legMat);
+          leg.position.set(lx, t.y + legH / 2, (s.z || 0) - s.d * 0.34);
+          leg.castShadow = true;
+          leg.receiveShadow = true;
+          sg.add(leg);
+        });
+        g.add(sg);
+      }
+    });
+
     return g;
   }
 
   _buildRippleRings(tables) {
-    while (this.rippleGroup.children.length) {
-      this.rippleGroup.remove(this.rippleGroup.children[0]);
-    }
+    while (this.rippleGroup.children.length) this.rippleGroup.remove(this.rippleGroup.children[0]);
     this.rippleRings = [];
-    if (!this.levelCfg || this.levelCfg.env !== 'lagoon') return;
+    if (!this.levelCfg || (this.levelCfg.env !== 'lagoon' && this.levelCfg.env !== 'waterfall')) return;
     tables.forEach((t, ti) => {
       for (let r = 0; r < 2; r++) {
-        const ringMat = new THREE.MeshBasicMaterial({
-          color: 0xdffeff,
-          transparent: true,
-          opacity: 0.55,
-          depthWrite: false,
-        });
-        const ring = new THREE.Mesh(new THREE.RingGeometry(0.34, 0.42, 32), ringMat);
+        const ringMat = new THREE.MeshBasicMaterial({ color: 0xe6ffff, transparent: true, opacity: 0.52, depthWrite: false });
+        const ring = new THREE.Mesh(new THREE.RingGeometry(0.45, 0.54, 32), ringMat);
         ring.rotation.x = -Math.PI / 2;
         ring.position.set(t.x, WATER_Y + 0.02, t.z);
         this.rippleGroup.add(ring);
@@ -638,15 +620,12 @@ export class ArcadeEngine {
   }
 
   _clearLevel() {
-    while (this.stageGroup.children.length) {
-      this.stageGroup.remove(this.stageGroup.children[0]);
-    }
-    this.items.forEach((it) => {
-      this.world.removeBody(it.body);
-    });
+    while (this.stageGroup.children.length) this.stageGroup.remove(this.stageGroup.children[0]);
+    this.items.forEach((it) => this.world.removeBody(it.body));
     this.items = [];
     this.staticBodies.forEach((b) => this.world.removeBody(b));
     this.staticBodies = [];
+    this.staticBoxes = [];
     this.projectiles.forEach((p) => {
       this.scene.remove(p.mesh);
       this.world.removeBody(p.body);
@@ -658,7 +637,7 @@ export class ArcadeEngine {
     this.fireCooldown = 0;
     this.lastShotTime = -1;
     this._firstTapDone = false;
-    this._pendingShatters = [];
+    this._pendingEvents = [];
     this._supportCheckTimer = 0;
   }
 
@@ -672,37 +651,56 @@ export class ArcadeEngine {
     this.levelCfg = cfg;
     this.ballsLeft = cfg.balls;
 
-    // Adjust subtle shadow tint per environment
+    // Environment-matched grounded shadow tint
     const sMat = this.shadowFloor.material;
-    if (cfg.env === 'lagoon') {
-      sMat.opacity = 0.09;
-      sMat.color.setHex(0x0b4c78);
+    if (cfg.env === 'lagoon' || cfg.env === 'waterfall') {
+      sMat.opacity = 0.11;
+      sMat.color.setHex(0x09476b);
     } else if (cfg.env === 'beach') {
       sMat.opacity = 0.26;
       sMat.color.setHex(0x70481e);
     } else if (cfg.env === 'alpine') {
       sMat.opacity = 0.18;
-      sMat.color.setHex(0x5f7da8);
+      sMat.color.setHex(0x52749e);
     } else {
       sMat.opacity = 0.22;
       sMat.color.setHex(0x526b8c);
     }
 
-    // Build static tables
-    cfg.tables.forEach((t) => {
-      this.stageGroup.add(this._buildTableMesh(t, cfg.env));
-      const b = new CANNON.Body({
-        mass: 0,
-        material: this.matDefault,
-        shape: new CANNON.Box(new CANNON.Vec3(t.w / 2, 0.11, t.d / 2)),
-        position: new CANNON.Vec3(t.x, t.y - 0.11, t.z),
-      });
-      this.world.addBody(b);
-      this.staticBodies.push(b);
-    });
+    // 1. Build STATIC tables & elevated shelves
+    cfg.tables.forEach((t) => this.stageGroup.add(this._buildTableAndShelves(t)));
     this._buildRippleRings(cfg.tables);
 
-    // Build all destructible / knockable pieces from real Blender 4.0.2 GLBs with authentic material physics!
+    // 2. Build STATIC indestructible dark-bronze Egyptian anchor pillars (L4, Hard/Super Hard vaults!)
+    (cfg.anchors || []).forEach((a) => {
+      const m = this.assets.anchorPillar.clone(true);
+      const bMat = this._getMat('ap_bronze', () => new THREE.MeshStandardMaterial({ color: 0x6b5838, metalness: 0.65, roughness: 0.34, envMapIntensity: 0.85 }));
+      const gMat = this._getMat('ap_gold', () => new THREE.MeshStandardMaterial({ color: 0xf2c144, metalness: 0.86, roughness: 0.20, envMapIntensity: 1.05 }));
+      const tMat = this._getMat('ap_teal', () => new THREE.MeshStandardMaterial({ color: 0x1cb2aa, roughness: 0.24, metalness: 0.14 }));
+      m.traverse((o) => {
+        if (o.isMesh) {
+          const nm = (o.material && o.material.name) || '';
+          o.material = nm.includes('Gold') ? gMat : nm.includes('Teal') ? tMat : bMat;
+          o.castShadow = true;
+          o.receiveShadow = true;
+        }
+      });
+      m.position.set(a.x, a.y, a.z || 0);
+      m.scale.set(a.w, a.h, a.d);
+      this.stageGroup.add(m);
+
+      const ab = new CANNON.Body({
+        mass: 0,
+        material: this.matDefault,
+        shape: new CANNON.Box(new CANNON.Vec3(a.w / 2, a.h / 2, a.d / 2)),
+        position: new CANNON.Vec3(a.x, a.y, a.z || 0),
+      });
+      this.world.addBody(ab);
+      this.staticBodies.push(ab);
+      this.staticBoxes.push({ x: a.x, yTop: a.y + a.h / 2, w: a.w, d: a.d });
+    });
+
+    // 3. Build ALL dynamic destructible pieces with engineered multi-HP physics!
     cfg.pieces.forEach((p, idx) => {
       const obj = this._createPieceMesh(p);
       obj.position.set(p.x, p.y, p.z);
@@ -710,24 +708,22 @@ export class ArcadeEngine {
       if (p.rotZ) obj.rotation.z = p.rotZ;
       this.stageGroup.add(obj);
 
-      const isGlass = p.kind === 'jamJar' || p.kind === 'jarTall' || p.kind === 'jarPillar';
+      const isGlass = p.kind === 'jamJar' || p.kind === 'jarTall' || p.kind === 'jarWide' || p.kind === 'jarRound';
       const isWood = p.kind === 'woodBox' || p.kind === 'woodBeam';
       const isCan = p.kind === 'can' || p.kind === 'coneCan';
+      const isStone = p.kind === 'waveBlock';
 
-      const physMat = isGlass ? this.matGlass : isWood ? this.matWood : isCan ? this.matCan : this.matBlock;
-      const defaultMass = isGlass ? (p.kind === 'jarPillar' ? 1.95 : p.kind === 'jarTall' ? 1.45 : 1.15) : isWood ? 1.45 : isCan ? 0.68 : 1.12;
-
+      const physMat = isGlass ? this.matGlass : isWood || isStone ? this.matWood : isCan ? this.matCan : this.matBlock;
       const body = new CANNON.Body({
-        mass: p.mass || defaultMass,
+        mass: p.mass || (isGlass ? 1.2 : isWood ? 2.0 : isStone ? 2.3 : isCan ? 0.78 : 1.25),
         material: physMat,
         shape: new CANNON.Box(new CANNON.Vec3(p.w / 2, p.h / 2, p.d / 2)),
         position: new CANNON.Vec3(p.x, p.y, p.z),
-        linearDamping: isGlass ? 0.14 : 0.10,
-        angularDamping: isGlass ? 0.24 : 0.18,
+        linearDamping: isGlass ? 0.14 : isWood || isStone ? 0.16 : 0.11,
+        angularDamping: isGlass ? 0.24 : isWood || isStone ? 0.28 : 0.20,
       });
       if (p.rotX) body.quaternion.setFromEuler(p.rotX, 0, p.rotZ || 0);
       else if (p.rotZ) body.quaternion.setFromEuler(0, 0, p.rotZ);
-      // Rock-solid resting state — ZERO self-collapse before the player shoots!
       body.sleep();
 
       const item = {
@@ -735,80 +731,65 @@ export class ArcadeEngine {
         cfg: p,
         mesh: obj,
         body,
+        hp: p.hp || 1,
+        maxHp: p.hp || 1,
         cleared: false,
         shattered: false,
         _shatterQueued: false,
+        hitCooldown: 0,
+        hitFlash: 0,
+        baseScale: obj.scale.clone(),
         groundTime: 0,
         splashed: false,
         fadeAlpha: 1.0,
         removed: false,
-        bornAt: this.elapsed,
-        lastHitSpeed: 0,
       };
       body.userData = { type: 'item', item };
 
-      // Realistic glass physics: cannonball shatters cleanly; gentle 1-row slumps lean/clink without nuking the whole tower!
-      if (isGlass) {
-        body.addEventListener('collide', (ev) => {
-          if (item.shattered || item.cleared || item._shatterQueued) return;
-          const relSpeed = Math.abs(ev.contact.getImpactVelocityAlongNormal());
-          const other = ev.body.userData;
-          const threshold = other && other.type === 'ball' ? 3.2 : 6.2;
+      body.addEventListener('collide', (ev) => {
+        if (item.shattered || item.cleared || item._shatterQueued) return;
+        const relSpeed = Math.abs(ev.contact.getImpactVelocityAlongNormal());
+        const other = ev.body.userData;
+        const isBall = Boolean(other && other.type === 'ball');
+
+        if (isGlass) {
+          // Crisp shattering on cannonball hit or hard drop; gentle clink when rocking!
+          const threshold = isBall ? 4.4 : 6.8;
           if (relSpeed >= threshold) {
             item._shatterQueued = true;
-            this._pendingShatters.push({ item, relSpeed, mode: 'glass' });
-          } else if (relSpeed >= 1.2 && this.callbacks.onSound) {
+            this._pendingEvents.push({ type: 'break', item, relSpeed, mode: 'glass' });
+          } else if (relSpeed >= 1.3 && this.callbacks.onSound) {
             this.callbacks.onSound('glassHit', Math.min(1, relSpeed / 6));
           }
-        });
-      } else if (isWood) {
-        // Heavy timber tumbles with authentic oak knock Foley, splinters only under high-speed direct hit!
-        body.addEventListener('collide', (ev) => {
-          if (item.shattered || item.cleared || item._shatterQueued) return;
-          const relSpeed = Math.abs(ev.contact.getImpactVelocityAlongNormal());
-          const other = ev.body.userData;
-          if (other && other.type === 'ball' && relSpeed >= 18.0) {
+          return;
+        }
+
+        if (isBall && relSpeed >= 5.2 && item.hitCooldown <= 0) {
+          if (item.maxHp >= 2 && item.hp > 1) {
+            item.hp -= 1;
+            item.hitCooldown = 0.20;
+            this._pendingEvents.push({ type: 'chip', item, relSpeed, mode: isWood ? 'wood' : isStone ? 'stone' : 'block' });
+          } else if ((isWood || isStone) && relSpeed >= 11.5) {
             item._shatterQueued = true;
-            this._pendingShatters.push({ item, relSpeed, mode: 'wood' });
-          } else if (relSpeed >= 1.8 && this.callbacks.onSound) {
-            this.callbacks.onSound('wood', Math.min(1, relSpeed / 10));
+            this._pendingEvents.push({ type: 'break', item, relSpeed, mode: isWood ? 'wood' : 'stone' });
+          } else if (!isWood && !isStone && item.maxHp >= 2) {
+            item._shatterQueued = true;
+            this._pendingEvents.push({ type: 'break', item, relSpeed, mode: 'block' });
           }
-        });
-      } else if (isCan) {
-        body.addEventListener('collide', (ev) => {
-          const relSpeed = Math.abs(ev.contact.getImpactVelocityAlongNormal());
-          if (relSpeed >= 2.2 && this.callbacks.onSound) {
-            this.callbacks.onSound('can', Math.min(1, relSpeed / 10));
-          }
-        });
-      } else {
-        body.addEventListener('collide', (ev) => {
-          const relSpeed = Math.abs(ev.contact.getImpactVelocityAlongNormal());
-          if (relSpeed >= 2.2 && this.callbacks.onSound) {
-            this.callbacks.onSound('block', Math.min(1, relSpeed / 10));
-          }
-        });
-      }
+        } else if (relSpeed >= 2.0 && this.callbacks.onSound) {
+          this.callbacks.onSound(isWood ? 'wood' : isCan ? 'can' : 'block', Math.min(1, relSpeed / 10));
+        }
+      });
 
       this.world.addBody(body);
       this.items.push(item);
     });
 
-    // Aim default gently toward center of tower
     this.aimTargetYaw = 0;
     this.aimTargetPitch = 0.22;
     if (this.cannonYaw) this.cannonYaw.rotation.y = 0;
     if (this.cannonPitch) this.cannonPitch.rotation.x = -0.22;
-
-    if (this.callbacks.onHudUpdate) {
-      this.callbacks.onHudUpdate({
-        level: cfg.id,
-        env: cfg.env,
-        balls: this.ballsLeft,
-        remaining: this.items.length,
-        total: this.items.length,
-      });
-    }
+    this._emitHud();
   }
 
   _createPieceMesh(p) {
@@ -817,12 +798,8 @@ export class ArcadeEngine {
 
     if (p.kind === 'can') {
       const m = this.assets.can.clone(true);
-      const canMat = this._getMat('can_wavy', () =>
-        new THREE.MeshStandardMaterial({ map: this.wavyCanTex, roughness: 0.24, metalness: 0.14, envMapIntensity: 0.48 })
-      );
-      const rimMat = this._getMat('can_rim', () =>
-        new THREE.MeshStandardMaterial({ color: 0x166de8, roughness: 0.22, metalness: 0.28, envMapIntensity: 0.56 })
-      );
+      const canMat = this._getMat('can_wavy', () => new THREE.MeshStandardMaterial({ map: this.wavyCanTex, roughness: 0.22, metalness: 0.16, envMapIntensity: 0.56 }));
+      const rimMat = this._getMat('can_rim', () => new THREE.MeshStandardMaterial({ color: 0x166de8, roughness: 0.22, metalness: 0.28, envMapIntensity: 0.56 }));
       m.traverse((o) => {
         if (o.isMesh) {
           o.material = (o.material.name || '').includes('Rim') ? rimMat : canMat;
@@ -837,9 +814,7 @@ export class ArcadeEngine {
     if (p.kind === 'coneCan') {
       const g = new THREE.Group();
       const m = this.assets.coneCan.clone(true);
-      const canMat = this._getMat('can_wavy', () =>
-        new THREE.MeshStandardMaterial({ map: this.wavyCanTex, roughness: 0.24, metalness: 0.14, envMapIntensity: 0.48 })
-      );
+      const canMat = this._getMat('can_wavy', () => new THREE.MeshStandardMaterial({ map: this.wavyCanTex, roughness: 0.22, metalness: 0.16, envMapIntensity: 0.56 }));
       m.traverse((o) => {
         if (o.isMesh) {
           o.material = canMat;
@@ -853,38 +828,22 @@ export class ArcadeEngine {
       return g;
     }
 
+    // B1 Approved Color Crown Box (silky glossy enamel + thin white trim + 4 brass corner studs + sculpted gold crown!)
     if (p.kind === 'colorBox') {
       const m = this.assets.colorBox.clone(true);
-      const outerMat = this._getMat(`cbox_o_${p.color}`, () =>
-        new THREE.MeshStandardMaterial({ color: colHex, roughness: 0.20, metalness: 0.08, envMapIntensity: 0.46 })
-      );
-      const innerMat = this._getMat(`cbox_i_${p.color}`, () =>
-        new THREE.MeshStandardMaterial({ color: darkHex, roughness: 0.28, metalness: 0.05, envMapIntensity: 0.30 })
-      );
-      const trimMat = this._getMat(`cbox_t_${p.color}`, () =>
-        new THREE.MeshStandardMaterial({
-          color: new THREE.Color(colHex).lerp(new THREE.Color(0xffffff), 0.30),
-          roughness: 0.18,
-          metalness: 0.14,
-          envMapIntensity: 0.50,
-        })
-      );
-      // High-contrast sculpted 3D Royal Gold Crown emblem (burnished bronze on yellow so every single color pops sharply!)
-      const isWarmBright = p.color === 'yellow';
-      const crownMat = this._getMat(`cbox_c_${p.color}`, () =>
-        new THREE.MeshStandardMaterial({
-          color: isWarmBright ? 0xb85800 : 0xffdf48,
-          metalness: isWarmBright ? 0.60 : 0.78,
-          roughness: 0.18,
-          envMapIntensity: 0.92,
-        })
-      );
+      const outerMat = this._getMat(`b1_o_${p.color}`, () => new THREE.MeshStandardMaterial({ color: colHex, roughness: 0.16, metalness: 0.06, envMapIntensity: 0.72 }));
+      const innerMat = this._getMat(`b1_i_${p.color}`, () => new THREE.MeshStandardMaterial({ color: darkHex, roughness: 0.24, metalness: 0.04, envMapIntensity: 0.36 }));
+      const trimMat = this._getMat('b1_trim', () => new THREE.MeshStandardMaterial({ color: 0xfefefe, roughness: 0.22, metalness: 0.06, envMapIntensity: 0.45 }));
+      const isYellow = p.color === 'yellow';
+      const crownMat = this._getMat(`b1_cr_${p.color}`, () => new THREE.MeshStandardMaterial({ color: isYellow ? 0xa85806 : 0xffcf40, metalness: isYellow ? 0.65 : 0.86, roughness: 0.18, envMapIntensity: 1.05 }));
+      const studMat = this._getMat('b1_stud', () => new THREE.MeshStandardMaterial({ color: 0xf2be42, metalness: 0.88, roughness: 0.20, envMapIntensity: 1.0 }));
       m.traverse((o) => {
         if (o.isMesh) {
           const nm = (o.material && o.material.name) || '';
           if (nm.includes('Crown')) o.material = crownMat;
-          else if (nm.includes('Inlay')) o.material = innerMat;
+          else if (nm.includes('Stud')) o.material = studMat;
           else if (nm.includes('Trim')) o.material = trimMat;
+          else if (nm.includes('Inlay')) o.material = innerMat;
           else o.material = outerMat;
           o.castShadow = true;
           o.receiveShadow = true;
@@ -894,42 +853,52 @@ export class ArcadeEngine {
       return m;
     }
 
+    // L3 Approved Blue Carved Wave Stone Block!
+    if (p.kind === 'waveBlock') {
+      const m = this.assets.waveBlock.clone(true);
+      const wMat = this._getMat('wave_stone', () => new THREE.MeshStandardMaterial({ map: this.texWave, bumpMap: this.texWaveBump, bumpScale: 0.038, roughness: 0.26, metalness: 0.06, envMapIntensity: 0.56 }));
+      m.traverse((o) => {
+        if (o.isMesh) { o.material = wMat; o.castShadow = true; o.receiveShadow = true; }
+      });
+      m.scale.set(p.w, p.h, p.d);
+      return m;
+    }
+
+    // W1 Honey-Oak X-Brace OR W3 Golden-Maple Dovetail Wooden Crate!
     if (p.kind === 'woodBox') {
-      const m = this.assets.woodBox.clone(true);
-      const frameMat = this._getMat('wbox_frame', () =>
+      const isW3 = p.variant === 'w3';
+      const m = (isW3 ? this.assets.woodBoxW3 : this.assets.woodBoxW1).clone(true);
+      const frameMat = this._getMat(isW3 ? 'wm_frame' : 'wo_frame', () =>
         new THREE.MeshStandardMaterial({
-          map: this.woodTex,
-          bumpMap: this.woodBump,
-          bumpScale: 0.036,
-          color: 0xffd28c,
-          roughness: 0.34,
-          metalness: 0.04,
+          map: isW3 ? this.texMaple : this.texOak,
+          bumpMap: isW3 ? this.texMapleBump : this.texOakBump,
+          bumpScale: isW3 ? 0.028 : 0.032,
+          color: 0xf4d2aa,
+          roughness: 0.40,
+          metalness: 0.02,
           envMapIntensity: 0.36,
         })
       );
-      const panelMat = this._getMat('wbox_panel', () =>
+      const panelMat = this._getMat(isW3 ? 'wm_panel' : 'wo_panel', () =>
         new THREE.MeshStandardMaterial({
-          map: this.woodTex,
-          bumpMap: this.woodBump,
-          bumpScale: 0.052,
-          color: 0xdf7d1a,
-          roughness: 0.44,
+          map: isW3 ? this.texMaple : this.texOak,
+          bumpMap: isW3 ? this.texMapleBump : this.texOakBump,
+          bumpScale: 0.042,
+          color: isW3 ? 0xeab980 : 0xdc9956,
+          roughness: 0.46,
           metalness: 0.02,
           envMapIntensity: 0.28,
         })
       );
-      const brassMat = this._getMat('wbox_brass', () =>
-        new THREE.MeshStandardMaterial({
-          color: 0xffc628,
-          metalness: 0.88,
-          roughness: 0.18,
-          envMapIntensity: 1.05,
-        })
-      );
+      const brassMat = this._getMat('w_brass', () => new THREE.MeshStandardMaterial({ color: 0xe6be5c, metalness: 0.85, roughness: 0.22, envMapIntensity: 1.05 }));
+      const bronzeMat = this._getMat('w_bronze', () => new THREE.MeshStandardMaterial({ color: 0x624634, metalness: 0.72, roughness: 0.34, envMapIntensity: 0.82 }));
       m.traverse((o) => {
         if (o.isMesh) {
           const nm = (o.material && o.material.name) || '';
-          o.material = nm.includes('Brass') ? brassMat : nm.includes('Frame') ? frameMat : panelMat;
+          if (nm.includes('Bronze')) o.material = bronzeMat;
+          else if (nm.includes('Brass') || nm.includes('Rivet')) o.material = brassMat;
+          else if (nm.includes('Frame')) o.material = frameMat;
+          else o.material = panelMat;
           o.castShadow = true;
           o.receiveShadow = true;
         }
@@ -938,15 +907,52 @@ export class ArcadeEngine {
       return m;
     }
 
-    if (p.kind === 'woodBeam' || p.kind === 'colorBeam') {
-      const m = this.assets.beam.clone(true);
-      const isWood = p.kind === 'woodBeam';
-      const outerMat = isWood
-        ? this._getMat('wbeam_outer', () => new THREE.MeshStandardMaterial({ map: this.beamWoodTex, color: 0xffd58a, roughness: 0.34, metalness: 0.04, envMapIntensity: 0.34 }))
-        : this._getMat(`cbox_o_${p.color}`, () => new THREE.MeshStandardMaterial({ color: colHex, roughness: 0.20, metalness: 0.08, envMapIntensity: 0.46 }));
-      const innerMat = isWood
-        ? this._getMat('wbeam_inner', () => new THREE.MeshStandardMaterial({ map: this.beamWoodTex, color: 0xd97518, roughness: 0.44, metalness: 0.02, envMapIntensity: 0.26 }))
-        : this._getMat(`cbox_i_${p.color}`, () => new THREE.MeshStandardMaterial({ color: darkHex, roughness: 0.28, metalness: 0.05, envMapIntensity: 0.30 }));
+    // Matching W1/W3 Timber Beams with UN-STRETCHED metal end-bands + rivets!
+    if (p.kind === 'woodBeam') {
+      const g = new THREE.Group();
+      const isW3 = p.variant === 'w3';
+      const core = this.assets.beamWood.clone(true);
+      const beamMat = this._getMat(isW3 ? 'wb_maple' : 'wb_oak', () =>
+        new THREE.MeshStandardMaterial({
+          map: isW3 ? this.texMaple : this.texOak,
+          bumpMap: isW3 ? this.texMapleBump : this.texOakBump,
+          bumpScale: 0.026,
+          color: 0xf0c99d,
+          roughness: 0.40,
+          metalness: 0.02,
+          envMapIntensity: 0.35,
+        })
+      );
+      core.traverse((o) => {
+        if (o.isMesh) { o.material = beamMat; o.castShadow = true; o.receiveShadow = true; }
+      });
+      core.scale.set(p.w / 3.0, p.h, p.d);
+      g.add(core);
+
+      const bandMat = isW3
+        ? this._getMat('w_bronze', () => new THREE.MeshStandardMaterial({ color: 0x624634, metalness: 0.72, roughness: 0.34, envMapIntensity: 0.82 }))
+        : this._getMat('w_brass', () => new THREE.MeshStandardMaterial({ color: 0xe6be5c, metalness: 0.85, roughness: 0.22, envMapIntensity: 1.05 }));
+      const rivetMat = this._getMat('w_brass', () => new THREE.MeshStandardMaterial({ color: 0xe6be5c, metalness: 0.85, roughness: 0.22, envMapIntensity: 1.05 }));
+
+      // Crisp un-stretched left/right metal bands + front domed rivets
+      const bandW = 0.13;
+      const offX = Math.max(0.18, p.w * 0.5 - bandW * 0.95);
+      [-offX, offX].forEach((bx) => {
+        const band = new THREE.Mesh(new THREE.BoxGeometry(bandW, p.h + 0.024, p.d + 0.024), bandMat);
+        band.position.x = bx;
+        band.castShadow = true;
+        g.add(band);
+        const rv = new THREE.Mesh(this.rivetGeo, rivetMat);
+        rv.position.set(bx, 0, p.d * 0.5 + 0.015);
+        g.add(rv);
+      });
+      return g;
+    }
+
+    if (p.kind === 'colorBeam') {
+      const m = this.assets.beamColor.clone(true);
+      const outerMat = this._getMat(`b1_o_${p.color}`, () => new THREE.MeshStandardMaterial({ color: colHex, roughness: 0.16, metalness: 0.06, envMapIntensity: 0.72 }));
+      const innerMat = this._getMat(`b1_i_${p.color}`, () => new THREE.MeshStandardMaterial({ color: darkHex, roughness: 0.24, metalness: 0.04, envMapIntensity: 0.36 }));
       m.traverse((o) => {
         if (o.isMesh) {
           o.material = (o.material.name || '').includes('Inner') ? innerMat : outerMat;
@@ -954,118 +960,123 @@ export class ArcadeEngine {
           o.receiveShadow = true;
         }
       });
-      const lenX = p.rotZ ? p.h : p.w;
-      const hY = p.rotZ ? p.w : p.h;
-      m.scale.set(lenX / 3.0, hY, p.d);
+      m.scale.set(p.w / 3.0, p.h, p.d);
       return m;
     }
 
-    // Candy Jewel Glass Jam Jar / Tall Tube / Giant Pillar — silky 48-seg glass & un-stretched fluted pinwheel cap!
-    const assetKey = p.kind === 'jarPillar' ? 'jarPillar' : p.kind === 'jarTall' ? 'jarTall' : 'jamJar';
-    const nativeH = p.kind === 'jarPillar' ? 2.80 : p.kind === 'jarTall' ? 1.95 : 1.0;
-    const nativeW = p.kind === 'jamJar' ? 0.82 : 0.73;
+    // J1 FULL 4-JAR CANDY GLASS FAMILY: vivid jewel-saturated opaque core + ultra-clear specular glass shell + diagonal striped lid!
+    const assetKey = p.kind === 'jarTall' ? 'jarTall' : p.kind === 'jarWide' ? 'jarWide' : p.kind === 'jarRound' ? 'jarRound' : 'jamJar';
+    const nativeDims = {
+      jamJar:   { w: 0.84, h: 1.00 },
+      jarTall:  { w: 0.72, h: 1.96 },
+      jarWide:  { w: 1.24, h: 0.96 },
+      jarRound: { w: 1.04, h: 1.00 },
+    }[assetKey];
+
+    const jarHex = JAR_CORE_HEX[p.color] || colHex;
     const m = this.assets[assetKey].clone(true);
-    const bodyTex = this._getJarBodyTex(colHex);
-    const lidTex = this._getJarLidTex(colHex);
-    const topTex = this._getJarTopTex(colHex);
-    const bodyMat = this._getMat(`jar_b_${p.color}`, () =>
-      new THREE.MeshPhysicalMaterial({
-        map: bodyTex,
-        roughness: 0.08,
-        metalness: 0.08,
-        clearcoat: 0.85,
-        clearcoatRoughness: 0.05,
-        reflectivity: 0.9,
-        envMapIntensity: 0.46,
+    if (!this.jarCoreTexCache.has(jarHex)) this.jarCoreTexCache.set(jarHex, makeJarCoreTex(jarHex));
+    if (!this.jarLidTexCache.has(jarHex)) {
+      const t = makeDiagonalStripeLidTex(jarHex);
+      t.anisotropy = this.maxAniso;
+      this.jarLidTexCache.set(jarHex, t);
+    }
+    if (!this.jarTopTexCache.has(jarHex)) {
+      const t = makePinwheelTopTex(jarHex);
+      t.anisotropy = this.maxAniso;
+      this.jarTopTexCache.set(jarHex, t);
+    }
+
+    const coreMat = this._getMat(`j1_core_${p.color}`, () =>
+      new THREE.MeshStandardMaterial({ map: this.jarCoreTexCache.get(jarHex), roughness: 0.16, metalness: 0.04, envMapIntensity: 0.28 })
+    );
+    const glassMat = this._getMat('j1_glass', () =>
+      new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        roughness: 0.02,
+        metalness: 0.24,
+        transparent: true,
+        opacity: 0.09,
+        depthWrite: false,
+        envMapIntensity: 1.75,
       })
     );
-    const lidSideMat = this._getMat(`jar_ls_${p.color}`, () =>
-      new THREE.MeshStandardMaterial({ map: lidTex, roughness: 0.22, metalness: 0.08, envMapIntensity: 0.56 })
+    const lidSideMat = this._getMat(`j1_ls_${p.color}`, () =>
+      new THREE.MeshStandardMaterial({ map: this.jarLidTexCache.get(jarHex), roughness: 0.20, metalness: 0.10, envMapIntensity: 0.52 })
     );
-    const lidTopMat = this._getMat(`jar_lt_${p.color}`, () =>
-      new THREE.MeshStandardMaterial({ map: topTex, roughness: 0.20, metalness: 0.08, envMapIntensity: 0.56 })
+    const lidTopMat = this._getMat(`j1_lt_${p.color}`, () =>
+      new THREE.MeshStandardMaterial({ map: this.jarTopTexCache.get(jarHex), roughness: 0.20, metalness: 0.10, envMapIntensity: 0.52 })
     );
+
     m.traverse((o) => {
       if (o.isMesh) {
         const nm = (o.material && o.material.name) || '';
-        if (nm.includes('LidTop')) o.material = lidTopMat;
-        else if (nm.includes('Lid')) o.material = lidSideMat;
-        else o.material = bodyMat;
-        o.castShadow = true;
-        o.receiveShadow = true;
+        if (nm.includes('LidTop')) { o.material = lidTopMat; o.castShadow = true; }
+        else if (nm.includes('LidSide')) { o.material = lidSideMat; o.castShadow = true; }
+        else if (nm.includes('Glass')) { o.material = glassMat; o.renderOrder = 2; }
+        else { o.material = coreMat; o.castShadow = true; o.receiveShadow = true; }
       }
     });
-    m.scale.set(p.w / nativeW, p.h / nativeH, p.d / nativeW);
+    m.scale.set(p.w / nativeDims.w, p.h / nativeDims.h, p.d / nativeDims.w);
     return m;
   }
 
-  _shatterJar(item, impactSpeed = 8, mode = 'glass') {
-    if (item.shattered || item.cleared) return;
-    item.shattered = true;
-    item.cleared = true;
-    item.removed = true;
-    const pos = item.body.position;
-    const worldPos = new THREE.Vector3(pos.x, pos.y, pos.z);
-    this.stageGroup.remove(item.mesh);
-    this.world.removeBody(item.body);
-
-    // Wake ENTIRE column directly above + immediate neighbors so NOTHING ever floats!
-    this._wakeNearby(worldPos, 1.55);
-    this._wakeUnsupportedBodies();
-
-    if (mode === 'wood') {
-      const chipMat = this._getMat('chip_wood', () =>
-        new THREE.MeshStandardMaterial({ color: 0xd97d1c, roughness: 0.55, metalness: 0.04 })
-      );
-      for (let i = 0; i < 12; i++) {
-        const m = new THREE.Mesh(this.woodChipGeo, chipMat);
-        const sc = 0.65 + Math.random() * 0.9;
-        m.scale.set(sc * 1.2, sc * 0.8, sc);
-        m.position.copy(worldPos).add(new THREE.Vector3((Math.random() - 0.5) * 0.4, (Math.random() - 0.5) * 0.4, (Math.random() - 0.5) * 0.3));
-        this.scene.add(m);
-        this.particles.push({
-          mesh: m,
-          vel: new THREE.Vector3((Math.random() - 0.5) * 7.2, 1.8 + Math.random() * 4.5, (Math.random() - 0.5) * 5.0),
-          rotVel: new THREE.Vector3(Math.random() * 14, Math.random() * 14, Math.random() * 14),
-          life: 0.62 + Math.random() * 0.32,
-          age: 0,
-          gravity: -18,
-        });
-      }
-      if (this.callbacks.onSound) this.callbacks.onSound('hit', 1.0);
-      return;
-    }
-
-    // Burst 18 glossy jewel glass shards + white crystal glints
-    const colHex = COLOR_HEX[item.cfg.color] || 0x7a17e6;
-    const shardMat = this._getMat(`shd_${item.cfg.color}`, () =>
-      new THREE.MeshPhysicalMaterial({ color: colHex, roughness: 0.08, metalness: 0.1, clearcoat: 1.0, transparent: true, opacity: 0.92, envMapIntensity: 1.1 })
-    );
-    const whiteMat = this._getMat('shd_white', () =>
-      new THREE.MeshBasicMaterial({ color: 0xf4fbff, transparent: true, opacity: 0.92 })
-    );
-    for (let i = 0; i < 18; i++) {
-      const m = new THREE.Mesh(this.shardGeo, i % 4 === 0 ? whiteMat : shardMat);
-      const sc = 0.58 + Math.random() * 0.95;
-      m.scale.set(sc * 0.68, sc * 1.48, sc * 0.42);
-      m.position.copy(worldPos).add(new THREE.Vector3((Math.random() - 0.5) * 0.36, (Math.random() - 0.5) * 0.36, (Math.random() - 0.5) * 0.28));
+  _spawnChips(worldPos, mode, count = 8, colorHex = 0xd98a36) {
+    const isGlass = mode === 'glass';
+    const geo = isGlass ? this.shardGeo : this.woodChipGeo;
+    const mat = isGlass
+      ? this._getMat(`shd_${colorHex}`, () => new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.06, metalness: 0.16, transparent: true, opacity: 0.92, envMapIntensity: 1.25 }))
+      : mode === 'stone'
+        ? this._getMat('chip_stone', () => new THREE.MeshStandardMaterial({ color: 0x4ca6e6, roughness: 0.35, metalness: 0.05 }))
+        : this._getMat('chip_wood', () => new THREE.MeshStandardMaterial({ color: 0xd9822b, roughness: 0.48, metalness: 0.02 }));
+    const whiteMat = this._getMat('shd_white', () => new THREE.MeshBasicMaterial({ color: 0xf4fbff, transparent: true, opacity: 0.92 }));
+    for (let i = 0; i < count; i++) {
+      const m = new THREE.Mesh(geo, isGlass && i % 4 === 0 ? whiteMat : mat);
+      const sc = 0.55 + Math.random() * 0.9;
+      m.scale.set(sc * (isGlass ? 0.65 : 1.1), sc * (isGlass ? 1.4 : 0.75), sc * 0.55);
+      m.position.copy(worldPos).add(new THREE.Vector3((Math.random() - 0.5) * 0.38, (Math.random() - 0.5) * 0.38, (Math.random() - 0.5) * 0.28));
       this.scene.add(m);
       this.particles.push({
         mesh: m,
-        vel: new THREE.Vector3((Math.random() - 0.5) * 7.2, 1.4 + Math.random() * 5.2, (Math.random() - 0.5) * 4.8),
+        vel: new THREE.Vector3((Math.random() - 0.5) * 6.8, 1.5 + Math.random() * 4.8, (Math.random() - 0.5) * 4.6),
         rotVel: new THREE.Vector3(Math.random() * 14, Math.random() * 14, Math.random() * 14),
-        life: 0.58 + Math.random() * 0.36,
+        life: 0.55 + Math.random() * 0.32,
         age: 0,
         gravity: -17,
       });
     }
-    if (this.callbacks.onSound) this.callbacks.onSound('glass', Math.min(1, impactSpeed / 12));
+  }
+
+  _processEvent(ev) {
+    const { type, item, relSpeed, mode } = ev;
+    if (item.removed || item.cleared) return;
+    const pos = item.body.position;
+    const wp = new THREE.Vector3(pos.x, pos.y, pos.z);
+    const colHex = COLOR_HEX[item.cfg.color] || 0x8642d9;
+
+    if (type === 'chip') {
+      item.hitFlash = 0.16;
+      this._spawnChips(wp, mode, 6, colHex);
+      if (this.callbacks.onSound) this.callbacks.onSound(mode === 'wood' ? 'wood' : 'block', Math.min(1, relSpeed / 10));
+      return;
+    }
+
+    // Full break / shatter!
+    item.shattered = true;
+    item.cleared = true;
+    item.removed = true;
+    this.stageGroup.remove(item.mesh);
+    this.world.removeBody(item.body);
+    this._wakeNearby(wp, 1.55);
+    this._wakeUnsupportedBodies();
+    this._spawnChips(wp, mode, mode === 'glass' ? 18 : 12, colHex);
+    if (this.callbacks.onSound) {
+      this.callbacks.onSound(mode === 'glass' ? 'glass' : mode === 'wood' ? 'wood' : 'block', Math.min(1, relSpeed / 11));
+    }
   }
 
   _spawnWaterSplash(worldPos) {
-    const mat = this._getMat('splash_foam', () =>
-      new THREE.MeshBasicMaterial({ color: 0xe6ffff, transparent: true, opacity: 0.9 })
-    );
+    const mat = this._getMat('splash_foam', () => new THREE.MeshBasicMaterial({ color: 0xe6ffff, transparent: true, opacity: 0.9 }));
     for (let i = 0; i < 10; i++) {
       const m = new THREE.Mesh(this.dropGeo, mat);
       const a = (i / 10) * Math.PI * 2 + Math.random() * 0.3;
@@ -1098,10 +1109,7 @@ export class ArcadeEngine {
     }
   }
 
-  // Mathematically guarantees ZERO floating sleeping pieces anywhere in any level!
   _wakeUnsupportedBodies() {
-    if (!this.levelCfg) return;
-    const tables = this.levelCfg.tables;
     for (let i = 0; i < this.items.length; i++) {
       const it = this.items[i];
       if (it.removed || it.cleared || it.body.sleepState !== CANNON.Body.SLEEPING) continue;
@@ -1109,21 +1117,15 @@ export class ArcadeEngine {
       const myBot = bp.y - it.cfg.h * 0.5;
       const myHalfW = it.cfg.w * 0.5;
       const myHalfD = it.cfg.d * 0.5;
-
-      // Supported by a static table directly underneath?
       let supported = false;
-      for (let ti = 0; ti < tables.length; ti++) {
-        const t = tables[ti];
-        if (Math.abs(bp.x - t.x) <= t.w * 0.5 + myHalfW * 0.6 && Math.abs(bp.z - t.z) <= t.d * 0.5 + myHalfD * 0.6) {
-          if (Math.abs(myBot - t.y) <= 0.16) {
-            supported = true;
-            break;
-          }
+      // Check ALL static support surfaces (tables, upper shelves, STATIC anchor pillars!)
+      for (let ti = 0; ti < this.staticBoxes.length; ti++) {
+        const s = this.staticBoxes[ti];
+        if (Math.abs(bp.x - s.x) <= s.w * 0.5 + myHalfW * 0.6 && Math.abs(bp.z) <= s.d * 0.5 + myHalfD * 0.6) {
+          if (Math.abs(myBot - s.yTop) <= 0.16) { supported = true; break; }
         }
       }
       if (supported) continue;
-
-      // Supported by another active non-removed piece directly underneath?
       for (let j = 0; j < this.items.length; j++) {
         if (i === j) continue;
         const o = this.items[j];
@@ -1131,16 +1133,12 @@ export class ArcadeEngine {
         const op = o.body.position;
         if (op.y >= bp.y) continue;
         const oTop = op.y + o.cfg.h * 0.5;
-        if (Math.abs(myBot - oTop) <= 0.16) {
-          if (Math.abs(bp.x - op.x) <= myHalfW + o.cfg.w * 0.5 + 0.06 && Math.abs(bp.z - op.z) <= myHalfD + o.cfg.d * 0.5 + 0.06) {
-            supported = true;
-            break;
-          }
+        if (Math.abs(myBot - oTop) <= 0.16 && Math.abs(bp.x - op.x) <= myHalfW + o.cfg.w * 0.5 + 0.06 && Math.abs(bp.z - op.z) <= myHalfD + o.cfg.d * 0.5 + 0.06) {
+          supported = true;
+          break;
         }
       }
-      if (!supported) {
-        it.body.wakeUp();
-      }
+      if (!supported) it.body.wakeUp();
     }
   }
 
@@ -1156,20 +1154,14 @@ export class ArcadeEngine {
     const ndcX = ((clientX - rect.left) / rect.width) * 2 - 1;
     const ndcY = -((clientY - rect.top) / rect.height) * 2 + 1;
     this.raycaster.setFromCamera(new THREE.Vector2(ndcX, ndcY), this.camera);
-
     const pickMeshes = this.items.filter((it) => !it.removed).map((it) => it.mesh);
     const target = new THREE.Vector3(0, 1.2, 0);
     const hits = this.raycaster.intersectObjects(pickMeshes, true);
-    if (hits.length > 0) {
-      target.copy(hits[0].point);
-    } else if (!this.raycaster.ray.intersectPlane(this.targetPlane, target)) {
-      return null;
-    }
-
+    if (hits.length > 0) target.copy(hits[0].point);
+    else if (!this.raycaster.ray.intersectPlane(this.targetPlane, target)) return null;
     target.x = THREE.MathUtils.clamp(target.x, -4.4, 4.4);
     target.y = THREE.MathUtils.clamp(target.y, -0.4, 6.2);
     target.z = THREE.MathUtils.clamp(target.z, -1.6, 1.2);
-
     let sol = solveVelocity(CANNON_POS, target, BALL_SPEED, GRAVITY);
     const muzzle = this._computeMuzzlePos(sol.yaw, sol.pitch);
     sol = solveVelocity(muzzle, target, BALL_SPEED, GRAVITY);
@@ -1189,12 +1181,10 @@ export class ArcadeEngine {
     if (!this.ready || this.paused || this.outcome || this.fireCooldown > 0 || this.ballsLeft <= 0) return false;
     const res = this._solveClientAim(clientX, clientY);
     if (!res) return false;
-
     if (!this._firstTapDone) {
       this._firstTapDone = true;
       if (this.callbacks.onFirstTap) this.callbacks.onFirstTap();
     }
-
     const { muzzle, sol } = res;
     this.aimTargetYaw = sol.yaw;
     this.aimTargetPitch = sol.pitch;
@@ -1206,16 +1196,15 @@ export class ArcadeEngine {
     this.muzzleFlash.visible = true;
     this.muzzleFlashTimer = 0.085;
 
-    // Spawn independent persistent physics ball!
     const mesh = new THREE.Mesh(this.ballGeo, this.ballMat);
     mesh.position.copy(muzzle);
     mesh.castShadow = true;
     this.scene.add(mesh);
 
     const body = new CANNON.Body({
-      mass: 3.6,
+      mass: BALL_MASS,
       material: this.matBall,
-      shape: new CANNON.Sphere(0.20),
+      shape: new CANNON.Sphere(0.195),
       position: new CANNON.Vec3(muzzle.x, muzzle.y, muzzle.z),
       linearDamping: 0.01,
       angularDamping: 0.05,
@@ -1223,21 +1212,18 @@ export class ArcadeEngine {
     body.velocity.set(sol.v.x, sol.v.y, sol.v.z);
     body.angularVelocity.set(-14, -sol.yaw * 6, 0);
     body.userData = { type: 'ball' };
-
     body.addEventListener('collide', (ev) => {
       const ud = ev.body.userData;
       if (ud && ud.type === 'item' && ud.item && !ud.item.removed) {
         this._wakeNearby(body.position, 1.55);
       }
     });
-
     this.world.addBody(body);
     this.projectiles.push({ mesh, body, age: 0, groundTime: 0, splashed: false });
 
     this.ballsLeft -= 1;
-    this.fireCooldown = 0.13;
+    this.fireCooldown = 0.14;
     this.lastShotTime = this.elapsed;
-
     if (this.callbacks.onSound) this.callbacks.onSound('shoot', 0.9);
     this._emitHud();
     return true;
@@ -1249,6 +1235,7 @@ export class ArcadeEngine {
     this.callbacks.onHudUpdate({
       level: this.levelCfg.id,
       env: this.levelCfg.env,
+      difficulty: this.levelCfg.difficulty,
       balls: this.ballsLeft,
       remaining,
       total: this.items.length,
@@ -1256,7 +1243,6 @@ export class ArcadeEngine {
   }
 
   _bindEvents() {
-    // Live continuous cannon tracking on BOTH desktop mouse hover & mobile touch drag-to-aim + release-to-fire!
     this._onPointerDown = (e) => {
       if (e.button !== undefined && e.button !== 0) return;
       this._pointerDown = true;
@@ -1265,17 +1251,13 @@ export class ArcadeEngine {
       }
       this.aimAtClientPoint(e.clientX, e.clientY);
     };
-    this._onPointerMove = (e) => {
-      this.aimAtClientPoint(e.clientX, e.clientY);
-    };
+    this._onPointerMove = (e) => this.aimAtClientPoint(e.clientX, e.clientY);
     this._onPointerUp = (e) => {
       if (!this._pointerDown) return;
       this._pointerDown = false;
       this.fireAtClientPoint(e.clientX, e.clientY);
     };
-    this._onPointerCancel = () => {
-      this._pointerDown = false;
-    };
+    this._onPointerCancel = () => { this._pointerDown = false; };
     this._onResize = () => this.handleResize();
     this.canvas.addEventListener('pointerdown', this._onPointerDown);
     this.canvas.addEventListener('pointermove', this._onPointerMove);
@@ -1289,7 +1271,6 @@ export class ArcadeEngine {
     const h = this.canvas.clientHeight || window.innerHeight;
     if (w <= 0 || h <= 0) return;
     this.camera.aspect = w / h;
-    // Slight adaptive FOV pull-back on very narrow screens so 8-column Lv 10 always fits cleanly!
     const narrowBoost = Math.max(0, 0.56 - this.camera.aspect) * 32;
     this.camera.fov = Math.min(58, 42 + narrowBoost);
     this.camera.updateProjectionMatrix();
@@ -1304,36 +1285,24 @@ export class ArcadeEngine {
 
     if (this.fireCooldown > 0) this.fireCooldown = Math.max(0, this.fireCooldown - dt);
 
-    // Smooth continuous cannon tracking toward live mouse/touch aim!
     const aimLerp = 1 - Math.exp(-22 * dt);
-    if (this.cannonYaw) {
-      this.cannonYaw.rotation.y += (this.aimTargetYaw - this.cannonYaw.rotation.y) * aimLerp;
-    }
-    if (this.cannonPitch) {
-      const targetPitchX = -this.aimTargetPitch;
-      this.cannonPitch.rotation.x += (targetPitchX - this.cannonPitch.rotation.x) * aimLerp;
-    }
+    if (this.cannonYaw) this.cannonYaw.rotation.y += (this.aimTargetYaw - this.cannonYaw.rotation.y) * aimLerp;
+    if (this.cannonPitch) this.cannonPitch.rotation.x += (-this.aimTargetPitch - this.cannonPitch.rotation.x) * aimLerp;
 
-    // Cannon recoil recovery & muzzle flash
     if (this.recoil > 0) {
       this.recoil *= Math.exp(-16 * dt);
       if (this.recoil < 0.002) this.recoil = 0;
-      if (this.cannonBarrel) {
-        this.cannonBarrel.position.z = -this.recoil;
-      }
+      if (this.cannonBarrel) this.cannonBarrel.position.z = -this.recoil;
     }
     if (this.muzzleFlashTimer > 0) {
       this.muzzleFlashTimer = Math.max(0, this.muzzleFlashTimer - dt);
       this.muzzleFlash.visible = this.muzzleFlashTimer > 0;
-      const s = 0.65 + (this.muzzleFlashTimer / 0.085) * 0.7;
-      this.muzzleFlash.scale.setScalar(s);
+      this.muzzleFlash.scale.setScalar(0.65 + (this.muzzleFlashTimer / 0.085) * 0.7);
     }
 
-    // Freshwater lagoon concentric ripple rings
     this.rippleRings.forEach(({ ring, mat, phase }) => {
       const u = (this.elapsed * 0.42 + phase) % 1;
-      const sc = 0.9 + u * 2.6;
-      ring.scale.set(sc, sc, 1);
+      ring.scale.set(0.9 + u * 2.6, 0.9 + u * 2.6, 1);
       mat.opacity = (1 - u) * 0.5;
     });
 
@@ -1347,15 +1316,14 @@ export class ArcadeEngine {
         steps += 1;
       }
 
-      // Sync items + check cleared / ground sink / freshwater splash
-      const isLagoon = this.levelCfg.env === 'lagoon';
+      const isWater = this.levelCfg.env === 'lagoon' || this.levelCfg.env === 'waterfall';
       let clearedDelta = false;
-      if (this._pendingShatters.length > 0) {
-        const batch = this._pendingShatters.splice(0, this._pendingShatters.length);
+      if (this._pendingEvents.length > 0) {
+        const batch = this._pendingEvents.splice(0, this._pendingEvents.length);
         for (let s = 0; s < batch.length; s++) {
-          this._shatterJar(batch[s].item, batch[s].relSpeed, batch[s].mode || 'glass');
+          this._processEvent(batch[s]);
+          if (batch[s].type === 'break') clearedDelta = true;
         }
-        clearedDelta = true;
       }
 
       this._supportCheckTimer += dt;
@@ -1367,18 +1335,25 @@ export class ArcadeEngine {
       for (let i = 0; i < this.items.length; i++) {
         const it = this.items[i];
         if (it.removed) continue;
+        if (it.hitCooldown > 0) it.hitCooldown = Math.max(0, it.hitCooldown - dt);
         const bp = it.body.position;
         const bq = it.body.quaternion;
         it.mesh.position.set(bp.x, bp.y, bp.z);
         it.mesh.quaternion.set(bq.x, bq.y, bq.z, bq.w);
 
-        // Glass jar realism: lean/tilt naturally up to ~69° while settling; shatter only when knocked flat sideways!
+        // Tactile hit-punch animation for multi-HP oak/maple/stone blocks
+        if (it.hitFlash > 0) {
+          it.hitFlash = Math.max(0, it.hitFlash - dt);
+          const punch = 1.0 - Math.sin((it.hitFlash / 0.16) * Math.PI) * 0.08;
+          it.mesh.scale.copy(it.baseScale).multiplyScalar(punch);
+        }
+
         const kind = it.cfg.kind;
-        if ((kind === 'jamJar' || kind === 'jarTall' || kind === 'jarPillar') && !it.shattered && !it.cleared && !it._shatterQueued && it.body.sleepState !== CANNON.Body.SLEEPING) {
+        if ((kind === 'jamJar' || kind === 'jarTall' || kind === 'jarWide' || kind === 'jarRound') && !it.shattered && !it.cleared && !it._shatterQueued && it.body.sleepState !== CANNON.Body.SLEEPING) {
           const upY = 1 - 2 * (bq.x * bq.x + bq.z * bq.z);
-          if (upY < 0.36) {
+          if (upY < 0.34) {
             it._shatterQueued = true;
-            this._pendingShatters.push({ item: it, relSpeed: 6.5, mode: 'glass' });
+            this._pendingEvents.push({ type: 'break', item: it, relSpeed: 7.0, mode: 'glass' });
           }
         }
 
@@ -1387,12 +1362,11 @@ export class ArcadeEngine {
           clearedDelta = true;
           this._wakeNearby(bp, 1.55);
         }
-        if (isLagoon && !it.splashed && bp.y < WATER_Y + 0.12) {
+        if (isWater && !it.splashed && bp.y < WATER_Y + 0.12) {
           it.splashed = true;
           this._spawnWaterSplash(bp);
         }
-        // Items that land on the ground/sand/water stay visible briefly then sink/fade cleanly!
-        if (bp.y < GROUND_Y + 0.46 || (isLagoon && bp.y < WATER_Y - 0.18)) {
+        if (bp.y < GROUND_Y + 0.46 || (isWater && bp.y < WATER_Y - 0.18)) {
           it.groundTime += dt;
           if (it.groundTime > 0.55) {
             it.fadeAlpha = Math.max(0, 1 - (it.groundTime - 0.55) * 3.0);
@@ -1412,20 +1386,17 @@ export class ArcadeEngine {
         this._emitHud();
       }
 
-      // Persistent projectiles: roll/bounce on table & air, vanish ONLY after falling onto ground or timeout!
       for (let i = this.projectiles.length - 1; i >= 0; i--) {
         const pr = this.projectiles[i];
         pr.age += dt;
         const bp = pr.body.position;
         pr.mesh.position.set(bp.x, bp.y, bp.z);
         pr.mesh.quaternion.set(pr.body.quaternion.x, pr.body.quaternion.y, pr.body.quaternion.z, pr.body.quaternion.w);
-        if (isLagoon && !pr.splashed && bp.y < WATER_Y + 0.08) {
+        if (isWater && !pr.splashed && bp.y < WATER_Y + 0.08) {
           pr.splashed = true;
           this._spawnWaterSplash(bp);
         }
-        if (bp.y < GROUND_Y + 0.34) {
-          pr.groundTime += dt;
-        }
+        if (bp.y < GROUND_Y + 0.34) pr.groundTime += dt;
         if (bp.y < GROUND_Y - 1.2 || pr.groundTime > 0.65 || pr.age > 5.0 || Math.abs(bp.x) > 12 || Math.abs(bp.z) > 14) {
           this.scene.remove(pr.mesh);
           this.world.removeBody(pr.body);
@@ -1433,7 +1404,6 @@ export class ArcadeEngine {
         }
       }
 
-      // Shard / water-splash particles
       for (let i = this.particles.length - 1; i >= 0; i--) {
         const pt = this.particles[i];
         pt.age += dt;
@@ -1442,15 +1412,13 @@ export class ArcadeEngine {
         pt.mesh.rotation.x += pt.rotVel.x * dt;
         pt.mesh.rotation.y += pt.rotVel.y * dt;
         pt.mesh.rotation.z += pt.rotVel.z * dt;
-        const s = Math.max(0.01, 1 - pt.age / pt.life);
-        pt.mesh.scale.setScalar(s);
+        pt.mesh.scale.setScalar(Math.max(0.01, 1 - pt.age / pt.life));
         if (pt.age >= pt.life) {
           this.scene.remove(pt.mesh);
           this.particles.splice(i, 1);
         }
       }
 
-      // Evaluate Win / Lose smoothly
       if (!this.outcome) {
         const remaining = this.items.filter((it) => !it.cleared).length;
         if (remaining === 0 && this.items.length > 0) {
