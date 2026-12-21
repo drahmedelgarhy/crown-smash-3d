@@ -1,0 +1,447 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
+  <title>EGYSMASH — معرض تصميم العناصر والترابيزات والأدوار</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@600;700;800&display=swap" rel="stylesheet"/>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      background: linear-gradient(180deg, #075985 0%, #0369a1 38%, #0f766e 100%);
+      color: #ffffff;
+      font-family: 'Baloo Bhaijaan 2', system-ui, sans-serif;
+      padding: 22px 14px 104px;
+    }
+    .wrap { max-width: 1180px; margin: 0 auto; }
+    header { text-align: center; margin-bottom: 18px; }
+    .badge {
+      display: inline-block;
+      padding: 4px 16px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.16);
+      border: 2px solid #fde047;
+      color: #fef08a;
+      font-weight: 800;
+      font-size: 0.9rem;
+      margin-bottom: 8px;
+    }
+    h1 {
+      font-size: clamp(1.6rem, 4.8vw, 2.4rem);
+      font-weight: 800;
+      color: #fffbeb;
+      text-shadow: 0 3px 0 #0f172a;
+      margin-bottom: 6px;
+    }
+    .sub {
+      color: #e0f2fe;
+      font-size: 1rem;
+      max-width: 740px;
+      margin: 0 auto;
+    }
+    .nav-bar {
+      position: sticky;
+      top: 10px;
+      z-index: 20;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin: 18px auto 26px;
+      padding: 10px;
+      border-radius: 20px;
+      background: rgba(12, 74, 110, 0.88);
+      backdrop-filter: blur(10px);
+      border: 2px solid rgba(254, 240, 138, 0.45);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.28);
+    }
+    .nav-bar a {
+      text-decoration: none;
+      color: #fff;
+      font-weight: 800;
+      font-size: 0.92rem;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+      border: 1.5px solid rgba(255, 255, 255, 0.25);
+      transition: transform 0.14s ease, background 0.14s ease;
+    }
+    .nav-bar a:hover { background: rgba(253, 224, 71, 0.28); transform: translateY(-2px); }
+    .nav-bar a.back {
+      background: linear-gradient(180deg, #4ade80 0%, #16a34a 100%);
+      border-color: #fef08a;
+    }
+    section { margin-top: 34px; scroll-margin-top: 86px; }
+    .sec-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+      padding-right: 12px;
+      border-right: 5px solid #fde047;
+    }
+    .sec-head h2 {
+      font-size: clamp(1.28rem, 3.6vw, 1.7rem);
+      font-weight: 800;
+      color: #fef08a;
+      text-shadow: 0 2px 0 rgba(15, 23, 42, 0.55);
+    }
+    .sec-head span {
+      font-size: 0.9rem;
+      color: #bae6fd;
+      font-weight: 600;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 16px;
+    }
+    .grid.wide {
+      grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+    }
+    .grid.tall {
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    }
+    .card {
+      background: rgba(255, 255, 255, 0.11);
+      backdrop-filter: blur(8px);
+      border: 2.5px solid rgba(254, 240, 138, 0.42);
+      border-radius: 20px;
+      overflow: hidden;
+      cursor: pointer;
+      transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.25);
+      display: flex;
+      flex-direction: column;
+    }
+    .card:hover {
+      transform: translateY(-4px);
+      border-color: #fde047;
+    }
+    .card.picked {
+      border: 3.5px solid #4ade80;
+      box-shadow: 0 0 0 4px rgba(74, 222, 128, 0.34), 0 12px 28px rgba(0, 0, 0, 0.36);
+    }
+    .thumb {
+      position: relative;
+      width: 100%;
+      background: #0c4a6e;
+      overflow: hidden;
+    }
+    .thumb.sq { aspect-ratio: 1/1; }
+    .thumb.wd { aspect-ratio: 16/9; }
+    .thumb.pt { aspect-ratio: 9/16; }
+    .thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .code {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      padding: 2px 11px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, #fde047 0%, #f59e0b 100%);
+      border: 2px solid #fffbeb;
+      color: #0c4a6e;
+      font-weight: 800;
+      font-size: 0.96rem;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
+      direction: ltr;
+    }
+    .meta { padding: 11px 13px 13px; flex: 1; }
+    .title { font-size: 1.05rem; font-weight: 800; color: #fef9c3; margin-bottom: 3px; }
+    .desc { font-size: 0.86rem; color: #e0f2fe; line-height: 1.35; }
+    .picked-bar {
+      position: fixed;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(760px, calc(100% - 24px));
+      z-index: 50;
+      background: rgba(15, 23, 42, 0.94);
+      border: 2.5px solid #fde047;
+      border-radius: 999px;
+      padding: 8px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+    }
+    .picked-summary {
+      font-size: 0.88rem;
+      color: #fef08a;
+      font-weight: 800;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      direction: ltr;
+    }
+    .copy-btn {
+      flex-shrink: 0;
+      padding: 7px 18px;
+      border-radius: 999px;
+      border: 2px solid #fef08a;
+      background: linear-gradient(180deg, #4ade80 0%, #16a34a 100%);
+      color: #fff;
+      font-family: inherit;
+      font-weight: 800;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      background: rgba(3, 18, 34, 0.94);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      padding: 18px;
+      z-index: 100;
+    }
+    .lightbox.open { display: flex; }
+    .lightbox img {
+      max-width: min(94vw, 960px);
+      max-height: 70vh;
+      border-radius: 16px;
+      border: 3px solid #fde047;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+    }
+    .lb-title { margin-top: 12px; font-size: 1.28rem; font-weight: 800; color: #fde047; text-align: center; }
+    .lb-desc { color: #e0f2fe; font-size: 0.96rem; margin-top: 4px; text-align: center; max-width: 680px; }
+    .lb-actions { display: flex; gap: 10px; margin-top: 14px; }
+    .btn {
+      padding: 9px 24px;
+      border-radius: 999px;
+      border: 2.5px solid #fef08a;
+      font-family: inherit;
+      font-weight: 800;
+      font-size: 0.98rem;
+      color: #fff;
+      cursor: pointer;
+    }
+    .btn.ok { background: linear-gradient(180deg, #4ade80 0%, #16a34a 100%); }
+    .btn.close { background: linear-gradient(180deg, #fb7185 0%, #be123c 100%); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="badge">معرض التصميم — قبل التنفيذ داخل اللعبة</div>
+      <h1><span dir="ltr">EGYSMASH</span> — اختيارات العناصر والترابيزات والأدوار</h1>
+      <p class="sub">لم نغيّر أي شيء في اللعبة بعد — اضغط على أي تصميم للتكبير وحدّد اختيارك من كل قسم ثم أرسل لي الرموز (مثل: B2 + W2 + J1 + T3 + A2 + L1, L2) لأطبقها لك بنفس الشكل بالضبط</p>
+    </header>
+
+    <nav class="nav-bar">
+      <a href="#boxes">المكعبات (4)</a>
+      <a href="#wood">الخشب (4)</a>
+      <a href="#jars">الزجاجات والجرار (4)</a>
+      <a href="#tables">الترابيزات (6)</a>
+      <a href="#win">كلمة أحسنت! (4)</a>
+      <a href="#levels">الأدوار (5)</a>
+      <a class="back" href="./">العودة إلى اللعبة</a>
+    </nav>
+
+    <section id="boxes">
+      <div class="sec-head">
+        <h2>1. مكعبات الألوان والتاج</h2>
+        <span>اختر اتجاه المكعبات ثلاثية الأبعاد (B1–B4)</span>
+      </div>
+      <div class="grid" id="grid-boxes"></div>
+    </section>
+
+    <section id="wood">
+      <div class="sec-head">
+        <h2>2. الصندوق الخشبي والأعمدة الأفقية</h2>
+        <span>إصلاح شكل الخشب بالكامل مع العارضة المتناسقة (W1–W4)</span>
+      </div>
+      <div class="grid" id="grid-wood"></div>
+    </section>
+
+    <section id="jars">
+      <div class="sec-head">
+        <h2>3. الزجاجات والجرار — طويل وعريض ومدوّر وكلاسيك</h2>
+        <span>ألوان صافية قوية داخل طبقة زجاج لامع غير شفاف (J1–J4)</span>
+      </div>
+      <div class="grid wide" id="grid-jars"></div>
+    </section>
+
+    <section id="tables">
+      <div class="sec-head">
+        <h2>4. الترابيزات والقواعد ثلاثية الأبعاد</h2>
+        <span>يمكننا اعتماد أكثر من ترابيزة تتغير حسب البيئة والدور (T1–T6)</span>
+      </div>
+      <div class="grid wide" id="grid-tables"></div>
+    </section>
+
+    <section id="win">
+      <div class="sec-head">
+        <h2>5. كلمة «أحسنت!» بألوان اللوجو الرسمي</h2>
+        <span>إلغاء اللون المضيء المزعج ومطابقتها للوجو رقم 5 (A1–A4)</span>
+      </div>
+      <div class="grid wide" id="grid-win"></div>
+    </section>
+
+    <section id="levels">
+      <div class="sec-head">
+        <h2>6. تصميمات الأدوار الكاملة (مع التثبيت الواقعي)</h2>
+        <span>أحجام وارتفاعات مختلفة وقطع مثبّتة لا تسقط من الهواء (L1–L5)</span>
+      </div>
+      <div class="grid tall" id="grid-levels"></div>
+    </section>
+  </div>
+
+  <div class="picked-bar">
+    <div class="picked-summary" id="picked-summary">لم تختر بعد — اضغط على أي تصميم للتحديد</div>
+    <button class="copy-btn" id="copy-btn">نسخ اختياراتي</button>
+  </div>
+
+  <div class="lightbox" id="lb">
+    <img id="lb-img" src="" alt=""/>
+    <div class="lb-title" id="lb-title"></div>
+    <div class="lb-desc" id="lb-desc"></div>
+    <div class="lb-actions">
+      <button class="btn ok" id="lb-pick">أختار هذا التصميم</button>
+      <button class="btn close" id="lb-close">إغلاق</button>
+    </div>
+  </div>
+
+  <script>
+    const SECTIONS = [
+      {
+        id: 'grid-boxes', cls: 'sq', multi: false, cat: 'boxes',
+        items: [
+          { code: 'B1', img: 'b1.jpg', title: 'مينا لامع وتاج ذهبي كلاسيكي', desc: 'حواف ناعمة لامعة جداً مع تاج ذهبي بارز و4 مسامير نحاسية صغيرة بالزوايا.' },
+          { code: 'B2', img: 'b2.jpg', title: 'مكعبات حلوى بطبقة زجاجية وتاج لوتس', desc: 'إطار خارجي لامع بلون صافٍ غني يتوسطه تاج زهرة لوتس ذهبي فاخر.' },
+          { code: 'B3', img: 'b3.jpg', title: 'صناديق فرعونية بزوايا ذهبية', desc: 'إطارات زوايا ذهبية منحوتة وتاج مصري مرصّع بأحجار كريمة.' },
+          { code: 'B4', img: 'b4.jpg', title: 'بلورات مصقولة بإطار ذهبي', desc: 'مكعبات بحواف مقطوعة كالكريستال اللامع وإطار ذهبي رفيع وتاج أنيق.' },
+        ],
+      },
+      {
+        id: 'grid-wood', cls: 'sq', multi: false, cat: 'wood',
+        items: [
+          { code: 'W1', img: 'w1.jpg', title: 'خشب بلوط عسلي وقفل نحاسي', desc: 'ألواح دافئة ملساء بدون تشويش مع تقاطعات X وزوايا نحاسية وقفل أنيق + عارضة متناسقة.' },
+          { code: 'W2', img: 'w2.jpg', title: 'خشب أرز ملكي وزوايا فيروزية ولوتس', desc: 'خشب كراميل غني مع رباطات فيروزية وذهبية وشعار زهرة لوتس ذهبي مطبوع.' },
+          { code: 'W3', img: 'w3.jpg', title: 'خشب قيقب متعاشق وزوايا برونزية', desc: 'تصميم ألعاب مرح بحواف دائرية سميكة وأحزمة برونزية داكنة بمسامير لامعة.' },
+          { code: 'W4', img: 'w4.jpg', title: 'خشب مزدوج اللون بأحزمة زمردية', desc: 'إطار جوزي داكن وألواح داخلية فاتحة مع أحزمة خضراء زمردية ومسامير ذهبية.' },
+        ],
+      },
+      {
+        id: 'grid-jars', cls: 'wd', multi: false, cat: 'jars',
+        items: [
+          { code: 'J1', img: 'j1.jpg', title: 'جرار حلوى مخططة (الأقرب والأصفى)', desc: '4 أشكال مختلفة: قصيرة بنفسجية، طويلة وردية، عريضة عسلية، ومدورة سماوية بغطاء مخطط.' },
+          { code: 'J2', img: 'j2.jpg', title: 'أواني إكسير فرعونية بأغطية لوتس', desc: 'زجاج مطلي لامع مع حواف وأغطية ذهبية مخططة ومزخرفة باللوتس والأجنحة.' },
+          { code: 'J3', img: 'j3.jpg', title: 'أواني طلاء كرتونية لامعة وفلينة', desc: 'ألوان قوية مبهجة بغطاء ذهبي مزخرف وزجاجة مدورة وردية بفلينة ذهبية.' },
+          { code: 'J4', img: 'j4.jpg', title: 'أمفورات ملكية مرصعة بالجواهر', desc: 'تحف مصرية فاخرة بأحجار ملونة ومقابض ذهبية وأشكال طويلة وعريضة ومدورة.' },
+        ],
+      },
+      {
+        id: 'grid-tables', cls: 'wd', multi: true, cat: 'tables',
+        items: [
+          { code: 'T1', img: 't1.jpg', title: 'ترابيزة رخام أبيض وقاعدة لوتس ذهبية', desc: 'سطح رخامي ناعم بإطار ذهبي وفيروزي وعمود رخامي فوق قاعدة زهرة لوتس.' },
+          { code: 'T2', img: 't2.jpg', title: 'منصة معبد بعمودين هيروغليفيين', desc: 'طاولة حجر رملي متينة جداً بعمودين مزخرفين بالفيروزي والذهب وقرص الشمس المجنح.' },
+          { code: 'T3', img: 't3.jpg', title: 'ترابيزة واحة من دورين (زمرد وذهب)', desc: 'دور سفلي واسع ودور علوي مرتفع يضيف عمقاً وتدرجاً في ارتفاع الأدوار.' },
+          { code: 'T4', img: 't4.jpg', title: 'ترابيزة خشب ملكي ونحاس مصقول', desc: 'طاولة بلوط دافئة بقاعدة مخروطة وحلقة قرمزية ذهبية ملكية.' },
+          { code: 'T5', img: 't5.jpg', title: 'منصة كريستال فيروزية (للأدوار الجليدية)', desc: 'سطح ثلجي أبيض بإطار ذهبي وأحجار فيروزية وقاعدة بلورية مضيئة.' },
+          { code: 'T6', img: 't6.jpg', title: 'قاعدة هرمية مدرّجة من 3 مستويات', desc: 'ثلاث مصاطب حجرية ثابتة بارتفاعات مختلفة للعب استراتيجي أكثر إمتاعاً.' },
+        ],
+      },
+      {
+        id: 'grid-win', cls: 'wd', multi: false, cat: 'win',
+        items: [
+          { code: 'A1', img: 'a1.jpg', title: 'ذهبي وجواهر وعمق زمردي (تطابق تام)', desc: 'مطابقة مباشرة لخامة وألوان اللوجو الرسمي رقم 5 بدون أي توهج مزعج.' },
+          { code: 'A2', img: 'a2.jpg', title: 'ذهبي مع موجة النيل والجعران المجنح', desc: 'نفس هوية اللوجو المائية والذهبية مع رذاذ فيروزي وشعار الجعران أسفل الكلمة.' },
+          { code: 'A3', img: 'a3.jpg', title: 'فوق شريط قرمزي ملكي مرصع', desc: 'شريط احتفالي قرمزي وذهبي بارز مع نجمات ذهبية وجواهر هادئة.' },
+          { code: 'A4', img: 'a4.jpg', title: 'بسيط وفاخر بدون زحمة', desc: 'حروف ذهبية دافئة بإطار زمردي نظيف جداً و3 نجوم صغيرة فقط.' },
+        ],
+      },
+      {
+        id: 'grid-levels', cls: 'pt', multi: true, cat: 'levels',
+        items: [
+          { code: 'L1', img: 'l1.jpg', title: 'هرم العسل والواحة فوق ترابيزة الرخام', desc: '4 جرار عريضة تحمل عارضة خشبية فوقها جرار طويلة ومكعب تاج وصندوقين وقمة حمراء.' },
+          { code: 'L2', img: 'l2.jpg', title: 'معبد الجيزة المدرّج من 3 أدوار', desc: 'زجاجات مدورة ثابتة على اليمين واليسار، عوارض خشبية بالوسط، وقمة بنفسجية وزمردية.' },
+          { code: 'L3', img: 'l3.jpg', title: 'منصة بحيرة سيناء من دورين', desc: 'دوران ثابتان من الكريستال الفيروزي: جرار طويلة ومكعبات موج تحت، وزجاجات مدورة فوق.' },
+          { code: 'L4', img: 'l4.jpg', title: 'بوابة شلال النيل بأعمدة تثبيت جانبية', desc: 'عمودان ذهبيان ثابتان يمسكان الصناديق والعوارض والجرار الطويلة والعريضة بإحكام.' },
+          { code: 'L5', img: 'l5.jpg', title: 'جدار الألوان على شاطئ الإسكندرية', desc: 'مصطبتان ثابتتان بمكعبات تاج ملونة وجرار جانبية كبيرة وصناديق خشبية متينة.' },
+        ],
+      },
+    ];
+
+    const picks = {};
+    let activeCtx = null;
+    const lb = document.getElementById('lb');
+    const lbImg = document.getElementById('lb-img');
+    const lbTitle = document.getElementById('lb-title');
+    const lbDesc = document.getElementById('lb-desc');
+    const sumEl = document.getElementById('picked-summary');
+
+    function updateSummary() {
+      const codes = Object.values(picks).flat();
+      sumEl.textContent = codes.length ? 'اختياراتك: ' + codes.join(' + ') : 'لم تختر بعد — اضغط على أي تصميم للتحديد';
+    }
+
+    SECTIONS.forEach(sec => {
+      const el = document.getElementById(sec.id);
+      sec.items.forEach(item => {
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.id = 'card-' + item.code;
+        const src = './assets/concepts/' + item.img;
+        card.innerHTML = `<div class="thumb ${sec.cls}"><img src="${src}" alt="${item.title}" loading="lazy"/><div class="code">${item.code}</div></div>`
+          + `<div class="meta"><div class="title">${item.title}</div><div class="desc">${item.desc}</div></div>`;
+        card.onclick = () => {
+          activeCtx = { sec, item, src };
+          lbImg.src = src;
+          lbTitle.textContent = item.code + ' — ' + item.title;
+          lbDesc.textContent = item.desc;
+          lb.classList.add('open');
+        };
+        el.appendChild(card);
+      });
+    });
+
+    document.getElementById('lb-close').onclick = () => lb.classList.remove('open');
+    lb.onclick = (e) => { if (e.target === lb) lb.classList.remove('open'); };
+    document.getElementById('lb-pick').onclick = () => {
+      if (!activeCtx) return;
+      const { sec, item } = activeCtx;
+      if (sec.multi) {
+        picks[sec.cat] = picks[sec.cat] || [];
+        const idx = picks[sec.cat].indexOf(item.code);
+        if (idx >= 0) {
+          picks[sec.cat].splice(idx, 1);
+          document.getElementById('card-' + item.code).classList.remove('picked');
+        } else {
+          picks[sec.cat].push(item.code);
+          document.getElementById('card-' + item.code).classList.add('picked');
+        }
+      } else {
+        (picks[sec.cat] || []).forEach(c => document.getElementById('card-' + c)?.classList.remove('picked'));
+        picks[sec.cat] = [item.code];
+        document.getElementById('card-' + item.code).classList.add('picked');
+      }
+      updateSummary();
+      lb.classList.remove('open');
+    };
+
+    document.getElementById('copy-btn').onclick = async () => {
+      const codes = Object.values(picks).flat();
+      if (!codes.length) return;
+      const txt = codes.join(' + ');
+      try { await navigator.clipboard.writeText(txt); } catch {}
+      const b = document.getElementById('copy-btn');
+      b.textContent = 'تم النسخ!';
+      setTimeout(() => { b.textContent = 'نسخ اختياراتي'; }, 1800);
+    };
+  </script>
+</body>
+</html>
