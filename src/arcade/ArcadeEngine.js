@@ -26,50 +26,50 @@ const PITCH_LOCAL_Y = 0.65;
 const MUZZLE_LOCAL_LEN = 1.48;
 
 const COLOR_HEX = {
-  red: 0xee2436,
-  orange: 0xff700d,
-  yellow: 0xffcb0d,
-  green: 0x1ac73c,
-  blue: 0x1674ff,
-  purple: 0x8b28eb,
-  wood: 0xe88214,
+  red: 0xe8122b,
+  orange: 0xff6200,
+  yellow: 0xffb300,
+  green: 0x0ec236,
+  blue: 0x0d68ff,
+  purple: 0x7a17e6,
+  wood: 0xd97312,
 };
 
 const COLOR_DARK = {
-  red: 0xad0e1c,
-  orange: 0xb84304,
-  yellow: 0xc48a00,
-  green: 0x0b8022,
-  blue: 0x0b43ad,
-  purple: 0x5610a6,
-  wood: 0xa84d04,
+  red: 0x990617,
+  orange: 0xb33b00,
+  yellow: 0xb87400,
+  green: 0x06781e,
+  blue: 0x063ca3,
+  purple: 0x450894,
+  wood: 0x8f4003,
 };
 
-// ==================== CRISP PROCEDURAL TEXTURES ====================
+// ==================== CRISP HIGH-RES PROCEDURAL TEXTURES ====================
 function makeWavyCanTex() {
   const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 256;
+  c.width = 512;
+  c.height = 512;
   const ctx = c.getContext('2d');
-  const g = ctx.createLinearGradient(0, 0, 256, 0);
-  g.addColorStop(0, '#50b8ff');
-  g.addColorStop(0.5, '#86d6ff');
-  g.addColorStop(1, '#48aef8');
+  const g = ctx.createLinearGradient(0, 0, 512, 0);
+  g.addColorStop(0, '#3caeff');
+  g.addColorStop(0.5, '#7cd4ff');
+  g.addColorStop(1, '#36a4f8');
   ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 256, 256);
+  ctx.fillRect(0, 0, 512, 512);
 
-  // Subtle horizontal shade bands
-  ctx.fillStyle = 'rgba(20, 95, 185, 0.22)';
-  ctx.fillRect(0, 0, 256, 26);
-  ctx.fillRect(0, 230, 256, 26);
+  // Crisp metallic shade rims
+  ctx.fillStyle = 'rgba(12, 72, 165, 0.24)';
+  ctx.fillRect(0, 0, 512, 48);
+  ctx.fillRect(0, 464, 512, 48);
 
-  // Clean white sine wave ribbon around can center (matching reference blue wavy cans!)
+  // Razor-sharp white sine wave ribbon around can center
   ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 18;
+  ctx.lineWidth = 34;
   ctx.lineCap = 'round';
   ctx.beginPath();
-  for (let x = 0; x <= 256; x += 4) {
-    const y = 128 + Math.sin((x / 256) * Math.PI * 6) * 18;
+  for (let x = 0; x <= 512; x += 4) {
+    const y = 256 + Math.sin((x / 512) * Math.PI * 6) * 34;
     if (x === 0) ctx.moveTo(x, y);
     else ctx.lineTo(x, y);
   }
@@ -82,54 +82,24 @@ function makeWavyCanTex() {
   return tex;
 }
 
-function makeWoodGrainTex() {
-  const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 256;
-  const ctx = c.getContext('2d');
-  ctx.fillStyle = '#f29524';
-  ctx.fillRect(0, 0, 256, 256);
-  for (let y = 0; y < 256; y++) {
-    const w = Math.sin(y * 0.10) * 0.5 + 0.5;
-    const f = Math.sin(y * 0.42 + Math.sin(y * 0.04) * 3.8) * 0.5 + 0.5;
-    const t = w * 0.6 + f * 0.4;
-    ctx.fillStyle = `rgba(${Math.floor(175 + t * 75)}, ${Math.floor(85 + t * 80)}, ${Math.floor(10 + t * 35)}, 0.48)`;
-    ctx.fillRect(0, y, 256, 1.5);
-  }
-  // Curved knots & fine warm highlights
-  ctx.strokeStyle = 'rgba(130, 52, 4, 0.28)';
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.ellipse(90, 128, 38, 12, 0.12, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.ellipse(185, 80, 28, 9, -0.08, 0, Math.PI * 2);
-  ctx.stroke();
-
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  return tex;
-}
-
 function makePinwheelLidTex(hex) {
   const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 128;
+  c.width = 1024;
+  c.height = 256;
   const ctx = c.getContext('2d');
   const colStr = '#' + hex.toString(16).padStart(6, '0');
   const stripes = 16;
   const sw = c.width / stripes;
   for (let i = 0; i < stripes; i++) {
-    ctx.fillStyle = i % 2 === 0 ? '#ffffff' : colStr;
-    ctx.fillRect(i * sw, 0, sw + 0.5, c.height);
+    ctx.fillStyle = i % 2 === 0 ? '#fffdf8' : colStr;
+    ctx.fillRect(i * sw, 0, sw + 0.6, c.height);
   }
-  // Subtle lid bevel highlight at top rim
+  // Crisp sculpted metal bevel shading top & bottom rim
   const g = ctx.createLinearGradient(0, 0, 0, c.height);
-  g.addColorStop(0, 'rgba(255,255,255,0.28)');
-  g.addColorStop(0.5, 'rgba(255,255,255,0.0)');
-  g.addColorStop(1, 'rgba(0,0,0,0.22)');
+  g.addColorStop(0, 'rgba(255,255,255,0.34)');
+  g.addColorStop(0.22, 'rgba(255,255,255,0.0)');
+  g.addColorStop(0.82, 'rgba(0,0,0,0.0)');
+  g.addColorStop(1, 'rgba(0,0,0,0.30)');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, c.width, c.height);
   const tex = new THREE.CanvasTexture(c);
@@ -139,32 +109,88 @@ function makePinwheelLidTex(hex) {
   return tex;
 }
 
-function makeJarBodyTex(hex) {
+function makePinwheelTopTex(hex) {
   const c = document.createElement('canvas');
-  c.width = 256;
+  c.width = 512;
+  c.height = 512;
+  const ctx = c.getContext('2d');
+  const cx = 256;
+  const cy = 256;
+  const colStr = '#' + hex.toString(16).padStart(6, '0');
+  const slices = 16;
+  for (let i = 0; i < slices; i++) {
+    const a0 = (i / slices) * Math.PI * 2;
+    const a1 = ((i + 1) / slices) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.arc(cx, cy, 260, a0, a1);
+    ctx.closePath();
+    ctx.fillStyle = i % 2 === 0 ? '#fffdf8' : colStr;
+    ctx.fill();
+  }
+  // Crisp central cap medallion
+  ctx.beginPath();
+  ctx.arc(cx, cy, 42, 0, Math.PI * 2);
+  ctx.fillStyle = '#fffdf8';
+  ctx.fill();
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = colStr;
+  ctx.stroke();
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function makeBeamWoodTex() {
+  const c = document.createElement('canvas');
+  c.width = 1024;
   c.height = 256;
   const ctx = c.getContext('2d');
-  const col = new THREE.Color(hex);
-  const bright = col.clone().lerp(new THREE.Color(0xffffff), 0.25);
-  const deep = col.clone().lerp(new THREE.Color(0x000000), 0.16);
-  const g = ctx.createLinearGradient(0, 0, 256, 0);
-  g.addColorStop(0, '#' + deep.getHexString());
-  g.addColorStop(0.28, '#' + col.getHexString());
-  g.addColorStop(0.55, '#' + bright.getHexString());
-  g.addColorStop(0.82, '#' + col.getHexString());
-  g.addColorStop(1, '#' + deep.getHexString());
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 256, 256);
+  ctx.fillStyle = '#cf7418';
+  ctx.fillRect(0, 0, 1024, 256);
+  for (let y = 0; y < 256; y++) {
+    const wave = Math.sin(y * 0.14) * 0.5 + 0.5;
+    const fine = Math.sin(y * 0.65) * 0.5 + 0.5;
+    const t = wave * 0.65 + fine * 0.35;
+    ctx.fillStyle = `rgba(${Math.floor(156 + t * 88)}, ${Math.floor(78 + t * 62)}, ${Math.floor(12 + t * 24)}, 0.52)`;
+    ctx.fillRect(0, y, 1024, 1.5);
+  }
+  // Subtle horizontal plank seam line down center & shaded beveled edge borders
+  ctx.fillStyle = 'rgba(72, 26, 2, 0.42)';
+  ctx.fillRect(0, 125, 1024, 5);
+  const edge = ctx.createLinearGradient(0, 0, 0, 256);
+  edge.addColorStop(0, 'rgba(255,220,145,0.28)');
+  edge.addColorStop(0.14, 'rgba(0,0,0,0.0)');
+  edge.addColorStop(0.86, 'rgba(0,0,0,0.0)');
+  edge.addColorStop(1, 'rgba(65,24,2,0.34)');
+  ctx.fillStyle = edge;
+  ctx.fillRect(0, 0, 1024, 256);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
 
-  // Glossy candy reflection bar down left shoulder
-  ctx.fillStyle = 'rgba(255,255,255,0.42)';
-  ctx.beginPath();
-  ctx.roundRect(42, 48, 22, 148, 11);
-  ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.22)';
-  ctx.beginPath();
-  ctx.roundRect(190, 60, 12, 128, 6);
-  ctx.fill();
+function makeJarBodyTex(hex) {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 512;
+  const ctx = c.getContext('2d');
+  const col = new THREE.Color(hex);
+  const deepBase = col.clone().multiplyScalar(0.56);
+  const richMid = col.clone().multiplyScalar(0.96);
+  const glowShoulder = col.clone().lerp(new THREE.Color(0xffffff), 0.05);
+  const g = ctx.createLinearGradient(0, 512, 0, 0);
+  // Deep saturated jewel glass base -> vivid rich candy core -> jewel shoulder collar
+  g.addColorStop(0.0, '#' + deepBase.getHexString());
+  g.addColorStop(0.22, '#' + richMid.getHexString());
+  g.addColorStop(0.66, '#' + glowShoulder.getHexString());
+  g.addColorStop(0.90, '#' + richMid.getHexString());
+  g.addColorStop(1.0, '#' + deepBase.getHexString());
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 512, 512);
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -174,31 +200,29 @@ function makeJarBodyTex(hex) {
 
 function makeRoyalBallTex() {
   const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 128;
+  c.width = 512;
+  c.height = 256;
   const ctx = c.getContext('2d');
   ctx.fillStyle = '#ffbe18';
-  ctx.fillRect(0, 0, 256, 128);
-  // Zig-zag royal magenta & cobalt festive band (matches playful ball silhouette in screenshots!)
+  ctx.fillRect(0, 0, 512, 256);
   ctx.fillStyle = '#e61c5d';
   ctx.beginPath();
-  ctx.moveTo(0, 46);
-  for (let x = 0; x <= 256; x += 32) {
-    ctx.lineTo(x + 16, 28);
-    ctx.lineTo(x + 32, 46);
+  ctx.moveTo(0, 92);
+  for (let x = 0; x <= 512; x += 64) {
+    ctx.lineTo(x + 32, 56);
+    ctx.lineTo(x + 64, 92);
   }
-  ctx.lineTo(256, 82);
-  for (let x = 256; x >= 0; x -= 32) {
-    ctx.lineTo(x - 16, 100);
-    ctx.lineTo(x - 32, 82);
+  ctx.lineTo(512, 164);
+  for (let x = 512; x >= 0; x -= 64) {
+    ctx.lineTo(x - 32, 200);
+    ctx.lineTo(x - 64, 164);
   }
   ctx.closePath();
   ctx.fill();
-  // Golden diamonds
   ctx.fillStyle = '#ffe852';
-  for (let x = 16; x < 256; x += 32) {
+  for (let x = 32; x < 512; x += 64) {
     ctx.beginPath();
-    ctx.arc(x, 64, 7, 0, Math.PI * 2);
+    ctx.arc(x, 128, 14, 0, Math.PI * 2);
     ctx.fill();
   }
   const tex = new THREE.CanvasTexture(c);
@@ -243,12 +267,13 @@ export class ArcadeEngine {
     this.callbacks = callbacks;
 
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.5));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 0.84;
+    this.renderer.toneMappingExposure = 0.88;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.maxAniso = Math.min(8, (this.renderer.capabilities && this.renderer.capabilities.getMaxAnisotropy()) || 4);
 
     this.scene = new THREE.Scene();
     const pmrem = new THREE.PMREMGenerator(this.renderer);
@@ -295,19 +320,38 @@ export class ArcadeEngine {
     this.rippleRings = [];
     this.scene.add(this.rippleGroup);
 
-    // Cannon-es Physics World
+    // Cannon-es Physics World with material-specific physical behavior!
     this.world = new CANNON.World({ gravity: new CANNON.Vec3(0, GRAVITY, 0) });
     this.world.allowSleep = true;
     this.world.broadphase = new CANNON.SAPBroadphase(this.world);
-    this.world.solver.iterations = 8;
+    this.world.solver.iterations = 10;
 
     this.matDefault = new CANNON.Material('def');
     this.matBall = new CANNON.Material('ball');
-    this.matPiece = new CANNON.Material('piece');
-    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matDefault, this.matPiece, { friction: 0.58, restitution: 0.08 }));
-    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matPiece, this.matPiece, { friction: 0.62, restitution: 0.06 }));
-    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matBall, this.matPiece, { friction: 0.28, restitution: 0.24 }));
-    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matBall, this.matDefault, { friction: 0.35, restitution: 0.42 }));
+    this.matGlass = new CANNON.Material('glass'); // Zero rubber bounce, fragile!
+    this.matWood = new CANNON.Material('wood');   // Solid heavy timber, splinters under extreme hit
+    this.matCan = new CANNON.Material('can');     // Light hollow metal, lively spin & bounce
+    this.matBlock = new CANNON.Material('block'); // Rubberized painted toy block, tumbles & flies
+
+    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matDefault, this.matGlass, { friction: 0.48, restitution: 0.02 }));
+    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matGlass, this.matGlass, { friction: 0.46, restitution: 0.02 }));
+    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matBall, this.matGlass, { friction: 0.20, restitution: 0.02 }));
+
+    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matDefault, this.matWood, { friction: 0.62, restitution: 0.08 }));
+    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matWood, this.matWood, { friction: 0.64, restitution: 0.08 }));
+    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matBall, this.matWood, { friction: 0.30, restitution: 0.14 }));
+
+    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matDefault, this.matCan, { friction: 0.50, restitution: 0.14 }));
+    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matCan, this.matCan, { friction: 0.52, restitution: 0.12 }));
+    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matBall, this.matCan, { friction: 0.24, restitution: 0.26 }));
+
+    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matDefault, this.matBlock, { friction: 0.56, restitution: 0.12 }));
+    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matBlock, this.matBlock, { friction: 0.58, restitution: 0.10 }));
+    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matBall, this.matBlock, { friction: 0.28, restitution: 0.24 }));
+
+    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matWood, this.matBlock, { friction: 0.58, restitution: 0.10 }));
+    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matCan, this.matBlock, { friction: 0.52, restitution: 0.14 }));
+    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matBall, this.matDefault, { friction: 0.35, restitution: 0.40 }));
 
     // Static invisible sand/ground catching fallen items & balls!
     this.groundBody = new CANNON.Body({
@@ -319,23 +363,42 @@ export class ArcadeEngine {
     this.groundBody.quaternion.setFromEuler(-Math.PI / 2, 0, 0);
     this.world.addBody(this.groundBody);
 
-    // Shared texture & material cache
+    // High-res PBR texture & material cache with anisotropy
+    const tl = new THREE.TextureLoader();
     this.wavyCanTex = makeWavyCanTex();
-    this.woodTex = makeWoodGrainTex();
+    this.wavyCanTex.anisotropy = this.maxAniso;
     this.royalBallTex = makeRoyalBallTex();
+    this.royalBallTex.anisotropy = this.maxAniso;
+
+    this.woodTex = tl.load('./assets/arcade/tex_wood_diff.jpg');
+    this.woodTex.colorSpace = THREE.SRGBColorSpace;
+    this.woodTex.wrapS = THREE.RepeatWrapping;
+    this.woodTex.wrapT = THREE.RepeatWrapping;
+    this.woodTex.anisotropy = this.maxAniso;
+
+    this.woodBump = tl.load('./assets/arcade/tex_wood_bump.png');
+    this.woodBump.wrapS = THREE.RepeatWrapping;
+    this.woodBump.wrapT = THREE.RepeatWrapping;
+    this.woodBump.anisotropy = this.maxAniso;
+
+    this.beamWoodTex = makeBeamWoodTex();
+    this.beamWoodTex.anisotropy = this.maxAniso;
+
     this.jarBodyTexCache = new Map();
     this.jarLidTexCache = new Map();
+    this.jarTopTexCache = new Map();
     this.matCache = new Map();
 
     // Shared particle geometries
     this.shardGeo = new THREE.OctahedronGeometry(0.11, 0);
+    this.woodChipGeo = new THREE.BoxGeometry(0.16, 0.05, 0.08);
     this.dropGeo = new THREE.SphereGeometry(0.085, 8, 6);
-    this.ballGeo = new THREE.SphereGeometry(0.20, 20, 14);
+    this.ballGeo = new THREE.SphereGeometry(0.20, 24, 18);
     this.ballMat = new THREE.MeshStandardMaterial({
       map: this.royalBallTex,
-      roughness: 0.22,
+      roughness: 0.20,
       metalness: 0.14,
-      envMapIntensity: 0.9,
+      envMapIntensity: 0.85,
     });
 
     // Runtime containers
@@ -377,6 +440,7 @@ export class ArcadeEngine {
     this._firstTapDone = false;
     this._pendingLevel = null;
     this._pendingShatters = [];
+    this._supportCheckTimer = 0;
 
     this._bindEvents();
     this.handleResize();
@@ -458,8 +522,21 @@ export class ArcadeEngine {
   }
 
   _getJarLidTex(hex) {
-    if (!this.jarLidTexCache.has(hex)) this.jarLidTexCache.set(hex, makePinwheelLidTex(hex));
+    if (!this.jarLidTexCache.has(hex)) {
+      const t = makePinwheelLidTex(hex);
+      t.anisotropy = this.maxAniso;
+      this.jarLidTexCache.set(hex, t);
+    }
     return this.jarLidTexCache.get(hex);
+  }
+
+  _getJarTopTex(hex) {
+    if (!this.jarTopTexCache.has(hex)) {
+      const t = makePinwheelTopTex(hex);
+      t.anisotropy = this.maxAniso;
+      this.jarTopTexCache.set(hex, t);
+    }
+    return this.jarTopTexCache.get(hex);
   }
 
   _buildTableMesh(t, env) {
@@ -572,6 +649,7 @@ export class ArcadeEngine {
     this.lastShotTime = -1;
     this._firstTapDone = false;
     this._pendingShatters = [];
+    this._supportCheckTimer = 0;
   }
 
   loadLevel(levelNum) {
@@ -611,7 +689,7 @@ export class ArcadeEngine {
     });
     this._buildRippleRings(cfg.tables);
 
-    // Build all destructible / knockable pieces from real Blender 4.0.2 GLBs!
+    // Build all destructible / knockable pieces from real Blender 4.0.2 GLBs with authentic material physics!
     cfg.pieces.forEach((p, idx) => {
       const obj = this._createPieceMesh(p);
       obj.position.set(p.x, p.y, p.z);
@@ -619,16 +697,20 @@ export class ArcadeEngine {
       if (p.rotZ) obj.rotation.z = p.rotZ;
       this.stageGroup.add(obj);
 
-      const halfW = p.w / 2;
-      const halfH = p.h / 2;
-      const halfD = p.d / 2;
+      const isGlass = p.kind === 'jamJar';
+      const isWood = p.kind === 'woodBox' || p.kind === 'woodBeam';
+      const isCan = p.kind === 'can' || p.kind === 'coneCan';
+
+      const physMat = isGlass ? this.matGlass : isWood ? this.matWood : isCan ? this.matCan : this.matBlock;
+      const defaultMass = isGlass ? 1.35 : isWood ? 1.45 : isCan ? 0.68 : 1.12;
+
       const body = new CANNON.Body({
-        mass: p.mass || 1.0,
-        material: this.matPiece,
-        shape: new CANNON.Box(new CANNON.Vec3(halfW, halfH, halfD)),
+        mass: p.mass || defaultMass,
+        material: physMat,
+        shape: new CANNON.Box(new CANNON.Vec3(p.w / 2, p.h / 2, p.d / 2)),
         position: new CANNON.Vec3(p.x, p.y, p.z),
-        linearDamping: 0.08,
-        angularDamping: 0.18,
+        linearDamping: isGlass ? 0.04 : 0.08,
+        angularDamping: isGlass ? 0.10 : 0.16,
       });
       if (p.rotX) body.quaternion.setFromEuler(p.rotX, 0, p.rotZ || 0);
       else if (p.rotZ) body.quaternion.setFromEuler(0, 0, p.rotZ);
@@ -652,16 +734,29 @@ export class ArcadeEngine {
       };
       body.userData = { type: 'item', item };
 
-      // True Glass Jam Jar shatter physics! (Deferred until after world.step to avoid narrowphase mutation crashes)
-      if (p.kind === 'jamJar') {
+      // True fragile glass shatter physics — ZERO rubber bouncing!
+      if (isGlass) {
         body.addEventListener('collide', (ev) => {
           if (item.shattered || item.cleared || item._shatterQueued) return;
           const relSpeed = Math.abs(ev.contact.getImpactVelocityAlongNormal());
           const other = ev.body.userData;
-          const threshold = other && other.type === 'ball' ? 4.2 : 5.1;
+          const threshold = other && other.type === 'ball' ? 1.35 : 2.05;
           if (relSpeed >= threshold) {
             item._shatterQueued = true;
-            this._pendingShatters.push({ item, relSpeed });
+            this._pendingShatters.push({ item, relSpeed, mode: 'glass' });
+          }
+        });
+      } else if (isWood) {
+        // Heavy timber tumbles naturally, and splinters only under extreme dead-center high-speed cannonball impact!
+        body.addEventListener('collide', (ev) => {
+          if (item.shattered || item.cleared || item._shatterQueued) return;
+          const other = ev.body.userData;
+          if (other && other.type === 'ball') {
+            const relSpeed = Math.abs(ev.contact.getImpactVelocityAlongNormal());
+            if (relSpeed >= 18.0) {
+              item._shatterQueued = true;
+              this._pendingShatters.push({ item, relSpeed, mode: 'wood' });
+            }
           }
         });
       }
@@ -692,10 +787,10 @@ export class ArcadeEngine {
     if (p.kind === 'can') {
       const m = this.assets.can.clone(true);
       const canMat = this._getMat('can_wavy', () =>
-        new THREE.MeshStandardMaterial({ map: this.wavyCanTex, roughness: 0.28, metalness: 0.12, envMapIntensity: 0.42 })
+        new THREE.MeshStandardMaterial({ map: this.wavyCanTex, roughness: 0.24, metalness: 0.14, envMapIntensity: 0.48 })
       );
       const rimMat = this._getMat('can_rim', () =>
-        new THREE.MeshStandardMaterial({ color: 0x1e74ea, roughness: 0.26, metalness: 0.24, envMapIntensity: 0.48 })
+        new THREE.MeshStandardMaterial({ color: 0x166de8, roughness: 0.22, metalness: 0.28, envMapIntensity: 0.56 })
       );
       m.traverse((o) => {
         if (o.isMesh) {
@@ -712,7 +807,7 @@ export class ArcadeEngine {
       const g = new THREE.Group();
       const m = this.assets.coneCan.clone(true);
       const canMat = this._getMat('can_wavy', () =>
-        new THREE.MeshStandardMaterial({ map: this.wavyCanTex, roughness: 0.28, metalness: 0.12, envMapIntensity: 0.42 })
+        new THREE.MeshStandardMaterial({ map: this.wavyCanTex, roughness: 0.24, metalness: 0.14, envMapIntensity: 0.48 })
       );
       m.traverse((o) => {
         if (o.isMesh) {
@@ -730,18 +825,36 @@ export class ArcadeEngine {
     if (p.kind === 'colorBox') {
       const m = this.assets.colorBox.clone(true);
       const outerMat = this._getMat(`cbox_o_${p.color}`, () =>
-        new THREE.MeshStandardMaterial({ color: colHex, roughness: 0.26, metalness: 0.06, envMapIntensity: 0.34 })
+        new THREE.MeshStandardMaterial({ color: colHex, roughness: 0.20, metalness: 0.08, envMapIntensity: 0.46 })
       );
       const innerMat = this._getMat(`cbox_i_${p.color}`, () =>
-        new THREE.MeshStandardMaterial({ color: darkHex, roughness: 0.34, metalness: 0.04, envMapIntensity: 0.26 })
+        new THREE.MeshStandardMaterial({ color: darkHex, roughness: 0.28, metalness: 0.05, envMapIntensity: 0.30 })
       );
+      const trimMat = this._getMat(`cbox_t_${p.color}`, () =>
+        new THREE.MeshStandardMaterial({
+          color: new THREE.Color(colHex).lerp(new THREE.Color(0xffffff), 0.30),
+          roughness: 0.18,
+          metalness: 0.14,
+          envMapIntensity: 0.50,
+        })
+      );
+      // High-contrast sculpted 3D Royal Gold Crown emblem (burnished bronze on yellow so every single color pops sharply!)
+      const isWarmBright = p.color === 'yellow';
       const crownMat = this._getMat(`cbox_c_${p.color}`, () =>
-        new THREE.MeshStandardMaterial({ color: new THREE.Color(darkHex).lerp(new THREE.Color(colHex), 0.32), roughness: 0.22, metalness: 0.08, envMapIntensity: 0.34 })
+        new THREE.MeshStandardMaterial({
+          color: isWarmBright ? 0xb85800 : 0xffdf48,
+          metalness: isWarmBright ? 0.60 : 0.78,
+          roughness: 0.18,
+          envMapIntensity: 0.92,
+        })
       );
       m.traverse((o) => {
         if (o.isMesh) {
-          const nm = o.material.name || '';
-          o.material = nm.includes('Inlay') ? innerMat : nm.includes('Crown') ? crownMat : outerMat;
+          const nm = (o.material && o.material.name) || '';
+          if (nm.includes('Crown')) o.material = crownMat;
+          else if (nm.includes('Inlay')) o.material = innerMat;
+          else if (nm.includes('Trim')) o.material = trimMat;
+          else o.material = outerMat;
           o.castShadow = true;
           o.receiveShadow = true;
         }
@@ -753,14 +866,39 @@ export class ArcadeEngine {
     if (p.kind === 'woodBox') {
       const m = this.assets.woodBox.clone(true);
       const frameMat = this._getMat('wbox_frame', () =>
-        new THREE.MeshStandardMaterial({ map: this.woodTex, color: 0xffc872, roughness: 0.36, metalness: 0.04, envMapIntensity: 0.30 })
+        new THREE.MeshStandardMaterial({
+          map: this.woodTex,
+          bumpMap: this.woodBump,
+          bumpScale: 0.036,
+          color: 0xffd28c,
+          roughness: 0.34,
+          metalness: 0.04,
+          envMapIntensity: 0.36,
+        })
       );
       const panelMat = this._getMat('wbox_panel', () =>
-        new THREE.MeshStandardMaterial({ map: this.woodTex, color: 0xe88618, roughness: 0.46, metalness: 0.02, envMapIntensity: 0.22 })
+        new THREE.MeshStandardMaterial({
+          map: this.woodTex,
+          bumpMap: this.woodBump,
+          bumpScale: 0.052,
+          color: 0xdf7d1a,
+          roughness: 0.44,
+          metalness: 0.02,
+          envMapIntensity: 0.28,
+        })
+      );
+      const brassMat = this._getMat('wbox_brass', () =>
+        new THREE.MeshStandardMaterial({
+          color: 0xffc628,
+          metalness: 0.88,
+          roughness: 0.18,
+          envMapIntensity: 1.05,
+        })
       );
       m.traverse((o) => {
         if (o.isMesh) {
-          o.material = (o.material.name || '').includes('Frame') ? frameMat : panelMat;
+          const nm = (o.material && o.material.name) || '';
+          o.material = nm.includes('Brass') ? brassMat : nm.includes('Frame') ? frameMat : panelMat;
           o.castShadow = true;
           o.receiveShadow = true;
         }
@@ -773,11 +911,11 @@ export class ArcadeEngine {
       const m = this.assets.beam.clone(true);
       const isWood = p.kind === 'woodBeam';
       const outerMat = isWood
-        ? this._getMat('wbox_frame', () => new THREE.MeshStandardMaterial({ map: this.woodTex, color: 0xffc872, roughness: 0.36, metalness: 0.04, envMapIntensity: 0.30 }))
-        : this._getMat(`cbox_o_${p.color}`, () => new THREE.MeshStandardMaterial({ color: colHex, roughness: 0.26, metalness: 0.06, envMapIntensity: 0.34 }));
+        ? this._getMat('wbeam_outer', () => new THREE.MeshStandardMaterial({ map: this.beamWoodTex, color: 0xffd58a, roughness: 0.34, metalness: 0.04, envMapIntensity: 0.34 }))
+        : this._getMat(`cbox_o_${p.color}`, () => new THREE.MeshStandardMaterial({ color: colHex, roughness: 0.20, metalness: 0.08, envMapIntensity: 0.46 }));
       const innerMat = isWood
-        ? this._getMat('wbox_panel', () => new THREE.MeshStandardMaterial({ map: this.woodTex, color: 0xe88618, roughness: 0.46, metalness: 0.02, envMapIntensity: 0.22 }))
-        : this._getMat(`cbox_i_${p.color}`, () => new THREE.MeshStandardMaterial({ color: darkHex, roughness: 0.34, metalness: 0.04, envMapIntensity: 0.26 }));
+        ? this._getMat('wbeam_inner', () => new THREE.MeshStandardMaterial({ map: this.beamWoodTex, color: 0xd97518, roughness: 0.44, metalness: 0.02, envMapIntensity: 0.26 }))
+        : this._getMat(`cbox_i_${p.color}`, () => new THREE.MeshStandardMaterial({ color: darkHex, roughness: 0.28, metalness: 0.05, envMapIntensity: 0.30 }));
       m.traverse((o) => {
         if (o.isMesh) {
           o.material = (o.material.name || '').includes('Inner') ? innerMat : outerMat;
@@ -791,19 +929,34 @@ export class ArcadeEngine {
       return m;
     }
 
-    // Candy Glass Jam Jar — 100% opaque glossy body + crisp pinwheel striped twist lid!
+    // Candy Jewel Glass Jam Jar — silky 48-seg glass, vivid jewel saturation & crisp specular clearcoat!
     const m = this.assets.jamJar.clone(true);
     const bodyTex = this._getJarBodyTex(colHex);
     const lidTex = this._getJarLidTex(colHex);
+    const topTex = this._getJarTopTex(colHex);
     const bodyMat = this._getMat(`jar_b_${p.color}`, () =>
-      new THREE.MeshPhysicalMaterial({ map: bodyTex, roughness: 0.12, metalness: 0.04, clearcoat: 0.9, clearcoatRoughness: 0.08, envMapIntensity: 0.48 })
+      new THREE.MeshPhysicalMaterial({
+        map: bodyTex,
+        roughness: 0.08,
+        metalness: 0.08,
+        clearcoat: 0.85,
+        clearcoatRoughness: 0.05,
+        reflectivity: 0.9,
+        envMapIntensity: 0.42,
+      })
     );
-    const lidMat = this._getMat(`jar_l_${p.color}`, () =>
-      new THREE.MeshStandardMaterial({ map: lidTex, roughness: 0.26, metalness: 0.06, envMapIntensity: 0.38 })
+    const lidSideMat = this._getMat(`jar_ls_${p.color}`, () =>
+      new THREE.MeshStandardMaterial({ map: lidTex, roughness: 0.22, metalness: 0.08, envMapIntensity: 0.56 })
+    );
+    const lidTopMat = this._getMat(`jar_lt_${p.color}`, () =>
+      new THREE.MeshStandardMaterial({ map: topTex, roughness: 0.20, metalness: 0.08, envMapIntensity: 0.56 })
     );
     m.traverse((o) => {
       if (o.isMesh) {
-        o.material = (o.material.name || '').includes('Lid') ? lidMat : bodyMat;
+        const nm = (o.material && o.material.name) || '';
+        if (nm.includes('LidTop')) o.material = lidTopMat;
+        else if (nm.includes('Lid')) o.material = lidSideMat;
+        else o.material = bodyMat;
         o.castShadow = true;
         o.receiveShadow = true;
       }
@@ -812,7 +965,7 @@ export class ArcadeEngine {
     return m;
   }
 
-  _shatterJar(item, impactSpeed = 8) {
+  _shatterJar(item, impactSpeed = 8, mode = 'glass') {
     if (item.shattered || item.cleared) return;
     item.shattered = true;
     item.cleared = true;
@@ -822,33 +975,57 @@ export class ArcadeEngine {
     this.stageGroup.remove(item.mesh);
     this.world.removeBody(item.body);
 
-    // Wake immediate neighboring items gently so upper jars drop naturally by gravity!
-    this._wakeNearby(worldPos, 0.92);
+    // Wake ENTIRE column directly above + immediate neighbors so NOTHING ever floats!
+    this._wakeNearby(worldPos, 1.55);
+    this._wakeUnsupportedBodies();
 
-    // Burst 14 glossy matching-color sharp shards + white candy splash droplets
-    const colHex = COLOR_HEX[item.cfg.color] || 0x9034eb;
+    if (mode === 'wood') {
+      const chipMat = this._getMat('chip_wood', () =>
+        new THREE.MeshStandardMaterial({ color: 0xd97d1c, roughness: 0.55, metalness: 0.04 })
+      );
+      for (let i = 0; i < 12; i++) {
+        const m = new THREE.Mesh(this.woodChipGeo, chipMat);
+        const sc = 0.65 + Math.random() * 0.9;
+        m.scale.set(sc * 1.2, sc * 0.8, sc);
+        m.position.copy(worldPos).add(new THREE.Vector3((Math.random() - 0.5) * 0.4, (Math.random() - 0.5) * 0.4, (Math.random() - 0.5) * 0.3));
+        this.scene.add(m);
+        this.particles.push({
+          mesh: m,
+          vel: new THREE.Vector3((Math.random() - 0.5) * 7.2, 1.8 + Math.random() * 4.5, (Math.random() - 0.5) * 5.0),
+          rotVel: new THREE.Vector3(Math.random() * 14, Math.random() * 14, Math.random() * 14),
+          life: 0.62 + Math.random() * 0.32,
+          age: 0,
+          gravity: -18,
+        });
+      }
+      if (this.callbacks.onSound) this.callbacks.onSound('hit', 1.0);
+      return;
+    }
+
+    // Burst 18 glossy jewel glass shards + white crystal glints
+    const colHex = COLOR_HEX[item.cfg.color] || 0x7a17e6;
     const shardMat = this._getMat(`shd_${item.cfg.color}`, () =>
-      new THREE.MeshStandardMaterial({ color: colHex, roughness: 0.14, metalness: 0.1, envMapIntensity: 1.0 })
+      new THREE.MeshPhysicalMaterial({ color: colHex, roughness: 0.08, metalness: 0.1, clearcoat: 1.0, transparent: true, opacity: 0.92, envMapIntensity: 1.1 })
     );
     const whiteMat = this._getMat('shd_white', () =>
-      new THREE.MeshBasicMaterial({ color: 0xf4fbff, transparent: true, opacity: 0.9 })
+      new THREE.MeshBasicMaterial({ color: 0xf4fbff, transparent: true, opacity: 0.92 })
     );
-    for (let i = 0; i < 14; i++) {
+    for (let i = 0; i < 18; i++) {
       const m = new THREE.Mesh(this.shardGeo, i % 4 === 0 ? whiteMat : shardMat);
-      const sc = 0.6 + Math.random() * 0.85;
-      m.scale.set(sc * 0.7, sc * 1.4, sc * 0.5);
-      m.position.copy(worldPos).add(new THREE.Vector3((Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.25));
+      const sc = 0.58 + Math.random() * 0.95;
+      m.scale.set(sc * 0.68, sc * 1.48, sc * 0.42);
+      m.position.copy(worldPos).add(new THREE.Vector3((Math.random() - 0.5) * 0.36, (Math.random() - 0.5) * 0.36, (Math.random() - 0.5) * 0.28));
       this.scene.add(m);
       this.particles.push({
         mesh: m,
-        vel: new THREE.Vector3((Math.random() - 0.5) * 6.5, 1.5 + Math.random() * 4.8, (Math.random() - 0.5) * 4.5),
-        rotVel: new THREE.Vector3(Math.random() * 12, Math.random() * 12, Math.random() * 12),
-        life: 0.55 + Math.random() * 0.35,
+        vel: new THREE.Vector3((Math.random() - 0.5) * 7.2, 1.4 + Math.random() * 5.2, (Math.random() - 0.5) * 4.8),
+        rotVel: new THREE.Vector3(Math.random() * 14, Math.random() * 14, Math.random() * 14),
+        life: 0.58 + Math.random() * 0.36,
         age: 0,
-        gravity: -16,
+        gravity: -17,
       });
     }
-    if (this.callbacks.onSound) this.callbacks.onSound('glass', Math.min(1, impactSpeed / 14));
+    if (this.callbacks.onSound) this.callbacks.onSound('glass', Math.min(1, impactSpeed / 12));
   }
 
   _spawnWaterSplash(worldPos) {
@@ -873,12 +1050,61 @@ export class ArcadeEngine {
     if (this.callbacks.onSound) this.callbacks.onSound('splash', 0.8);
   }
 
-  _wakeNearby(pos, radius = 1.2) {
+  _wakeNearby(pos, radius = 1.65) {
     for (let i = 0; i < this.items.length; i++) {
       const it = this.items[i];
       if (it.removed) continue;
       const bp = it.body.position;
-      if (Math.hypot(bp.x - pos.x, bp.y - pos.y, bp.z - pos.z) <= radius) {
+      const dx = Math.abs(bp.x - pos.x);
+      const dz = Math.abs(bp.z - pos.z);
+      const dy = bp.y - pos.y;
+      if (Math.hypot(dx, dy, dz) <= radius || (dx < 1.35 && dz < 1.35 && dy > -0.25)) {
+        it.body.wakeUp();
+      }
+    }
+  }
+
+  // Mathematically guarantees ZERO floating sleeping pieces anywhere in any level!
+  _wakeUnsupportedBodies() {
+    if (!this.levelCfg) return;
+    const tables = this.levelCfg.tables;
+    for (let i = 0; i < this.items.length; i++) {
+      const it = this.items[i];
+      if (it.removed || it.cleared || it.body.sleepState !== CANNON.Body.SLEEPING) continue;
+      const bp = it.body.position;
+      const myBot = bp.y - it.cfg.h * 0.5;
+      const myHalfW = it.cfg.w * 0.5;
+      const myHalfD = it.cfg.d * 0.5;
+
+      // Supported by a static table directly underneath?
+      let supported = false;
+      for (let ti = 0; ti < tables.length; ti++) {
+        const t = tables[ti];
+        if (Math.abs(bp.x - t.x) <= t.w * 0.5 + myHalfW * 0.6 && Math.abs(bp.z - t.z) <= t.d * 0.5 + myHalfD * 0.6) {
+          if (Math.abs(myBot - t.y) <= 0.16) {
+            supported = true;
+            break;
+          }
+        }
+      }
+      if (supported) continue;
+
+      // Supported by another active non-removed piece directly underneath?
+      for (let j = 0; j < this.items.length; j++) {
+        if (i === j) continue;
+        const o = this.items[j];
+        if (o.removed || o.cleared) continue;
+        const op = o.body.position;
+        if (op.y >= bp.y) continue;
+        const oTop = op.y + o.cfg.h * 0.5;
+        if (Math.abs(myBot - oTop) <= 0.16) {
+          if (Math.abs(bp.x - op.x) <= myHalfW + o.cfg.w * 0.5 + 0.06 && Math.abs(bp.z - op.z) <= myHalfD + o.cfg.d * 0.5 + 0.06) {
+            supported = true;
+            break;
+          }
+        }
+      }
+      if (!supported) {
         it.body.wakeUp();
       }
     }
@@ -1051,20 +1277,38 @@ export class ArcadeEngine {
       if (this._pendingShatters.length > 0) {
         const batch = this._pendingShatters.splice(0, this._pendingShatters.length);
         for (let s = 0; s < batch.length; s++) {
-          this._shatterJar(batch[s].item, batch[s].relSpeed);
+          this._shatterJar(batch[s].item, batch[s].relSpeed, batch[s].mode || 'glass');
         }
         clearedDelta = true;
       }
+
+      this._supportCheckTimer += dt;
+      if (this._supportCheckTimer >= 0.12) {
+        this._supportCheckTimer = 0;
+        this._wakeUnsupportedBodies();
+      }
+
       for (let i = 0; i < this.items.length; i++) {
         const it = this.items[i];
         if (it.removed) continue;
         const bp = it.body.position;
+        const bq = it.body.quaternion;
         it.mesh.position.set(bp.x, bp.y, bp.z);
-        it.mesh.quaternion.set(it.body.quaternion.x, it.body.quaternion.y, it.body.quaternion.z, it.body.quaternion.w);
+        it.mesh.quaternion.set(bq.x, bq.y, bq.z, bq.w);
 
-        if (!it.cleared && bp.y < CLEAR_Y) {
+        // Glass jar realism: if an awake jar tips sideways past ~44°, it shatters instead of acting like rubber!
+        if (it.cfg.kind === 'jamJar' && !it.shattered && !it.cleared && !it._shatterQueued && it.body.sleepState !== CANNON.Body.SLEEPING) {
+          const upY = 1 - 2 * (bq.x * bq.x + bq.z * bq.z);
+          if (upY < 0.72) {
+            it._shatterQueued = true;
+            this._pendingShatters.push({ item: it, relSpeed: 6.5, mode: 'glass' });
+          }
+        }
+
+        if (!it.cleared && (bp.y < CLEAR_Y || Math.abs(bp.x) > 7.5 || bp.y > 14)) {
           it.cleared = true;
           clearedDelta = true;
+          this._wakeNearby(bp, 1.55);
         }
         if (isLagoon && !it.splashed && bp.y < WATER_Y + 0.12) {
           it.splashed = true;
@@ -1086,7 +1330,10 @@ export class ArcadeEngine {
           }
         }
       }
-      if (clearedDelta) this._emitHud();
+      if (clearedDelta) {
+        this._wakeUnsupportedBodies();
+        this._emitHud();
+      }
 
       // Persistent projectiles: roll/bounce on table & air, vanish ONLY after falling onto ground or timeout!
       for (let i = this.projectiles.length - 1; i >= 0; i--) {

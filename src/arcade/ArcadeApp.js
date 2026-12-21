@@ -193,17 +193,15 @@ function renderUnlockArtSVG(itemId) {
     </svg>`;
 }
 
-const LOCK_SVG = `<svg viewBox="0 0 36 36"><rect x="7" y="16" width="22" height="16" rx="4" fill="#ffbe1c" stroke="#7d4000" stroke-width="2.5"/><path d="M12 16v-4a6 6 0 0 1 12 0v4" fill="none" stroke="#ffd859" stroke-width="4.5" stroke-linecap="round"/><circle cx="18" cy="23" r="2.8" fill="#6b3000"/><rect x="16.8" y="24" width="2.4" height="4.5" rx="1" fill="#6b3000"/></svg>`;
+const LOCK_SVG = `<img class="arc-ico-3d lock" src="./assets/arcade/ico_lock_3d.png" alt="Locked" draggable="false"/>`;
 const GEAR_SVG = `<svg viewBox="0 0 24 24"><path d="M19.14 12.94a7.9 7.9 0 0 0 .06-.94 7.9 7.9 0 0 0-.06-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.3 7.3 0 0 0-1.62-.94l-.36-2.54A.5.5 0 0 0 13.9 2h-3.8a.5.5 0 0 0-.49.42l-.36 2.54c-.58.23-1.12.54-1.62.94l-2.39-.96a.5.5 0 0 0-.6.22L2.72 8.48a.5.5 0 0 0 .12.64l2.03 1.58a7.9 7.9 0 0 0-.06.94 7.9 7.9 0 0 0 .06.94l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.13.22.39.3.6.22l2.39-.96c.5.4 1.04.72 1.62.94l.36 2.54c.05.24.25.42.49.42h3.8c.24 0 .44-.18.49-.42l.36-2.54c.58-.23 1.12-.54 1.62-.94l2.39.96c.22.08.47 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58zM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg>`;
-const CROWN_SVG = `<svg viewBox="0 0 64 42"><path d="M8 34 L4 12 L20 22 L32 4 L44 22 L60 12 L56 34 Z" fill="#ffd824" stroke="#5711a6" stroke-width="4" stroke-linejoin="round"/><circle cx="32" cy="24" r="4" fill="#ff2c55"/></svg>`;
-const TINY_CROWN_SVG = `<svg viewBox="0 0 28 20" width="24" height="18"><path d="M4 16 L2 6 L10 11 L14 3 L18 11 L26 6 L24 16 Z" fill="#ffe138" stroke="#8a3800" stroke-width="2" stroke-linejoin="round"/></svg>`;
+const CLOSE_X_HTML = `<img class="arc-ico-3d closex" src="./assets/arcade/ico_close_x_3d.png" alt="Close" draggable="false"/>`;
+const TINY_CROWN_SVG = `<img class="arc-ico-3d crown" src="./assets/arcade/ico_crown_3d.png" alt="Crown" draggable="false"/>`;
 
 function buildLogoHTML() {
   return `
     <div class="arc-logo-wrap">
-      <div class="arc-logo-crown">${CROWN_SVG}</div>
-      <div class="arc-logo-top">EGY</div>
-      <div class="arc-logo-bot">SMASH</div>
+      <img class="arc-logo-3d-img" src="./assets/arcade/logo_egysmash_3d.png" alt="EGYSMASH" draggable="false"/>
     </div>`;
 }
 
@@ -383,7 +381,7 @@ export function mountArcadeApp() {
       <div class="arc-modal-backdrop hidden" id="arc-modal-prelevel">
         <div class="arc-prelevel-card">
           <div class="arc-prelevel-header">
-            <button class="arc-close-x" id="arc-pre-close">✕</button>
+            <button class="arc-close-x" id="arc-pre-close" aria-label="Close">${CLOSE_X_HTML}</button>
             <div class="arc-prelevel-title" id="arc-pre-title">Level 3</div>
           </div>
           <div class="arc-prelevel-body">
@@ -421,7 +419,7 @@ export function mountArcadeApp() {
       <div class="arc-modal-backdrop hidden" id="arc-modal-settings">
         <div class="arc-prelevel-card">
           <div class="arc-prelevel-header">
-            <button class="arc-close-x" id="arc-set-close">✕</button>
+            <button class="arc-close-x" id="arc-set-close" aria-label="Close">${CLOSE_X_HTML}</button>
             <div class="arc-prelevel-title" id="arc-set-title">الإعدادات</div>
           </div>
           <div class="arc-prelevel-body">
