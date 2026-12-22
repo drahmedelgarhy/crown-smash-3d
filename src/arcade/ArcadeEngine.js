@@ -1434,7 +1434,24 @@ export class ArcadeEngine {
     this.renderer.setSize(w, h, false);
   }
 
+  setActive(active) {
+    this.active = Boolean(active);
+    if (!this.active) {
+      if (this.rafId) cancelAnimationFrame(this.rafId);
+      this.rafId = 0;
+      return;
+    }
+    if (!this.rafId) {
+      this.prevTime = performance.now();
+      this.rafId = requestAnimationFrame(this._loop);
+    }
+  }
+
   _loop = (now) => {
+    if (this.active === false) {
+      this.rafId = 0;
+      return;
+    }
     this.rafId = requestAnimationFrame(this._loop);
     const dt = Math.min(0.05, Math.max(0, (now - this.prevTime) / 1000));
     this.prevTime = now;

@@ -3,6 +3,7 @@ import { sound } from './audio/SoundEngine.js';
 import { GameEngine } from './game/GameEngine.js';
 import { CANNON_SKINS, HERO_CATALOG } from './game/AssetFactory.js';
 import { getLevelConfig, getChapterInfo, getCycleUnlock, MAX_LEVEL } from './game/Levels.js';
+import { getArcadeLevel } from './arcade/ArcadeLevels.js';
 import { LANGUAGES, createTranslator } from './i18n/Translations.js';
 import { BALL_CATALOG, LION_OUTFIT_CATALOG, SEASON_TRACK_SCHEMA, LIVE_EVENTS_CONFIG, getBallSpec, getLionOutfitSpec } from './state/SeasonSystem.js';
 import { CityEngine } from './city/CityEngine.js';
@@ -395,7 +396,11 @@ function ensureEngine() {
 // ==================== SCULPTED ROYAL PRE-LEVEL POPUP ====================
 function openPreLevelModal(rawLevelNum, silent = false) {
   const levelNum = Math.max(1, Math.min(MAX_LEVEL, Math.floor(rawLevelNum)));
+  const useOldArena =
+    typeof window !== 'undefined' &&
+    new URLSearchParams(window.location.search).get('oldarena') === '1';
   const cfg = getLevelConfig(levelNum);
+  const arcCfg = useOldArena ? null : getArcadeLevel(levelNum);
   const unlock = cfg.unlock || getCycleUnlock(levelNum);
   const loadout = store.getActiveLoadout();
 
@@ -408,37 +413,55 @@ function openPreLevelModal(rawLevelNum, silent = false) {
 
   document.getElementById('prelevel-title').textContent = `${t('levelLabel')} ${levelNum.toLocaleString()}`;
 
+  const effectiveSuperHard = arcCfg ? arcCfg.difficulty === 'super_hard' : Boolean(cfg.superHard);
+  const effectiveDiff = effectiveSuperHard ? 'superHard' : (arcCfg ? arcCfg.difficulty : cfg.difficulty);
   const preCard = document.getElementById('prelevel-card');
   const multBadge = document.getElementById('prelevel-reward-mult');
   if (preCard) {
-    preCard.classList.toggle('theme-superhard', Boolean(cfg.superHard));
-    preCard.classList.toggle('theme-hard', !cfg.superHard && cfg.difficulty === 'hard');
+    preCard.classList.toggle('theme-superhard', effectiveSuperHard);
+    preCard.classList.toggle('theme-hard', !effectiveSuperHard && effectiveDiff === 'hard');
   }
   if (multBadge) {
-    const isBoss = Boolean(cfg.superHard);
-    const isHard = cfg.difficulty === 'hard';
+    const isBoss = effectiveSuperHard;
+    const isHard = effectiveDiff === 'hard';
     multBadge.classList.toggle('hidden', !isBoss && !isHard);
     multBadge.textContent = isBoss ? 'x5' : 'x3';
   }
 
   const diffBadge = document.getElementById('prelevel-diff-badge');
-  diffBadge.textContent = t(getDiffLabelKey(cfg));
-  diffBadge.className = `prelevel-diff-badge ${cfg.superHard ? 'superHard' : cfg.difficulty || 'normal'}`;
+  diffBadge.textContent = t(getDiffLabelKey({ difficulty: effectiveDiff, superHard: effectiveSuperHard }));
+  diffBadge.className = `prelevel-diff-badge ${effectiveSuperHard ? 'superHard' : effectiveDiff || 'normal'}`;
 
-  document.getElementById('prelevel-world-line').textContent = t(cfg.worldKey);
-  document.getElementById('prelevel-balls-val').textContent = String(cfg.balls + (loadout.bonusBalls || 0));
+  const ARC_ENV_NAMES = {
+    oasis: { ar: 'واحة الجيزة', en: 'Giza Oasis' },
+    lagoon: { ar: 'بحيرة النيل', en: 'Nile Lagoon' },
+    beach: { ar: 'شاطئ الإسكندرية', en: 'Alexandria Beach' },
+    alpine: { ar: 'القلعة الجبلية', en: 'Alpine Citadel' },
+    waterfall: { ar: 'شلالات الكرنك', en: 'Karnak Falls' },
+  };
+  const isArLang = (store.state.lang || 'ar') === 'ar';
+  document.getElementById('prelevel-world-line').textContent = arcCfg && ARC_ENV_NAMES[arcCfg.env]
+    ? (isArLang ? ARC_ENV_NAMES[arcCfg.env].ar : ARC_ENV_NAMES[arcCfg.env].en)
+    : t(cfg.worldKey);
+  document.getElementById('prelevel-balls-val').textContent = String(
+    arcCfg ? arcCfg.balls : cfg.balls + (loadout.bonusBalls || 0)
+  );
 
-  let mandatoryCount = cfg.pieces ? cfg.pieces.length : 4;
-  if (cfg.mode === 'objectives' && Array.isArray(cfg.pieces)) {
-    mandatoryCount = cfg.pieces.filter(
-      (p) => p.isMandatory === true || (p.isMandatory === undefined && (p.kind === 'goldTarget' || p.kind === 'goldBlock' || p.kind === 'scarabTarget'))
-    ).length;
-  } else if (cfg.mode === 'hunt' && Array.isArray(cfg.pieces)) {
-    mandatoryCount = cfg.pieces.filter((p) => p.kind === 'scarabTarget').length;
-  } else if (cfg.mode === 'protect' && Array.isArray(cfg.pieces)) {
-    mandatoryCount = cfg.pieces.filter((p) => p.kind !== 'sacredCat').length;
-  } else if (cfg.mode === 'boss' && cfg.boss && Array.isArray(cfg.boss.weakpoints)) {
-    mandatoryCount = cfg.boss.weakpoints.length;
+  let mandatoryCount = arcCfg
+    ? arcCfg.pieces.filter((p) => !p.isStatic).length
+    : (cfg.pieces ? cfg.pieces.length : 4);
+  if (!arcCfg) {
+    if (cfg.mode === 'objectives' && Array.isArray(cfg.pieces)) {
+      mandatoryCount = cfg.pieces.filter(
+        (p) => p.isMandatory === true || (p.isMandatory === undefined && (p.kind === 'goldTarget' || p.kind === 'goldBlock' || p.kind === 'scarabTarget'))
+      ).length;
+    } else if (cfg.mode === 'hunt' && Array.isArray(cfg.pieces)) {
+      mandatoryCount = cfg.pieces.filter((p) => p.kind === 'scarabTarget').length;
+    } else if (cfg.mode === 'protect' && Array.isArray(cfg.pieces)) {
+      mandatoryCount = cfg.pieces.filter((p) => p.kind !== 'sacredCat').length;
+    } else if (cfg.mode === 'boss' && cfg.boss && Array.isArray(cfg.boss.weakpoints)) {
+      mandatoryCount = cfg.boss.weakpoints.length;
+    }
   }
   document.getElementById('prelevel-pieces-val').textContent = String(mandatoryCount);
 
@@ -467,6 +490,8 @@ function openPreLevelModal(rawLevelNum, silent = false) {
   modalPrelevel.classList.remove('hidden');
 }
 
+let openShopFromArcade = null;
+
 function startLevel(rawLevelNum, startBooster = null) {
   const levelNum = Math.max(1, Math.min(MAX_LEVEL, Math.floor(rawLevelNum)));
   sound.unlock();
@@ -493,6 +518,45 @@ function startLevel(rawLevelNum, startBooster = null) {
   stopFireworks();
 
   activeLevelId = levelNum;
+  prelevelSelectedBooster = null;
+
+  const useOldArena =
+    typeof window !== 'undefined' &&
+    new URLSearchParams(window.location.search).get('oldarena') === '1';
+
+  if (!useOldArena) {
+    if (engine) engine.stop();
+    if (cityEngine) cityEngine.stop();
+    import('./arcade/ArcadeApp.js').then((mod) => {
+      mod.openArcadeLevel(levelNum, {
+        startBooster,
+        showUnlock: true,
+        showCharCard: false,
+        onExitToLobby: () => {
+          sound.configure(store.state.settings);
+          applyLanguage();
+          showScreen('lobby');
+        },
+        onOpenShop: () => {
+          sound.configure(store.state.settings);
+          applyLanguage();
+          showScreen('lobby');
+          if (openShopFromArcade) openShopFromArcade('bundles');
+        },
+        onOpenCity: () => {
+          sound.configure(store.state.settings);
+          applyLanguage();
+          showScreen('city');
+        },
+        onSettingsChanged: () => {
+          sound.configure(store.state.settings);
+          applyLanguage();
+        },
+      });
+    });
+    return;
+  }
+
   const cfg = getLevelConfig(levelNum);
   gameBgImg.src = cfg.bg;
   if (movingStagePill) {
@@ -3658,6 +3722,10 @@ function bindUIEvents() {
     }
     if (panels[tabName]) panels[tabName].classList.remove('hidden');
   }
+  openShopFromArcade = (sub = 'bundles') => {
+    shopSubTab = sub;
+    openTab('shop');
+  };
 
   document.querySelectorAll('.nav-tab').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -4283,10 +4351,6 @@ function boot() {
     const params = new URLSearchParams(window.location.search);
     if (params.get('benchmark') === '1') {
       import('./benchmark/VisualBenchmark.js').then((mod) => mod.mountVisualBenchmark());
-      return;
-    }
-    if (params.get('classic') !== '1') {
-      import('./arcade/ArcadeApp.js').then((mod) => mod.mountArcadeApp());
       return;
     }
   }

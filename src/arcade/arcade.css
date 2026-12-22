@@ -421,7 +421,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  margin-bottom: 34px;
+  margin-bottom: 10px;
 }
 
 .arc-coin-glow {
@@ -823,3 +823,269 @@
 .arc-mini-btn.alt {
   background: linear-gradient(180deg, #9845ff 0%, #5c19ba 100%);
 }
+
+.arc-hud.hidden {
+  display: none;
+}
+
+.arc-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.arc-card-ico {
+  width: 50px;
+  height: 50px;
+  flex: 0 0 50px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #e8f5ff 0%, #cde8ff 100%);
+  border: 2px solid #96c8f2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+}
+
+.arc-card-ico img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.arc-pill-btn {
+  border: 2px solid #ffd84f;
+  border-radius: 16px;
+  padding: 6px 12px;
+  background: linear-gradient(180deg, #4be840 0%, #19a314 100%);
+  box-shadow: 0 3px 0 #0e630d;
+  color: #ffffff;
+  font-family: 'Baloo Bhaijaan 2', 'Fredoka', sans-serif;
+  font-weight: 800;
+  font-size: 0.85rem;
+  line-height: 1.1;
+  cursor: pointer;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.arc-pill-btn img {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+}
+
+.arc-pill-btn.blue {
+  background: linear-gradient(180deg, #2b8cf2 0%, #1050b8 100%);
+  box-shadow: 0 3px 0 #082c6e;
+}
+
+.arc-pill-btn.purple {
+  background: linear-gradient(180deg, #a855f7 0%, #6b21a8 100%);
+  box-shadow: 0 3px 0 #3f0e6b;
+}
+
+.arc-pill-btn.gold {
+  background: linear-gradient(180deg, #ffd43b 0%, #e08e00 100%);
+  box-shadow: 0 3px 0 #8a5200;
+  color: #421f00;
+}
+
+.arc-pill-btn.muted,
+.arc-pill-btn:disabled {
+  background: #cbd5e1;
+  border-color: #94a3b8;
+  box-shadow: 0 2px 0 #64748b;
+  color: #475569;
+  cursor: default;
+}
+
+/* ==================== GAMEPLAY LIVE BOOSTER MEDALLIONS ==================== */
+.arc-hud-home-btn {
+  pointer-events: auto;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  border: 2.5px solid #ffd84f;
+  background: linear-gradient(180deg, #e2fbff 0%, #80e1f0 100%);
+  box-shadow: 0 4px 0 rgba(12, 62, 86, 0.56), inset 0 2px 3px rgba(255, 255, 255, 0.72);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.arc-hud-home-btn img {
+  width: 74%;
+  height: 74%;
+  object-fit: contain;
+}
+
+.arc-boost-btn {
+  pointer-events: auto;
+  position: relative;
+  width: 58px;
+  height: 58px;
+  padding: 6px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 3px solid #ffd84a;
+  background: radial-gradient(circle at 35% 24%, #20a3a8 0%, #09525e 72%, #042e3b 100%);
+  box-shadow: 0 5px 0 rgba(4, 28, 36, 0.58), 0 8px 16px rgba(0, 0, 0, 0.28), inset 0 2px 3px rgba(255, 255, 255, 0.38);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.15s ease;
+}
+
+.arc-boost-btn img {
+  width: 88%;
+  height: 88%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.arc-boost-btn.armed {
+  border-color: #ffffff;
+  background: radial-gradient(circle at 35% 24%, #ffe45e 0%, #f59e0b 70%, #b45309 100%);
+  box-shadow: 0 0 20px 6px rgba(255, 224, 90, 0.92), 0 5px 0 #78350f;
+  transform: scale(1.1);
+}
+
+.arc-boost-cnt {
+  position: absolute;
+  bottom: -4px;
+  right: -4px;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 4px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 2px solid #0b4a52;
+  color: #0b395c;
+  font-family: 'Fredoka', 'Baloo Bhaijaan 2', sans-serif;
+  font-size: 0.76rem;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ==================== WIN STARS & LOSE RESCUE ==================== */
+.arc-win-stars {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 8px;
+  margin-top: -4px;
+  margin-bottom: 4px;
+}
+
+.arc-win-stars img {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.35));
+}
+
+.arc-win-stars img.mid {
+  width: 56px;
+  height: 56px;
+  margin-bottom: 6px;
+}
+
+.arc-win-stars img.dim {
+  opacity: 0.28;
+  filter: grayscale(1);
+}
+
+.arc-win-chips {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-bottom: 14px;
+}
+
+.arc-win-chip {
+  direction: ltr;
+  unicode-bidi: isolate;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 11px;
+  border-radius: 16px;
+  background: rgba(6, 56, 62, 0.9);
+  border: 2px solid #ffd84f;
+  color: #fff6c9;
+  font-size: 0.85rem;
+  font-weight: 800;
+}
+
+.arc-win-chip img {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+}
+
+.arc-btn-row {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+}
+
+.arc-level-pill {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 12px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(16, 52, 140, 0.92) 0%, rgba(10, 32, 96, 0.95) 100%);
+  border: 2px solid #ffd84f;
+  color: #fff6c9;
+  font-family: 'Baloo Bhaijaan 2', 'Fredoka', sans-serif;
+  font-weight: 800;
+  font-size: 0.88rem;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.28);
+  margin-top: 6px;
+}
+
+.arc-toast {
+  position: absolute;
+  left: 50%;
+  top: 84px;
+  transform: translateX(-50%);
+  z-index: 60;
+  padding: 8px 16px;
+  border-radius: 16px;
+  background: rgba(8, 38, 66, 0.94);
+  border: 2px solid #ffd84f;
+  color: #fff6d1;
+  font-family: 'Baloo Bhaijaan 2', 'Fredoka', sans-serif;
+  font-weight: 800;
+  font-size: 0.92rem;
+  white-space: nowrap;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.arc-toast.show {
+  opacity: 1;
+}
+
