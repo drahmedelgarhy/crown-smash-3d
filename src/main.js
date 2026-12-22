@@ -4303,9 +4303,13 @@ function boot() {
       loadingBarFill.style.width = '100%';
       clearInterval(timer);
       setTimeout(() => {
-        showScreen('lobby');
-        if (!store.state.welcomeClaimed) {
-          modalWelcome.classList.remove('hidden');
+        if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('open') === 'city') {
+          showScreen('city');
+        } else {
+          showScreen('lobby');
+          if (!store.state.welcomeClaimed) {
+            modalWelcome.classList.remove('hidden');
+          }
         }
       }, 180);
     } else {

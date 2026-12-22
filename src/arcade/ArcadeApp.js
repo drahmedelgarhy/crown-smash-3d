@@ -4,8 +4,13 @@
 // -> Oasis / Freshwater Lagoon / Alexandria Beach progression (12 handcrafted levels + cycle!)
 
 import './arcade.css';
+import './arcade-meta.css';
 import { ArcadeEngine } from './ArcadeEngine.js';
 import { ARCADE_CHARACTER_CARDS, ARCADE_UNLOCK_META, MAX_ARCADE_LEVEL, TOTAL_ARCADE_LEVELS, getArcadeLevel } from './ArcadeLevels.js';
+import { ArcadeMetaUI, formatNum } from './ArcadeMetaUI.js';
+import { store } from '../state/Store.js';
+import { BALL_CATALOG } from '../state/SeasonSystem.js';
+import { CANNON_SKINS } from '../game/AssetFactory.js';
 
 const SAVE_KEY = 'egysmash_arcade_v1';
 
@@ -335,10 +340,30 @@ export function mountArcadeApp() {
   if (legacy) legacy.style.display = 'none';
 
   const save = loadSave();
+  // Safe one-time migration from legacy arcade save into unified GameStore (zero data loss!)
+  if (!save.migratedToStoreV1) {
+    if ((save.level || 1) > (store.state.currentLevel || 1)) {
+      store.state.currentLevel = save.level;
+    }
+    if ((save.coins || 0) > 0) {
+      store.state.coins = (store.state.coins || 0) + save.coins;
+    }
+    if (save.lang === 'ar' || save.lang === 'en') {
+      store.state.lang = save.lang;
+    }
+    store.save();
+    save.migratedToStoreV1 = true;
+    writeSave(save);
+  } else {
+    save.lang = store.state.lang || save.lang || 'ar';
+  }
+
   const sfx = new ArcadeSFX();
   sfx.enabled = save.sound !== false;
   let fwHandle = { active: false };
-  let currentLevel = Math.max(1, save.level || 1);
+  let currentLevel = Math.max(1, store.state.currentLevel || save.level || 1);
+  let activeRunId = `arc_${currentLevel}_${Date.now()}`;
+  let armedBoosterUI = null;
 
   const root = document.createElement('div');
   root.id = 'egysmash-arcade-root';
@@ -347,22 +372,39 @@ export function mountArcadeApp() {
       <img class="arc-bg-img" id="arc-bg-img" src="${BG_MAP.oasis}" alt="BG"/>
       <canvas id="arc-canvas"></canvas>
 
-      <!-- Minimalist Gameplay HUD -->
-      <div class="arc-hud">
+      <!-- Clean Gameplay HUD w/ Home Button & 4 Live Physics Booster Medallions -->
+      <div class="arc-hud" id="arc-hud">
         <div class="arc-hud-top">
-          <div class="arc-balls-box">
-            <div class="arc-balls-label" id="arc-balls-lbl">Balls</div>
-            <div class="arc-balls-well"><div class="arc-balls-num" id="arc-balls-num">30</div></div>
+          <div style="display:flex;align-items:flex-start;gap:8px;">
+            <button class="arc-hud-home-btn" id="arc-hud-home-btn" type="button" aria-label="Home">
+              <img src="./assets/icons/nav_home.png" alt="Home" draggable="false"/>
+            </button>
+            <div class="arc-balls-box">
+              <div class="arc-balls-label" id="arc-balls-lbl">Balls</div>
+              <div class="arc-balls-well"><div class="arc-balls-num" id="arc-balls-num">30</div></div>
+            </div>
           </div>
           <button class="arc-gear-btn" id="arc-gear-btn" aria-label="Settings">${GEAR_HTML}</button>
         </div>
         <div class="arc-boosters-corner left">
-          <div class="arc-lock-medallion">${LOCK_SVG}</div>
-          <div class="arc-lock-medallion">${LOCK_SVG}</div>
+          <button class="arc-boost-btn" data-boost="mega" type="button" aria-label="Mega Ball">
+            <img src="./assets/icons/ico_mega.png" alt="Mega" draggable="false"/>
+            <span class="arc-boost-cnt" id="arc-bcnt-mega">0</span>
+          </button>
+          <button class="arc-boost-btn" data-boost="rocket" type="button" aria-label="Rocket Blast">
+            <img src="./assets/icons/ico_rocket.png" alt="Rocket" draggable="false"/>
+            <span class="arc-boost-cnt" id="arc-bcnt-rocket">0</span>
+          </button>
         </div>
         <div class="arc-boosters-corner right">
-          <div class="arc-lock-medallion">${LOCK_SVG}</div>
-          <div class="arc-lock-medallion">${LOCK_SVG}</div>
+          <button class="arc-boost-btn" data-boost="infinity" type="button" aria-label="Triple Shot">
+            <img src="./assets/icons/ico_triple.png" alt="Triple" draggable="false"/>
+            <span class="arc-boost-cnt" id="arc-bcnt-infinity">0</span>
+          </button>
+          <button class="arc-boost-btn" data-boost="star" type="button" aria-label="Star Orb">
+            <img src="./assets/icons/ico_star.png" alt="Star" draggable="false"/>
+            <span class="arc-boost-cnt" id="arc-bcnt-star">0</span>
+          </button>
         </div>
       </div>
 
@@ -378,15 +420,21 @@ export function mountArcadeApp() {
         ${buildLogoHTML()}
       </div>
 
-      <!-- Well Done! Fireworks Victory Modal -->
+      <!-- Well Done! Fireworks Victory Modal w/ 3 Stars + Real Rewards -->
       <div class="arc-modal-backdrop hidden" id="arc-modal-win">
         <canvas class="arc-fireworks-canvas" id="arc-fw-canvas"></canvas>
         <div class="arc-well-done-title" id="arc-win-title">Well Done!</div>
+        <div class="arc-win-stars" id="arc-win-stars">
+          <img src="./assets/icons/ico_star.png" alt="" draggable="false"/>
+          <img class="mid" src="./assets/icons/ico_star.png" alt="" draggable="false"/>
+          <img src="./assets/icons/ico_star.png" alt="" draggable="false"/>
+        </div>
         <div class="arc-coin-showcase">
           <div class="arc-coin-glow"></div>
           <img src="./assets/icons/ico_gold_stack.png" alt="Coins"/>
-          <div class="arc-coin-amt">10</div>
+          <div class="arc-coin-amt" id="arc-win-coins">10</div>
         </div>
+        <div class="arc-win-chips" id="arc-win-chips"></div>
         <div class="arc-progress-card">
           <div class="arc-progress-title" id="arc-prog-title">Complete levels to unlock new item!</div>
           <div class="arc-progress-track-wrap">
@@ -397,10 +445,13 @@ export function mountArcadeApp() {
             <div class="arc-crown-badge" id="arc-crown-badge">${TINY_CROWN_SVG}</div>
           </div>
         </div>
-        <button class="arc-green-btn" id="arc-win-continue">Continue</button>
+        <div class="arc-btn-row">
+          <button class="arc-green-btn" id="arc-win-continue">Continue</button>
+          <button class="arc-pill-btn blue" id="arc-win-home" type="button" style="padding:10px 18px;font-size:1rem;">الرئيسية</button>
+        </div>
       </div>
 
-      <!-- Lose / Out of Balls Modal -->
+      <!-- Lose / Out of Balls Modal w/ +5 Balls Rescue -->
       <div class="arc-modal-backdrop hidden" id="arc-modal-lose">
         <div class="arc-prelevel-card">
           <div class="arc-prelevel-header">
@@ -409,8 +460,15 @@ export function mountArcadeApp() {
           <div class="arc-prelevel-body">
             <div class="arc-prelevel-sub" id="arc-lose-sub">حاول مرة أخرى وأسقط كل القطع!</div>
           </div>
-          <div class="arc-prelevel-cta">
-            <button class="arc-green-btn" id="arc-retry-btn">إعادة</button>
+          <div class="arc-prelevel-cta" style="flex-direction:column;gap:8px;align-items:center;">
+            <button class="arc-pill-btn gold" id="arc-rescue-btn" type="button" style="font-size:1.05rem;padding:10px 22px;">
+              <img src="./assets/icons/ico_coin.png" alt="Gold" draggable="false"/>
+              <span id="arc-rescue-lbl">+5 كرات (150 ذهب)</span>
+            </button>
+            <div class="arc-btn-row">
+              <button class="arc-green-btn" id="arc-retry-btn" style="min-width:128px;padding:10px 22px;font-size:1.15rem;">إعادة</button>
+              <button class="arc-pill-btn blue" id="arc-lose-home" type="button" style="padding:10px 18px;font-size:0.95rem;">الرئيسية</button>
+            </div>
           </div>
         </div>
       </div>
@@ -423,8 +481,8 @@ export function mountArcadeApp() {
             <div class="arc-prelevel-title" id="arc-pre-title">Level 3</div>
           </div>
           <div class="arc-prelevel-body">
-            <div class="arc-prelevel-sub" id="arc-pre-sub">Select Boosters:</div>
-            <div class="arc-booster-lock">${LOCK_SVG}</div>
+            <div class="arc-prelevel-sub" id="arc-pre-sub">المعززات المتاحة بالمعركة:</div>
+            <div class="arc-row" style="justify-content:center;gap:8px;" id="arc-pre-boosters"></div>
           </div>
           <div class="arc-prelevel-cta">
             <button class="arc-green-btn" id="arc-pre-play">Play</button>
@@ -453,7 +511,7 @@ export function mountArcadeApp() {
         <div class="arc-tap-continue" id="arc-tap-continue">Tap to Continue</div>
       </div>
 
-      <!-- Settings Mini Modal (with Quick Level 1-12 Jump & Classic Mode switch!) -->
+      <!-- Settings Mini Modal (with Quick Level 1-1,000,000 Jump & Home & Kingdom 3D switch!) -->
       <div class="arc-modal-backdrop hidden" id="arc-modal-settings">
         <div class="arc-prelevel-card">
           <div class="arc-prelevel-header">
@@ -467,7 +525,10 @@ export function mountArcadeApp() {
             </div>
             <div class="arc-setting-row">
               <button class="arc-mini-btn" id="arc-restart-btn">إعادة الدور</button>
-              <button class="arc-mini-btn alt" id="arc-classic-btn">المملكة</button>
+              <button class="arc-mini-btn alt" id="arc-home-btn">الرئيسية</button>
+            </div>
+            <div class="arc-setting-row">
+              <button class="arc-mini-btn alt" id="arc-classic-btn" style="width:100%;">دخول المملكة 3D</button>
             </div>
             <div class="arc-prelevel-sub" style="margin:6px 0 4px;font-size:0.95rem;" id="arc-jump-lbl">الانتقال السريع للدور:</div>
             <div class="arc-settings-grid" id="arc-jump-grid"></div>
@@ -498,6 +559,10 @@ export function mountArcadeApp() {
   const elConfettiCanvas = document.getElementById('arc-confetti-canvas');
   const elWin = document.getElementById('arc-modal-win');
   const elWinTitle = document.getElementById('arc-win-title');
+  const elWinStars = document.getElementById('arc-win-stars');
+  const elWinCoins = document.getElementById('arc-win-coins');
+  const elWinChips = document.getElementById('arc-win-chips');
+  const elWinHome = document.getElementById('arc-win-home');
   const elFwCanvas = document.getElementById('arc-fw-canvas');
   const elProgTitle = document.getElementById('arc-prog-title');
   const elProgFill = document.getElementById('arc-prog-fill');
@@ -507,10 +572,14 @@ export function mountArcadeApp() {
   const elLose = document.getElementById('arc-modal-lose');
   const elLoseTitle = document.getElementById('arc-lose-title');
   const elLoseSub = document.getElementById('arc-lose-sub');
+  const elRescueBtn = document.getElementById('arc-rescue-btn');
+  const elRescueLbl = document.getElementById('arc-rescue-lbl');
+  const elLoseHome = document.getElementById('arc-lose-home');
   const elRetryBtn = document.getElementById('arc-retry-btn');
   const elPre = document.getElementById('arc-modal-prelevel');
   const elPreTitle = document.getElementById('arc-pre-title');
   const elPreSub = document.getElementById('arc-pre-sub');
+  const elPreBoosters = document.getElementById('arc-pre-boosters');
   const elPrePlay = document.getElementById('arc-pre-play');
   const elChar = document.getElementById('arc-char-screen');
   const elCharImg = document.getElementById('arc-char-img');
@@ -524,6 +593,8 @@ export function mountArcadeApp() {
   const elSet = document.getElementById('arc-modal-settings');
   const elSetTitle = document.getElementById('arc-set-title');
   const elSoundBtn = document.getElementById('arc-sound-btn');
+  const elHomeBtn = document.getElementById('arc-home-btn');
+  const elHudHomeBtn = document.getElementById('arc-hud-home-btn');
   const elJumpGrid = document.getElementById('arc-jump-grid');
   const elJumpLbl = document.getElementById('arc-jump-lbl');
   const elJumpInput = document.getElementById('arc-jump-input');
@@ -531,6 +602,87 @@ export function mountArcadeApp() {
   const elSplash = document.getElementById('arc-splash');
 
   function isAr() { return save.lang === 'ar'; }
+
+  function syncBoosterHUD() {
+    ['mega', 'rocket', 'infinity', 'star'].forEach((id) => {
+      const cnt = store.state.boosters?.[id] || 0;
+      const elCnt = document.getElementById(`arc-bcnt-${id}`);
+      if (elCnt) elCnt.textContent = String(cnt);
+      const btn = root.querySelector(`.arc-boost-btn[data-boost="${id}"]`);
+      if (btn) btn.classList.toggle('armed', armedBoosterUI === id);
+    });
+    if (elPreBoosters) {
+      const map = [
+        { id: 'mega', ico: './assets/icons/ico_mega.png' },
+        { id: 'rocket', ico: './assets/icons/ico_rocket.png' },
+        { id: 'infinity', ico: './assets/icons/ico_triple.png' },
+        { id: 'star', ico: './assets/icons/ico_star.png' },
+      ];
+      elPreBoosters.innerHTML = map.map((b) => `
+        <div class="arc-card-ico" style="position:relative;width:54px;height:54px;flex-basis:54px;">
+          <img src="${b.ico}" alt="" draggable="false"/>
+          <span class="arc-boost-cnt">${store.state.boosters?.[b.id] || 0}</span>
+        </div>
+      `).join('');
+    }
+  }
+
+  function applyEquippedLoadout() {
+    const ball = BALL_CATALOG.find((b) => b.id === store.state.equippedBall) || BALL_CATALOG[0];
+    const cannon = CANNON_SKINS.find((c) => c.id === store.state.equippedCannon) || CANNON_SKINS[0];
+    engine.applyLoadout({
+      ballId: ball.id,
+      ballHex: ball.bodyHex,
+      ballAccentHex: ball.accentHex,
+      cannonBodyHex: cannon.id === 'giza' ? 0xd91c28 : cannon.body,
+      cannonCollarHex: cannon.id === 'giza' ? 0x0b6cff : cannon.collar,
+      cannonAccentHex: cannon.accent,
+    });
+  }
+
+  const metaUI = new ArcadeMetaUI(root, {
+    isAr,
+    onSound: (k, v) => sfx.play(k, v),
+    onPlayLevel: (lv) => {
+      const isFirstTutorial = lv === 1 && !(store.state.completedLevels || []).includes(1);
+      if (isFirstTutorial) {
+        launchLevel(1, { showCharCard: false, showUnlock: false });
+      } else {
+        currentLevel = lv;
+        elPreTitle.textContent = isAr() ? `الدور ${formatNum(lv)}` : `Level ${formatNum(lv)}`;
+        syncBoosterHUD();
+        elPre.classList.remove('hidden');
+      }
+    },
+    onOpenSettings: () => {
+      engine.paused = true;
+      applyLang();
+      elSet.classList.remove('hidden');
+    },
+    onLoadoutChanged: () => {
+      syncBoosterHUD();
+      applyEquippedLoadout();
+    },
+    onJumpClassicCity: () => {
+      window.location.href = `${window.location.pathname}?classic=1&open=city`;
+    },
+  });
+
+  const elHud = document.getElementById('arc-hud');
+
+  function showLobby(tab = 'home') {
+    fwHandle.active = false;
+    elHud.classList.add('hidden');
+    elWin.classList.add('hidden');
+    elLose.classList.add('hidden');
+    elPre.classList.add('hidden');
+    elSet.classList.add('hidden');
+    elSpotlight.classList.add('hidden');
+    elUnlock.classList.add('hidden');
+    engine.paused = true;
+    engine.armBooster(null);
+    metaUI.showShell(tab);
+  }
 
   function applyLang() {
     root.dir = isAr() ? 'rtl' : 'ltr';
@@ -541,10 +693,13 @@ export function mountArcadeApp() {
       : 'Well Done!';
     elProgTitle.textContent = isAr() ? 'أكمل الأدوار لفتح عنصر جديد!' : 'Complete levels to unlock new item!';
     elWinCont.textContent = isAr() ? 'متابعة' : 'Continue';
+    elWinHome.textContent = isAr() ? 'الرئيسية' : 'Home';
     elLoseTitle.textContent = isAr() ? 'انتهت الكرات!' : 'Out of Balls!';
-    elLoseSub.textContent = isAr() ? 'حاول مرة أخرى وأسقط كل القطع!' : 'Try again and clear every piece!';
+    elLoseSub.textContent = isAr() ? 'احصل على 5 كرات إضافية أو أعد المحاولة!' : 'Get 5 extra balls or retry!';
+    elRescueLbl.textContent = isAr() ? '+5 كرات (150 ذهب)' : '+5 Balls (150 Gold)';
     elRetryBtn.textContent = isAr() ? 'إعادة' : 'Retry';
-    elPreSub.textContent = isAr() ? 'اختر المساعدات:' : 'Select Boosters:';
+    elLoseHome.textContent = isAr() ? 'الرئيسية' : 'Home';
+    elPreSub.textContent = isAr() ? 'المعززات المتاحة بالمعركة:' : 'Available Battle Boosters:';
     elPrePlay.textContent = isAr() ? 'العب' : 'Play';
     elUnlockHead.innerHTML = isAr() ? 'تم فتح<br/>عنصر جديد!' : 'New Item<br/>Unlocked!';
     elTapCont.textContent = isAr() ? 'اضغط للمتابعة' : 'Tap to Continue';
@@ -553,8 +708,11 @@ export function mountArcadeApp() {
     elJumpGo.textContent = isAr() ? 'انطلق' : 'Go';
     elSoundBtn.textContent = sfx.enabled ? (isAr() ? 'الصوت' : 'Sound') : (isAr() ? 'صامت' : 'Muted');
     document.getElementById('arc-restart-btn').textContent = isAr() ? 'إعادة الدور' : 'Restart';
-    document.getElementById('arc-classic-btn').textContent = isAr() ? 'المملكة' : 'Kingdom';
+    elHomeBtn.textContent = isAr() ? 'الرئيسية' : 'Home';
+    document.getElementById('arc-classic-btn').textContent = isAr() ? 'دخول المملكة 3D' : 'Enter 3D Kingdom';
     renderJumpGrid();
+    syncBoosterHUD();
+    metaUI.refreshTopBar(getArcadeLevel(currentLevel));
   }
 
   function renderJumpGrid() {
@@ -565,6 +723,7 @@ export function mountArcadeApp() {
       b.textContent = String(lv);
       b.onclick = () => {
         elSet.classList.add('hidden');
+        metaUI.hideShell();
         engine.paused = false;
         launchLevel(lv, { showCharCard: Boolean(ARCADE_CHARACTER_CARDS[lv]), showUnlock: true });
       };
@@ -579,18 +738,33 @@ export function mountArcadeApp() {
     if (splashDismissed || !engineReady || !minSplashDone) return;
     splashDismissed = true;
     elSplash.classList.add('hidden');
-    const cfg = getArcadeLevel(currentLevel);
-    if (cfg.tutorial) {
-      elSpotlight.classList.remove('hidden');
-    } else if (cfg.unlockItem && !save.seenUnlocks?.includes(cfg.unlockItem)) {
-      launchLevel(currentLevel, { showCharCard: false, showUnlock: true });
-    }
+    showLobby('home');
   };
+
+  function renderWinModal(cfg, { stars = 3, totalEarned = 80, diamondsEarned = 3, seasonXpEarned = 75 } = {}) {
+    elWinStars.querySelectorAll('img').forEach((im, idx) => {
+      im.classList.toggle('dim', idx >= stars);
+    });
+    elWinCoins.textContent = String(totalEarned);
+    elWinChips.innerHTML = `
+      ${diamondsEarned > 0 ? `<span class="arc-win-chip"><img src="./assets/icons/icon_diamond.png" alt="" draggable="false"/>+${diamondsEarned}</span>` : ''}
+      ${seasonXpEarned > 0 ? `<span class="arc-win-chip"><img src="./assets/icons/ico_eye_horus.png" alt="" draggable="false"/>+${seasonXpEarned} XP</span>` : ''}
+    `;
+    const step = cfg.progressStep || 1;
+    elProgFill.style.width = `${Math.round((step / 3) * 100)}%`;
+    elProgLbl.textContent = `${step}/3`;
+    elCrownBadge.classList.toggle('glow', step >= 3);
+    elWin.classList.remove('hidden');
+    fwHandle = { active: true };
+    startFireworks(elFwCanvas, fwHandle);
+  }
 
   const engine = new ArcadeEngine(document.getElementById('arc-canvas'), {
     onReady: () => {
       engineReady = true;
       engine.loadLevel(currentLevel);
+      engine.paused = true;
+      applyEquippedLoadout();
       tryHideSplash();
     },
     onHudUpdate: ({ level, env, balls }) => {
@@ -598,42 +772,67 @@ export function mountArcadeApp() {
       if (BG_MAP[env] && !elBg.src.endsWith(BG_MAP[env].slice(1))) {
         elBg.src = BG_MAP[env];
       }
-      elPreTitle.textContent = isAr() ? `الدور ${level}` : `Level ${level}`;
+      elPreTitle.textContent = isAr() ? `الدور ${formatNum(level)}` : `Level ${formatNum(level)}`;
     },
     onFirstTap: () => {
       elSpotlight.classList.add('hidden');
     },
+    onBoosterState: (b) => {
+      armedBoosterUI = b;
+      syncBoosterHUD();
+    },
+    onBoosterConsumed: (b) => {
+      store.consumeBooster(b);
+      syncBoosterHUD();
+      metaUI.refreshTopBar();
+    },
     onSound: (kind, intensity) => sfx.play(kind, intensity),
-    onWin: ({ level }) => {
+    onWin: ({ level, ballsLeft, totalBalls, piecesSmashed, isSuperHard }) => {
       sfx.play('win', 1.0);
       const cfg = getArcadeLevel(level);
-      save.coins = (save.coins || 0) + 10;
-      save.level = level + 1;
+      const ratio = totalBalls > 0 ? ballsLeft / totalBalls : 0.4;
+      const stars = ratio >= 0.38 ? 3 : ratio >= 0.16 ? 2 : 1;
+      const summary = store.recordLevelWin({
+        levelNum: level,
+        piecesSmashed,
+        ballsLeft,
+        isSuperHard,
+        stars,
+        runId: activeRunId,
+      });
+      save.coins = store.state.coins;
+      save.level = Math.max(level + 1, store.state.currentLevel || 1);
       writeSave(save);
+      metaUI.refreshTopBar(getArcadeLevel(save.level));
 
       elConfetti.classList.add('active');
       runConfetti(elConfettiCanvas, 1200);
       setTimeout(() => {
         elConfetti.classList.remove('active');
-        const step = cfg.progressStep || 1;
-        elProgFill.style.width = `${Math.round((step / 3) * 100)}%`;
-        elProgLbl.textContent = `${step}/3`;
-        elCrownBadge.classList.toggle('glow', step >= 3);
-        elWin.classList.remove('hidden');
-        fwHandle = { active: true };
-        startFireworks(elFwCanvas, fwHandle);
+        renderWinModal(cfg, {
+          stars,
+          totalEarned: summary.totalEarned || 10,
+          diamondsEarned: summary.diamondsEarned || 0,
+          seasonXpEarned: summary.seasonXpEarned || 0,
+        });
       }, 1150);
     },
-    onLose: () => {
+    onLose: ({ piecesSmashed }) => {
+      store.recordLevelFail(piecesSmashed || 0);
       elLose.classList.remove('hidden');
     },
   });
 
   function launchLevel(lv, { showCharCard = false, showUnlock = false } = {}) {
     currentLevel = lv;
+    activeRunId = `arc_${lv}_${Date.now()}_${Math.floor(Math.random() * 9999)}`;
     save.level = lv;
     writeSave(save);
+    metaUI.hideShell();
+    elHud.classList.remove('hidden');
     renderJumpGrid();
+    syncBoosterHUD();
+    applyEquippedLoadout();
 
     const cfg = getArcadeLevel(lv);
     elBg.src = BG_MAP[cfg.env] || BG_MAP.oasis;
@@ -643,6 +842,7 @@ export function mountArcadeApp() {
     elPre.classList.add('hidden');
     elUnlock.classList.add('hidden');
     fwHandle.active = false;
+    engine.armBooster(null);
 
     const proceedToPlay = () => {
       engine.loadLevel(lv);
@@ -677,6 +877,21 @@ export function mountArcadeApp() {
   }
 
   // ==================== BUTTON BINDINGS ====================
+  root.querySelectorAll('.arc-boost-btn').forEach((btn) => {
+    btn.onclick = () => {
+      const id = btn.dataset.boost;
+      const cnt = store.state.boosters?.[id] || 0;
+      if (cnt <= 0) {
+        engine.paused = true;
+        metaUI.showShell('shop');
+        metaUI.openTab('shop', 'boosters');
+        metaUI.toast(isAr() ? 'نفد المعزز! اشتره من المتجر' : 'Out of booster! Refill in Shop');
+        return;
+      }
+      engine.armBooster(id);
+    };
+  });
+
   elUnlock.onclick = () => {
     elUnlock.classList.add('hidden');
     engine.paused = false;
@@ -686,23 +901,38 @@ export function mountArcadeApp() {
     fwHandle.active = false;
     elWin.classList.add('hidden');
     const nextLv = currentLevel + 1;
+    currentLevel = nextLv;
     if (nextLv === 2) {
-      // Seamless quick jump straight from Lv 1 victory into Lv 2 (matches reference!)
       launchLevel(2, { showCharCard: false, showUnlock: false });
     } else {
-      elPreTitle.textContent = isAr() ? `الدور ${nextLv}` : `Level ${nextLv}`;
+      elPreTitle.textContent = isAr() ? `الدور ${formatNum(nextLv)}` : `Level ${formatNum(nextLv)}`;
+      syncBoosterHUD();
       elPre.classList.remove('hidden');
     }
   };
+  elWinHome.onclick = () => showLobby('home');
+  elLoseHome.onclick = () => showLobby('home');
+  elHudHomeBtn.onclick = () => showLobby('home');
+  elHomeBtn.onclick = () => showLobby('home');
+
+  elRescueBtn.onclick = () => {
+    if (!store.spendCoins(150)) {
+      metaUI.toast(isAr() ? 'تحتاج 150 ذهب لشراء +5 كرات' : 'Need 150 Gold for +5 Balls');
+      return;
+    }
+    elLose.classList.add('hidden');
+    engine.addBonusBalls(5);
+    sfx.play('win', 0.85);
+    metaUI.refreshTopBar();
+  };
 
   document.getElementById('arc-pre-play').onclick = () => {
-    const nextLv = currentLevel + 1;
-    launchLevel(nextLv, { showCharCard: Boolean(ARCADE_CHARACTER_CARDS[nextLv]), showUnlock: true });
+    launchLevel(currentLevel, { showCharCard: Boolean(ARCADE_CHARACTER_CARDS[currentLevel]), showUnlock: true });
   };
 
   document.getElementById('arc-pre-close').onclick = () => {
     elPre.classList.add('hidden');
-    launchLevel(currentLevel, { showCharCard: false, showUnlock: false });
+    showLobby('home');
   };
 
   elRetryBtn.onclick = () => {
@@ -716,17 +946,22 @@ export function mountArcadeApp() {
   };
   document.getElementById('arc-set-close').onclick = () => {
     elSet.classList.add('hidden');
-    engine.paused = false;
+    if (!metaUI.visible) engine.paused = false;
   };
   document.getElementById('arc-lang-btn').onclick = () => {
     save.lang = isAr() ? 'en' : 'ar';
+    store.state.lang = save.lang;
+    store.save();
     writeSave(save);
     applyLang();
     engine._emitHud();
+    if (metaUI.visible && metaUI.activeTab !== 'home') metaUI.openTab(metaUI.activeTab);
   };
   elSoundBtn.onclick = () => {
     sfx.enabled = !sfx.enabled;
     save.sound = sfx.enabled;
+    store.state.settings.sound = sfx.enabled;
+    store.save();
     writeSave(save);
     applyLang();
   };
@@ -735,7 +970,7 @@ export function mountArcadeApp() {
     launchLevel(currentLevel, { showCharCard: false, showUnlock: false });
   };
   document.getElementById('arc-classic-btn').onclick = () => {
-    window.location.href = `${window.location.pathname}?classic=1`;
+    window.location.href = `${window.location.pathname}?classic=1&open=city`;
   };
   const goCustomLevel = () => {
     const raw = parseInt(elJumpInput.value, 10);
@@ -750,7 +985,7 @@ export function mountArcadeApp() {
 
   applyLang();
 
-  // 3-Second Full-Screen Splash -> Direct Level 1 Spotlight Onboarding!
+  // 3-Second Full-Screen Splash -> Bright Sunlit Lobby w/ Full Meta Shell!
   const splashMs = new URLSearchParams(window.location.search).get('fast') === '1' ? 150 : 2800;
   setTimeout(() => {
     minSplashDone = true;
@@ -760,32 +995,55 @@ export function mountArcadeApp() {
   // Clean QA & Debug handle for automated visual & physics verification
   window.__egyArcade = {
     engine,
+    store,
     loadLevel: (lv, opts = {}) => {
       splashDismissed = true;
       elSplash.classList.add('hidden');
       launchLevel(lv, opts);
     },
+    openLobby: (tab = 'home') => {
+      splashDismissed = true;
+      elSplash.classList.add('hidden');
+      showLobby(tab);
+    },
+    openTab: (tab, sub = null) => {
+      splashDismissed = true;
+      elSplash.classList.add('hidden');
+      showLobby(tab);
+      if (sub) metaUI.openTab(tab, sub);
+    },
+    openDaily: () => metaUI.openDailyGiftModal(),
+    openProfile: () => metaUI.openProfileModal(),
+    armBooster: (b) => engine.armBooster(b),
     dismissSplash: () => {
       splashDismissed = true;
       elSplash.classList.add('hidden');
     },
-    setLang: (l) => { save.lang = l; writeSave(save); applyLang(); engine._emitHud(); },
+    setLang: (l) => {
+      save.lang = l;
+      store.state.lang = l;
+      store.save();
+      writeSave(save);
+      applyLang();
+      engine._emitHud();
+      if (metaUI.visible && metaUI.activeTab !== 'home') metaUI.openTab(metaUI.activeTab);
+    },
     fireAtClient: (x, y) => engine.fireAtClientPoint(x, y),
     triggerWinPreview: () => {
       const cfg = getArcadeLevel(currentLevel);
       engine.outcome = 'won';
-      elProgFill.style.width = `${Math.round(((cfg.progressStep || 1) / 3) * 100)}%`;
-      elProgLbl.textContent = `${cfg.progressStep || 1}/3`;
-      elCrownBadge.classList.toggle('glow', (cfg.progressStep || 1) >= 3);
-      elWin.classList.remove('hidden');
-      fwHandle = { active: true };
-      startFireworks(elFwCanvas, fwHandle);
+      renderWinModal(cfg, { stars: 3, totalEarned: 185, diamondsEarned: 5, seasonXpEarned: 105 });
+    },
+    triggerLosePreview: () => {
+      engine.outcome = 'lost';
+      elLose.classList.remove('hidden');
     },
     showPreLevel: (lv) => {
       elSplash.classList.add('hidden');
       elWin.classList.add('hidden');
-      elPreTitle.textContent = isAr() ? `الدور ${lv}` : `Level ${lv}`;
-      currentLevel = lv - 1;
+      elPreTitle.textContent = isAr() ? `الدور ${formatNum(lv)}` : `Level ${formatNum(lv)}`;
+      currentLevel = lv;
+      syncBoosterHUD();
       elPre.classList.remove('hidden');
     },
     showCharCard: (lv) => {
@@ -806,6 +1064,10 @@ export function mountArcadeApp() {
       activeBalls: engine.projectiles.length,
       remaining: engine.items.filter((i) => !i.cleared).length,
       total: engine.items.length,
+      armedBooster: engine.armedBooster,
+      coins: store.state.coins,
+      diamonds: store.state.diamonds,
+      boosters: { ...store.state.boosters },
     }),
   };
 }

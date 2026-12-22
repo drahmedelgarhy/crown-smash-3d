@@ -372,6 +372,19 @@ export class ArcadeEngine {
       metalness: 0.18,
       envMapIntensity: 0.9,
     });
+    this.megaBallGeo = new THREE.SphereGeometry(0.36, 26, 20);
+    this.megaBallMat = new THREE.MeshStandardMaterial({ color: 0xffc618, metalness: 0.88, roughness: 0.16, envMapIntensity: 1.3 });
+    this.rocketBallGeo = new THREE.SphereGeometry(0.24, 22, 16);
+    this.rocketBallMat = new THREE.MeshStandardMaterial({ color: 0xff3b1f, emissive: 0x6e1000, roughness: 0.24, metalness: 0.45 });
+    this.starBallGeo = new THREE.SphereGeometry(0.22, 22, 16);
+    this.starBallMat = new THREE.MeshStandardMaterial({ color: 0x3ef0ff, emissive: 0x0b5ea8, roughness: 0.14, metalness: 0.65 });
+    this.cannonMatRed = null;
+    this.cannonMatBlue = null;
+    this.cannonMatGold = null;
+    this._pendingLoadout = null;
+    this.armedBooster = null;
+    this.activeBallId = 'royal_blue';
+    this.piecesClearedCount = 0;
 
     this.stageGroup = new THREE.Group();
     this.scene.add(this.stageGroup);
@@ -465,10 +478,16 @@ export class ArcadeEngine {
               o.castShadow = true;
               o.receiveShadow = true;
               const n = (o.material && o.material.name) || '';
-              if (n.includes('Gold')) o.material = new THREE.MeshStandardMaterial({ color: 0xffc618, metalness: 0.88, roughness: 0.20, envMapIntensity: 1.08 });
-              else if (n.includes('Red')) o.material = new THREE.MeshStandardMaterial({ color: 0xd91c28, metalness: 0.14, roughness: 0.20, envMapIntensity: 0.58 });
-              else if (n.includes('Blue')) o.material = new THREE.MeshStandardMaterial({ color: 0x0b6cff, metalness: 0.16, roughness: 0.20, envMapIntensity: 0.58 });
-              else if (n.includes('Bore')) o.material = new THREE.MeshBasicMaterial({ color: 0x0a0a16 });
+              if (n.includes('Gold')) {
+                this.cannonMatGold = new THREE.MeshStandardMaterial({ color: 0xffc618, metalness: 0.88, roughness: 0.20, envMapIntensity: 1.08 });
+                o.material = this.cannonMatGold;
+              } else if (n.includes('Red')) {
+                this.cannonMatRed = new THREE.MeshStandardMaterial({ color: 0xd91c28, metalness: 0.14, roughness: 0.20, envMapIntensity: 0.58 });
+                o.material = this.cannonMatRed;
+              } else if (n.includes('Blue')) {
+                this.cannonMatBlue = new THREE.MeshStandardMaterial({ color: 0x0b6cff, metalness: 0.16, roughness: 0.20, envMapIntensity: 0.58 });
+                o.material = this.cannonMatBlue;
+              } else if (n.includes('Bore')) o.material = new THREE.MeshBasicMaterial({ color: 0x0a0a16 });
             }
           });
           this.cannonRoot.add(c);
@@ -476,6 +495,10 @@ export class ArcadeEngine {
           this.cannonPitch = c.getObjectByName('Cannon_Pitch');
           this.cannonBarrel = c.getObjectByName('Cannon_Barrel');
           if (this.cannonPitch) this.cannonPitch.rotation.x = -0.22;
+          if (this._pendingLoadout) {
+            this.applyLoadout(this._pendingLoadout);
+            this._pendingLoadout = null;
+          }
         }
         done += 1;
         if (done === files.length) {
@@ -1177,8 +1200,150 @@ export class ArcadeEngine {
     return true;
   }
 
+  applyLoadout({ ballId, ballHex, cannonBodyHex, cannonCollarHex, cannonAccentHex } = {}) {
+    if (!this.cannonMatRed && !this.cannonMatBlue) {
+      this._pendingLoadout = { ballId, ballHex, cannonBodyHex, cannonCollarHex, cannonAccentHex };
+    }
+    if (cannonBodyHex !== undefined && this.cannonMatRed) this.cannonMatRed.color.setHex(cannonBodyHex);
+    if (cannonCollarHex !== undefined && this.cannonMatBlue) this.cannonMatBlue.color.setHex(cannonCollarHex);
+    if (cannonAccentHex !== undefined && this.cannonMatGold) this.cannonMatGold.color.setHex(cannonAccentHex);
+    if (ballId) {
+      this.activeBallId = ballId;
+      if (ballId === 'royal_blue') {
+        this.ballMat.map = this.royalBallTex;
+        this.ballMat.color.setHex(0xffffff);
+        this.ballMat.metalness = 0.18;
+        this.ballMat.roughness = 0.18;
+      } else if (ballHex !== undefined) {
+        this.ballMat.map = null;
+        this.ballMat.color.setHex(ballHex);
+        this.ballMat.metalness = ballId === 'solar_gold' ? 0.86 : 0.42;
+        this.ballMat.roughness = 0.16;
+      }
+      this.ballMat.needsUpdate = true;
+    }
+  }
+
+  armBooster(type) {
+    this.armedBooster = this.armedBooster === type ? null : type;
+    if (this.callbacks.onBoosterState) this.callbacks.onBoosterState(this.armedBooster);
+    return this.armedBooster;
+  }
+
+  addBonusBalls(n = 5) {
+    this.ballsLeft += n;
+    this.outcome = null;
+    this.paused = false;
+    this.lastShotTime = this.elapsed;
+    this._emitHud();
+  }
+
+  _triggerExplosion(worldPos, radius = 2.75) {
+    const wp = new THREE.Vector3(worldPos.x, worldPos.y, worldPos.z);
+    // Fiery blast burst particles
+    const matFire = this._getMat('exp_fire', () => new THREE.MeshBasicMaterial({ color: 0xff8c1a, transparent: true, opacity: 0.95 }));
+    const matCore = this._getMat('exp_core', () => new THREE.MeshBasicMaterial({ color: 0xfff5a8, transparent: true, opacity: 0.95 }));
+    for (let i = 0; i < 22; i++) {
+      const m = new THREE.Mesh(this.dropGeo, i % 3 === 0 ? matCore : matFire);
+      const sc = 0.9 + Math.random() * 1.4;
+      m.scale.setScalar(sc);
+      m.position.copy(wp);
+      this.scene.add(m);
+      this.particles.push({
+        mesh: m,
+        vel: new THREE.Vector3((Math.random() - 0.5) * 11, 2.5 + Math.random() * 7.5, (Math.random() - 0.5) * 7),
+        rotVel: new THREE.Vector3(0, 0, 0),
+        life: 0.45 + Math.random() * 0.25,
+        age: 0,
+        gravity: -9,
+      });
+    }
+    // Apply radial damage & physics impulse to every dynamic piece inside blast radius
+    for (let i = 0; i < this.items.length; i++) {
+      const it = this.items[i];
+      if (it.removed || it.cleared) continue;
+      const bp = it.body.position;
+      const dx = bp.x - wp.x;
+      const dy = bp.y - wp.y;
+      const dz = bp.z - wp.z;
+      const dist = Math.hypot(dx, dy, dz);
+      if (dist <= radius) {
+        it.body.wakeUp();
+        const isGlass = it.cfg.kind === 'jamJar' || it.cfg.kind === 'jarTall' || it.cfg.kind === 'jarWide' || it.cfg.kind === 'jarRound';
+        const falloff = Math.max(0.25, 1 - dist / radius);
+        if (isGlass || dist < radius * 0.68 || it.hp <= 2) {
+          it._shatterQueued = true;
+          this._pendingEvents.push({ type: 'break', item: it, relSpeed: 12, mode: isGlass ? 'glass' : it.cfg.kind === 'woodBox' || it.cfg.kind === 'woodBeam' ? 'wood' : 'block' });
+        } else {
+          it.hp = Math.max(1, it.hp - 2);
+          it.hitFlash = 0.16;
+          const inv = dist > 0.01 ? 1 / dist : 1;
+          it.body.applyImpulse(new CANNON.Vec3(dx * inv * 14 * falloff, (dy * inv + 0.6) * 12 * falloff, dz * inv * 10 * falloff));
+        }
+      }
+    }
+    this._wakeNearby(wp, radius + 1.2);
+    this._wakeUnsupportedBodies();
+    if (this.callbacks.onSound) this.callbacks.onSound('shoot', 1.0);
+  }
+
+  _spawnProjectile(muzzle, vel, boosterType = null, yaw = 0) {
+    const isMega = boosterType === 'mega';
+    const isRocket = boosterType === 'rocket';
+    const isStar = boosterType === 'star';
+    const geo = isMega ? this.megaBallGeo : isRocket ? this.rocketBallGeo : isStar ? this.starBallGeo : this.ballGeo;
+    const mat = isMega ? this.megaBallMat : isRocket ? this.rocketBallMat : isStar ? this.starBallMat : this.ballMat;
+    const radius = isMega ? 0.36 : isRocket ? 0.24 : isStar ? 0.22 : 0.195;
+    const mass = isMega ? 8.6 : isRocket ? 2.6 : isStar ? 4.2 : BALL_MASS;
+
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.copy(muzzle);
+    mesh.castShadow = true;
+    this.scene.add(mesh);
+
+    const body = new CANNON.Body({
+      mass,
+      material: this.matBall,
+      shape: new CANNON.Sphere(radius),
+      position: new CANNON.Vec3(muzzle.x, muzzle.y, muzzle.z),
+      linearDamping: 0.01,
+      angularDamping: 0.05,
+    });
+    body.velocity.set(vel.x, vel.y, vel.z);
+    body.angularVelocity.set(-14, -yaw * 6, 0);
+    body.userData = { type: 'ball', booster: boosterType };
+    let exploded = false;
+    body.addEventListener('collide', (ev) => {
+      const ud = ev.body.userData;
+      if (isRocket && !exploded) {
+        exploded = true;
+        this._triggerExplosion(body.position, 1.85);
+        body.userData._expire = true;
+        return;
+      }
+      if (ud && ud.type === 'item' && ud.item && !ud.item.removed) {
+        this._wakeNearby(body.position, isMega || isStar ? 2.2 : 1.55);
+        if ((isMega || isStar) && !ud.item._shatterQueued) {
+          if (ud.item.hp <= 2 || isMega) {
+            ud.item._shatterQueued = true;
+            const kind = ud.item.cfg.kind;
+            const isG = kind === 'jamJar' || kind === 'jarTall' || kind === 'jarWide' || kind === 'jarRound';
+            this._pendingEvents.push({ type: 'break', item: ud.item, relSpeed: 12, mode: isG ? 'glass' : kind === 'woodBox' || kind === 'woodBeam' ? 'wood' : 'block' });
+          } else {
+            ud.item.hp = Math.max(1, ud.item.hp - 1);
+            ud.item.hitFlash = 0.16;
+          }
+        }
+      }
+    });
+    this.world.addBody(body);
+    this.projectiles.push({ mesh, body, age: 0, groundTime: 0, splashed: false });
+  }
+
   fireAtClientPoint(clientX, clientY) {
-    if (!this.ready || this.paused || this.outcome || this.fireCooldown > 0 || this.ballsLeft <= 0) return false;
+    const booster = this.armedBooster;
+    if (!this.ready || this.paused || this.outcome || this.fireCooldown > 0) return false;
+    if (!booster && this.ballsLeft <= 0) return false;
     const res = this._solveClientAim(clientX, clientY);
     if (!res) return false;
     if (!this._firstTapDone) {
@@ -1191,40 +1356,32 @@ export class ArcadeEngine {
     if (this.cannonYaw) this.cannonYaw.rotation.y = sol.yaw;
     if (this.cannonPitch) this.cannonPitch.rotation.x = -sol.pitch;
 
-    this.recoil = 0.24;
+    this.recoil = booster === 'mega' ? 0.34 : 0.24;
     this.muzzleFlash.position.copy(muzzle);
     this.muzzleFlash.visible = true;
-    this.muzzleFlashTimer = 0.085;
+    this.muzzleFlashTimer = booster ? 0.12 : 0.085;
 
-    const mesh = new THREE.Mesh(this.ballGeo, this.ballMat);
-    mesh.position.copy(muzzle);
-    mesh.castShadow = true;
-    this.scene.add(mesh);
+    if (booster === 'triple' || booster === 'infinity') {
+      [-0.125, 0, 0.125].forEach((ang) => {
+        const rv = sol.v.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), ang);
+        this._spawnProjectile(muzzle, rv, null, sol.yaw + ang);
+      });
+    } else if (booster === 'star') {
+      this._spawnProjectile(muzzle, sol.v.clone().multiplyScalar(1.24), 'star', sol.yaw);
+    } else {
+      this._spawnProjectile(muzzle, sol.v, booster, sol.yaw);
+    }
 
-    const body = new CANNON.Body({
-      mass: BALL_MASS,
-      material: this.matBall,
-      shape: new CANNON.Sphere(0.195),
-      position: new CANNON.Vec3(muzzle.x, muzzle.y, muzzle.z),
-      linearDamping: 0.01,
-      angularDamping: 0.05,
-    });
-    body.velocity.set(sol.v.x, sol.v.y, sol.v.z);
-    body.angularVelocity.set(-14, -sol.yaw * 6, 0);
-    body.userData = { type: 'ball' };
-    body.addEventListener('collide', (ev) => {
-      const ud = ev.body.userData;
-      if (ud && ud.type === 'item' && ud.item && !ud.item.removed) {
-        this._wakeNearby(body.position, 1.55);
-      }
-    });
-    this.world.addBody(body);
-    this.projectiles.push({ mesh, body, age: 0, groundTime: 0, splashed: false });
-
-    this.ballsLeft -= 1;
+    if (booster) {
+      this.armedBooster = null;
+      if (this.callbacks.onBoosterConsumed) this.callbacks.onBoosterConsumed(booster);
+      if (this.callbacks.onBoosterState) this.callbacks.onBoosterState(null);
+    } else {
+      this.ballsLeft -= 1;
+    }
     this.fireCooldown = 0.14;
     this.lastShotTime = this.elapsed;
-    if (this.callbacks.onSound) this.callbacks.onSound('shoot', 0.9);
+    if (this.callbacks.onSound) this.callbacks.onSound('shoot', booster ? 1.0 : 0.9);
     this._emitHud();
     return true;
   }
@@ -1397,7 +1554,7 @@ export class ArcadeEngine {
           this._spawnWaterSplash(bp);
         }
         if (bp.y < GROUND_Y + 0.34) pr.groundTime += dt;
-        if (bp.y < GROUND_Y - 1.2 || pr.groundTime > 0.65 || pr.age > 5.0 || Math.abs(bp.x) > 12 || Math.abs(bp.z) > 14) {
+        if (pr.body.userData._expire || bp.y < GROUND_Y - 1.2 || pr.groundTime > 0.65 || pr.age > 5.0 || Math.abs(bp.x) > 12 || Math.abs(bp.z) > 14) {
           this.scene.remove(pr.mesh);
           this.world.removeBody(pr.body);
           this.projectiles.splice(i, 1);
@@ -1421,14 +1578,25 @@ export class ArcadeEngine {
 
       if (!this.outcome) {
         const remaining = this.items.filter((it) => !it.cleared).length;
+        const clearedCount = this.items.length - remaining;
         if (remaining === 0 && this.items.length > 0) {
           this.outcome = 'won';
-          if (this.callbacks.onWin) this.callbacks.onWin({ ballsLeft: this.ballsLeft, level: this.levelCfg.id });
-        } else if (this.ballsLeft === 0 && this.projectiles.length === 0 && this.elapsed - this.lastShotTime > 1.35) {
+          if (this.callbacks.onWin) {
+            this.callbacks.onWin({
+              ballsLeft: this.ballsLeft,
+              totalBalls: this.levelCfg.balls || 20,
+              level: this.levelCfg.id,
+              piecesSmashed: clearedCount,
+              isSuperHard: this.levelCfg.difficulty === 'super_hard',
+            });
+          }
+        } else if (this.ballsLeft === 0 && !this.armedBooster && this.projectiles.length === 0 && this.elapsed - this.lastShotTime > 1.35) {
           const anyMoving = this.items.some((it) => !it.cleared && it.body.velocity.lengthSquared() > 0.25);
           if (!anyMoving) {
             this.outcome = 'lost';
-            if (this.callbacks.onLose) this.callbacks.onLose({ level: this.levelCfg.id, remaining });
+            if (this.callbacks.onLose) {
+              this.callbacks.onLose({ level: this.levelCfg.id, remaining, piecesSmashed: clearedCount });
+            }
           }
         }
       }
