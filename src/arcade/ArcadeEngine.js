@@ -15,10 +15,18 @@ import * as CANNON from 'cannon-es';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { getArcadeLevel } from './ArcadeLevels.js';
+import {
+  ARCADE_GRAVITY,
+  ARCADE_BALL_SPEED,
+  ARCADE_BALL_MASS,
+  solveArcadeVelocity,
+  sampleTrajectoryPoints,
+  resolveArcadeBallLoadout,
+} from './ArcadePhysics.js';
 
-const GRAVITY = -19.0;
-const BALL_SPEED = 24.5;
-const BALL_MASS = 2.4;
+const GRAVITY = ARCADE_GRAVITY;
+const BALL_SPEED = ARCADE_BALL_SPEED;
+const BALL_MASS = ARCADE_BALL_MASS;
 const GROUND_Y = -1.68;
 const WATER_Y = -1.18;
 const CLEAR_Y = -0.78;
@@ -218,22 +226,16 @@ function makeRoyalBallTex() {
 }
 
 function solveVelocity(origin, target, speed = BALL_SPEED, g = GRAVITY) {
-  const dx = target.x - origin.x;
-  const dy = target.y - origin.y;
-  const dz = target.z - origin.z;
-  const R = Math.hypot(dx, dz);
-  if (R < 1e-4) return { v: new THREE.Vector3(0, speed, -0.01), yaw: 0, pitch: 0.4 };
-  const yaw = Math.atan2(-dx, -dz);
-  const absG = Math.abs(g);
-  const v2 = speed * speed;
-  const a = (absG * R * R) / (2 * v2);
-  const disc = R * R - 4 * a * (a + dy);
-  const tanP = disc >= 0 ? (R - Math.sqrt(disc)) / (2 * a) : v2 / (absG * R);
-  const pitch = Math.max(-0.20, Math.min(1.02, Math.atan(tanP)));
-  const cp = Math.cos(pitch);
-  const sp = Math.sin(pitch);
-  const vh = speed * cp;
-  return { v: new THREE.Vector3((dx / R) * vh, speed * sp, (dz / R) * vh), yaw, pitch };
+  const sol = solveArcadeVelocity(origin, target, speed, g);
+  return {
+    v: new THREE.Vector3(sol.vx, sol.vy, sol.vz),
+    vx: sol.vx,
+    vy: sol.vy,
+    vz: sol.vz,
+    yaw: sol.yaw,
+    pitch: sol.pitch,
+    flightTime: sol.flightTime,
+  };
 }
 
 export class ArcadeEngine {
@@ -300,6 +302,7 @@ export class ArcadeEngine {
 
     this.matDefault = new CANNON.Material('def');
     this.matBall = new CANNON.Material('ball');
+    this.matRicochetBall = new CANNON.Material('ricochetBall');
     this.matGlass = new CANNON.Material('glass');
     this.matWood = new CANNON.Material('wood');
     this.matCan = new CANNON.Material('can');
@@ -319,6 +322,11 @@ export class ArcadeEngine {
     this.world.addContactMaterial(new CANNON.ContactMaterial(this.matBall, this.matBlock, { friction: 0.30, restitution: 0.20 }));
     this.world.addContactMaterial(new CANNON.ContactMaterial(this.matWood, this.matBlock, { friction: 0.64, restitution: 0.08 }));
     this.world.addContactMaterial(new CANNON.ContactMaterial(this.matBall, this.matDefault, { friction: 0.35, restitution: 0.36 }));
+    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matRicochetBall, this.matWood, { friction: 0.16, restitution: 0.76 }));
+    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matRicochetBall, this.matBlock, { friction: 0.16, restitution: 0.78 }));
+    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matRicochetBall, this.matDefault, { friction: 0.18, restitution: 0.74 }));
+    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matRicochetBall, this.matCan, { friction: 0.14, restitution: 0.74 }));
+    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matRicochetBall, this.matGlass, { friction: 0.14, restitution: 0.45 }));
 
     this.groundBody = new CANNON.Body({
       mass: 0,
@@ -384,6 +392,7 @@ export class ArcadeEngine {
     this._pendingLoadout = null;
     this.armedBooster = null;
     this.activeBallId = 'royal_blue';
+    this.loadout = resolveArcadeBallLoadout();
     this.piecesClearedCount = 0;
 
     this.stageGroup = new THREE.Group();
@@ -408,9 +417,11 @@ export class ArcadeEngine {
     this.muzzleFlash = this._createMuzzleFlash();
     this.scene.add(this.muzzleFlash);
     this.muzzleFlashTimer = 0;
+    this._initTrajectoryPreview();
 
     this.levelCfg = null;
     this.ballsLeft = 0;
+    this.totalBalls = 0;
     this.outcome = null;
     this.fireCooldown = 0;
     this.lastShotTime = -1;
@@ -433,6 +444,76 @@ export class ArcadeEngine {
     this.handleResize();
     this._loadAllGLBs();
     this._loop(performance.now());
+  }
+
+  _initTrajectoryPreview() {
+    this.trajGroup = new THREE.Group();
+    this.trajGroup.visible = false;
+    this.trajDotGeo = new THREE.SphereGeometry(0.068, 10, 8);
+    this.trajDotMat = new THREE.MeshBasicMaterial({
+      color: 0xfff3b0,
+      transparent: true,
+      opacity: 0.92,
+      depthWrite: false,
+    });
+    this.trajDots = [];
+    for (let i = 0; i < 16; i++) {
+      const m = new THREE.Mesh(this.trajDotGeo, this.trajDotMat);
+      m.visible = false;
+      this.trajGroup.add(m);
+      this.trajDots.push(m);
+    }
+    this.trajRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.14, 0.21, 24),
+      new THREE.MeshBasicMaterial({
+        color: 0xffdf59,
+        transparent: true,
+        opacity: 0.85,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      })
+    );
+    this.trajRing.visible = false;
+    this.trajGroup.add(this.trajRing);
+    this.scene.add(this.trajGroup);
+  }
+
+  _hideTrajectoryPreview() {
+    if (this.trajGroup) this.trajGroup.visible = false;
+  }
+
+  _updateTrajectoryPreview(muzzle, sol, target) {
+    if (!this.trajGroup) return;
+    const dotCount = this.loadout?.sightDots || 8;
+    const pts = sampleTrajectoryPoints(muzzle, sol, dotCount, GRAVITY);
+    const boostTint =
+      this.armedBooster === 'rocket' ? 0xff5a2b
+        : this.armedBooster === 'mega' ? 0xffd22e
+          : this.armedBooster === 'star' ? 0x4bf0ff
+            : this.armedBooster === 'infinity' ? 0xd26eff
+              : (this.loadout?.glowHex || 0xfff3b0);
+    this.trajDotMat.color.setHex(boostTint);
+    this.trajRing.material.color.setHex(boostTint);
+    for (let i = 0; i < this.trajDots.length; i++) {
+      const dot = this.trajDots[i];
+      if (i < pts.length) {
+        const pt = pts[i];
+        dot.position.set(pt.x, pt.y, pt.z);
+        const sc = Math.max(0.42, 1.05 - pt.frac * 0.52);
+        dot.scale.setScalar(sc);
+        dot.visible = true;
+      } else {
+        dot.visible = false;
+      }
+    }
+    if (target) {
+      this.trajRing.position.set(target.x, target.y, target.z + 0.14);
+      this.trajRing.lookAt(this.camera.position);
+      this.trajRing.visible = true;
+    } else {
+      this.trajRing.visible = false;
+    }
+    this.trajGroup.visible = true;
   }
 
   _createMuzzleFlash() {
@@ -670,9 +751,12 @@ export class ArcadeEngine {
       return;
     }
     this._clearLevel();
+    this._hideTrajectoryPreview();
     const cfg = getArcadeLevel(levelNum);
     this.levelCfg = cfg;
-    this.ballsLeft = cfg.balls;
+    const bonusBalls = this.loadout?.bonusBalls || 0;
+    this.ballsLeft = cfg.balls + bonusBalls;
+    this.totalBalls = this.ballsLeft;
 
     // Environment-matched grounded shadow tint
     const sMat = this.shadowFloor.material;
@@ -787,12 +871,15 @@ export class ArcadeEngine {
           return;
         }
 
-        if (isBall && relSpeed >= 5.2 && item.hitCooldown <= 0) {
-          if (item.maxHp >= 2 && item.hp > 1) {
-            item.hp -= 1;
+        if (isBall && relSpeed >= 5.0 && item.hitCooldown <= 0) {
+          const powerMult = this.loadout?.powerMult || 1.0;
+          const breakThreshold = Math.max(7.2, 11.5 / Math.sqrt(powerMult));
+          const hpDamage = powerMult >= 1.45 && relSpeed >= 10.2 ? 2 : 1;
+          if (item.maxHp >= 2 && item.hp > hpDamage) {
+            item.hp = Math.max(1, item.hp - hpDamage);
             item.hitCooldown = 0.20;
             this._pendingEvents.push({ type: 'chip', item, relSpeed, mode: isWood ? 'wood' : isStone ? 'stone' : 'block' });
-          } else if ((isWood || isStone) && relSpeed >= 11.5) {
+          } else if ((isWood || isStone) && relSpeed >= breakThreshold) {
             item._shatterQueued = true;
             this._pendingEvents.push({ type: 'break', item, relSpeed, mode: isWood ? 'wood' : 'stone' });
           } else if (!isWood && !isStone && item.maxHp >= 2) {
@@ -1096,6 +1183,9 @@ export class ArcadeEngine {
     if (this.callbacks.onSound) {
       this.callbacks.onSound(mode === 'glass' ? 'glass' : mode === 'wood' ? 'wood' : 'block', Math.min(1, relSpeed / 11));
     }
+    if (mode === 'glass' && this.callbacks.onHaptic) {
+      this.callbacks.onHaptic('glass');
+    }
   }
 
   _spawnWaterSplash(worldPos) {
@@ -1171,6 +1261,13 @@ export class ArcadeEngine {
     return pivot.add(new THREE.Vector3(-len * Math.cos(pitch) * Math.sin(yaw), len * Math.sin(pitch), -len * Math.cos(pitch) * Math.cos(yaw)));
   }
 
+  _getActiveLaunchSpeed(boosterType = null) {
+    const base = this.loadout?.speed || BALL_SPEED;
+    if (boosterType === 'star') return Math.min(34.5, base * 1.24);
+    if (boosterType === 'mega') return Math.max(21.5, base * 0.94);
+    return base;
+  }
+
   _solveClientAim(clientX, clientY) {
     const rect = this.canvas.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return null;
@@ -1185,43 +1282,72 @@ export class ArcadeEngine {
     target.x = THREE.MathUtils.clamp(target.x, -4.4, 4.4);
     target.y = THREE.MathUtils.clamp(target.y, -0.4, 6.2);
     target.z = THREE.MathUtils.clamp(target.z, -1.6, 1.2);
-    let sol = solveVelocity(CANNON_POS, target, BALL_SPEED, GRAVITY);
+    const launchSpeed = this._getActiveLaunchSpeed(this.armedBooster);
+    let sol = solveVelocity(CANNON_POS, target, launchSpeed, GRAVITY);
     const muzzle = this._computeMuzzlePos(sol.yaw, sol.pitch);
-    sol = solveVelocity(muzzle, target, BALL_SPEED, GRAVITY);
+    sol = solveVelocity(muzzle, target, launchSpeed, GRAVITY);
     return { target, muzzle, sol };
   }
 
-  aimAtClientPoint(clientX, clientY) {
+  aimAtClientPoint(clientX, clientY, showPreview = this._pointerDown) {
     if (!this.ready || this.paused || this.outcome) return false;
     const res = this._solveClientAim(clientX, clientY);
     if (!res) return false;
     this.aimTargetYaw = res.sol.yaw;
     this.aimTargetPitch = res.sol.pitch;
+    if (showPreview) {
+      this._updateTrajectoryPreview(res.muzzle, res.sol, res.target);
+    }
     return true;
   }
 
-  applyLoadout({ ballId, ballHex, cannonBodyHex, cannonCollarHex, cannonAccentHex } = {}) {
+  showAimPreviewAtClient(clientX, clientY) {
+    return this.aimAtClientPoint(clientX, clientY, true);
+  }
+
+  applyLoadout(opts = {}) {
+    const resolved = opts.loadout || opts.ballSpec || opts.cannonSpec
+      ? resolveArcadeBallLoadout(opts)
+      : {
+          ...this.loadout,
+          ...(opts.ballId ? { ballId: opts.ballId } : {}),
+          ...(opts.ballHex !== undefined ? { bodyHex: opts.ballHex } : {}),
+          ...(opts.ballAccentHex !== undefined ? { accentHex: opts.ballAccentHex } : {}),
+          ...(opts.cannonBodyHex !== undefined ? { cannonBodyHex: opts.cannonBodyHex } : {}),
+          ...(opts.cannonCollarHex !== undefined ? { cannonCollarHex: opts.cannonCollarHex } : {}),
+          ...(opts.cannonAccentHex !== undefined ? { cannonAccentHex: opts.cannonAccentHex } : {}),
+        };
+    this.loadout = resolved;
+
     if (!this.cannonMatRed && !this.cannonMatBlue) {
-      this._pendingLoadout = { ballId, ballHex, cannonBodyHex, cannonCollarHex, cannonAccentHex };
+      this._pendingLoadout = opts;
     }
-    if (cannonBodyHex !== undefined && this.cannonMatRed) this.cannonMatRed.color.setHex(cannonBodyHex);
-    if (cannonCollarHex !== undefined && this.cannonMatBlue) this.cannonMatBlue.color.setHex(cannonCollarHex);
-    if (cannonAccentHex !== undefined && this.cannonMatGold) this.cannonMatGold.color.setHex(cannonAccentHex);
-    if (ballId) {
-      this.activeBallId = ballId;
-      if (ballId === 'royal_blue') {
-        this.ballMat.map = this.royalBallTex;
-        this.ballMat.color.setHex(0xffffff);
-        this.ballMat.metalness = 0.18;
-        this.ballMat.roughness = 0.18;
-      } else if (ballHex !== undefined) {
-        this.ballMat.map = null;
-        this.ballMat.color.setHex(ballHex);
-        this.ballMat.metalness = ballId === 'solar_gold' ? 0.86 : 0.42;
-        this.ballMat.roughness = 0.16;
-      }
-      this.ballMat.needsUpdate = true;
+    if (resolved.cannonBodyHex !== undefined && this.cannonMatRed) this.cannonMatRed.color.setHex(resolved.cannonBodyHex);
+    if (resolved.cannonCollarHex !== undefined && this.cannonMatBlue) this.cannonMatBlue.color.setHex(resolved.cannonCollarHex);
+    if (resolved.cannonAccentHex !== undefined && this.cannonMatGold) this.cannonMatGold.color.setHex(resolved.cannonAccentHex);
+
+    const ballId = resolved.ballId || 'royal_blue';
+    this.activeBallId = ballId;
+    if (ballId === 'royal_blue') {
+      this.ballMat.map = this.royalBallTex;
+      this.ballMat.color.setHex(0xffffff);
+      this.ballMat.emissive.setHex(0x000000);
+      this.ballMat.metalness = 0.18;
+      this.ballMat.roughness = 0.18;
+    } else {
+      this.ballMat.map = null;
+      this.ballMat.color.setHex(resolved.bodyHex ?? 0xffa812);
+      const emissiveHex =
+        ballId === 'fireball' ? 0x6b1400
+          : ballId === 'horus_amethyst' ? 0x3b0870
+            : ballId === 'ice_ball' ? 0x064863
+              : ballId === 'rainbow_ball' ? 0x4f0a44
+                : 0x000000;
+      this.ballMat.emissive.setHex(emissiveHex);
+      this.ballMat.metalness = ballId === 'solar_gold' ? 0.88 : ballId === 'emerald_ball' ? 0.56 : 0.44;
+      this.ballMat.roughness = ballId === 'ice_ball' ? 0.10 : 0.16;
     }
+    this.ballMat.needsUpdate = true;
   }
 
   armBooster(type) {
@@ -1236,6 +1362,45 @@ export class ArcadeEngine {
     this.paused = false;
     this.lastShotTime = this.elapsed;
     this._emitHud();
+  }
+
+  _triggerBallPulse(worldPos, radius, impulse, colorHex = 0xffd238) {
+    if (radius <= 0.05 || impulse <= 0.1) return;
+    const wp = new THREE.Vector3(worldPos.x, worldPos.y, worldPos.z);
+    const matSpark = this._getMat(`pulse_${colorHex}`, () => new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.92 }));
+    const count = Math.min(10, Math.max(4, 130 - this.particles.length));
+    for (let i = 0; i < count; i++) {
+      const m = new THREE.Mesh(this.dropGeo, matSpark);
+      m.scale.setScalar(0.62 + Math.random() * 0.65);
+      m.position.copy(wp);
+      this.scene.add(m);
+      const a = (i / Math.max(1, count)) * Math.PI * 2;
+      const spd = 2.6 + Math.random() * 3.8;
+      this.particles.push({
+        mesh: m,
+        vel: new THREE.Vector3(Math.cos(a) * spd, 1.4 + Math.random() * 3.2, Math.sin(a) * spd),
+        rotVel: new THREE.Vector3(0, 0, 0),
+        life: 0.34 + Math.random() * 0.16,
+        age: 0,
+        gravity: -10,
+      });
+    }
+    for (let i = 0; i < this.items.length; i++) {
+      const it = this.items[i];
+      if (it.removed || it.cleared) continue;
+      const bp = it.body.position;
+      const dx = bp.x - wp.x;
+      const dy = bp.y - wp.y;
+      const dz = bp.z - wp.z;
+      const dist = Math.hypot(dx, dy, dz);
+      if (dist > 0.01 && dist <= radius) {
+        it.body.wakeUp();
+        const falloff = Math.max(0.25, 1 - dist / radius);
+        const inv = 1 / dist;
+        it.body.applyImpulse(new CANNON.Vec3(dx * inv * impulse * falloff, (dy * inv + 0.35) * impulse * 0.72 * falloff, dz * inv * impulse * 0.65 * falloff));
+      }
+    }
+    this._wakeNearby(wp, radius + 0.6);
   }
 
   _triggerExplosion(worldPos, radius = 2.75) {
@@ -1285,25 +1450,31 @@ export class ArcadeEngine {
     this._wakeNearby(wp, radius + 1.2);
     this._wakeUnsupportedBodies();
     if (this.callbacks.onSound) this.callbacks.onSound('shoot', 1.0);
+    if (this.callbacks.onHaptic) this.callbacks.onHaptic('blast');
   }
 
   _spawnProjectile(muzzle, vel, boosterType = null, yaw = 0) {
     const isMega = boosterType === 'mega';
     const isRocket = boosterType === 'rocket';
     const isStar = boosterType === 'star';
+    const lo = this.loadout || resolveArcadeBallLoadout();
     const geo = isMega ? this.megaBallGeo : isRocket ? this.rocketBallGeo : isStar ? this.starBallGeo : this.ballGeo;
     const mat = isMega ? this.megaBallMat : isRocket ? this.rocketBallMat : isStar ? this.starBallMat : this.ballMat;
-    const radius = isMega ? 0.36 : isRocket ? 0.24 : isStar ? 0.22 : 0.195;
-    const mass = isMega ? 8.6 : isRocket ? 2.6 : isStar ? 4.2 : BALL_MASS;
+    const radius = isMega ? 0.36 : isRocket ? 0.24 : isStar ? 0.22 : lo.radius;
+    const mass = isMega ? 8.6 * Math.min(1.25, lo.powerMult) : isRocket ? 2.6 : isStar ? 4.2 * Math.min(1.25, lo.powerMult) : lo.mass;
 
     const mesh = new THREE.Mesh(geo, mat);
+    if (!isMega && !isRocket && !isStar) {
+      mesh.scale.setScalar(radius / 0.195);
+    }
     mesh.position.copy(muzzle);
     mesh.castShadow = true;
     this.scene.add(mesh);
 
+    const physMat = !boosterType && lo.specialEffect === 'ricochet' ? this.matRicochetBall : this.matBall;
     const body = new CANNON.Body({
       mass,
-      material: this.matBall,
+      material: physMat,
       shape: new CANNON.Sphere(radius),
       position: new CANNON.Vec3(muzzle.x, muzzle.y, muzzle.z),
       linearDamping: 0.01,
@@ -1311,8 +1482,9 @@ export class ArcadeEngine {
     });
     body.velocity.set(vel.x, vel.y, vel.z);
     body.angularVelocity.set(-14, -yaw * 6, 0);
-    body.userData = { type: 'ball', booster: boosterType };
+    body.userData = { type: 'ball', booster: boosterType, ballId: lo.ballId };
     let exploded = false;
+    let pulseUsed = false;
     body.addEventListener('collide', (ev) => {
       const ud = ev.body.userData;
       if (isRocket && !exploded) {
@@ -1323,6 +1495,10 @@ export class ArcadeEngine {
       }
       if (ud && ud.type === 'item' && ud.item && !ud.item.removed) {
         this._wakeNearby(body.position, isMega || isStar ? 2.2 : 1.55);
+        if (!boosterType && !pulseUsed && lo.impactRadius > 0 && lo.impactImpulse > 0) {
+          pulseUsed = true;
+          this._triggerBallPulse(body.position, lo.impactRadius, lo.impactImpulse, lo.trailHex);
+        }
         if ((isMega || isStar) && !ud.item._shatterQueued) {
           if (ud.item.hp <= 2 || isMega) {
             ud.item._shatterQueued = true;
@@ -1337,10 +1513,12 @@ export class ArcadeEngine {
       }
     });
     this.world.addBody(body);
-    this.projectiles.push({ mesh, body, age: 0, groundTime: 0, splashed: false });
+    const trailHex = isRocket ? 0xff5a1f : isMega ? 0xffd238 : isStar ? 0x4bf0ff : (lo.trailHex || 0x3da8ff);
+    this.projectiles.push({ mesh, body, age: 0, groundTime: 0, splashed: false, trailAcc: 0, trailHex });
   }
 
   fireAtClientPoint(clientX, clientY) {
+    this._hideTrajectoryPreview();
     const booster = this.armedBooster;
     if (!this.ready || this.paused || this.outcome || this.fireCooldown > 0) return false;
     if (!booster && this.ballsLeft <= 0) return false;
@@ -1367,7 +1545,7 @@ export class ArcadeEngine {
         this._spawnProjectile(muzzle, rv, null, sol.yaw + ang);
       });
     } else if (booster === 'star') {
-      this._spawnProjectile(muzzle, sol.v.clone().multiplyScalar(1.24), 'star', sol.yaw);
+      this._spawnProjectile(muzzle, sol.v, 'star', sol.yaw);
     } else {
       this._spawnProjectile(muzzle, sol.v, booster, sol.yaw);
     }
@@ -1379,9 +1557,10 @@ export class ArcadeEngine {
     } else {
       this.ballsLeft -= 1;
     }
-    this.fireCooldown = 0.14;
+    this.fireCooldown = this.loadout?.fireIntervalSec || 0.18;
     this.lastShotTime = this.elapsed;
     if (this.callbacks.onSound) this.callbacks.onSound('shoot', booster ? 1.0 : 0.9);
+    if (this.callbacks.onHaptic) this.callbacks.onHaptic(booster === 'mega' || booster === 'rocket' ? 'blast' : 'shoot');
     this._emitHud();
     return true;
   }
@@ -1406,15 +1585,19 @@ export class ArcadeEngine {
       if (this.canvas.setPointerCapture) {
         try { this.canvas.setPointerCapture(e.pointerId); } catch { /* ignore */ }
       }
-      this.aimAtClientPoint(e.clientX, e.clientY);
+      this.aimAtClientPoint(e.clientX, e.clientY, true);
     };
-    this._onPointerMove = (e) => this.aimAtClientPoint(e.clientX, e.clientY);
+    this._onPointerMove = (e) => this.aimAtClientPoint(e.clientX, e.clientY, this._pointerDown);
     this._onPointerUp = (e) => {
       if (!this._pointerDown) return;
       this._pointerDown = false;
+      this._hideTrajectoryPreview();
       this.fireAtClientPoint(e.clientX, e.clientY);
     };
-    this._onPointerCancel = () => { this._pointerDown = false; };
+    this._onPointerCancel = () => {
+      this._pointerDown = false;
+      this._hideTrajectoryPreview();
+    };
     this._onResize = () => this.handleResize();
     this.canvas.addEventListener('pointerdown', this._onPointerDown);
     this.canvas.addEventListener('pointermove', this._onPointerMove);
@@ -1437,6 +1620,8 @@ export class ArcadeEngine {
   setActive(active) {
     this.active = Boolean(active);
     if (!this.active) {
+      this._pointerDown = false;
+      this._hideTrajectoryPreview();
       if (this.rafId) cancelAnimationFrame(this.rafId);
       this.rafId = 0;
       return;
@@ -1464,7 +1649,8 @@ export class ArcadeEngine {
     if (this.cannonPitch) this.cannonPitch.rotation.x += (-this.aimTargetPitch - this.cannonPitch.rotation.x) * aimLerp;
 
     if (this.recoil > 0) {
-      this.recoil *= Math.exp(-16 * dt);
+      const recRate = this.loadout?.recoilRecoveryRate || 16;
+      this.recoil *= Math.exp(-recRate * dt);
       if (this.recoil < 0.002) this.recoil = 0;
       if (this.cannonBarrel) this.cannonBarrel.position.z = -this.recoil;
     }
@@ -1566,6 +1752,26 @@ export class ArcadeEngine {
         const bp = pr.body.position;
         pr.mesh.position.set(bp.x, bp.y, bp.z);
         pr.mesh.quaternion.set(pr.body.quaternion.x, pr.body.quaternion.y, pr.body.quaternion.z, pr.body.quaternion.w);
+        if (pr.age < 1.6 && pr.groundTime === 0 && this.particles.length < 130) {
+          pr.trailAcc = (pr.trailAcc || 0) + dt;
+          if (pr.trailAcc >= 0.032) {
+            pr.trailAcc = 0;
+            const tHex = pr.trailHex || 0x3da8ff;
+            const tMat = this._getMat(`trail_${tHex}`, () => new THREE.MeshBasicMaterial({ color: tHex, transparent: true, opacity: 0.78, depthWrite: false }));
+            const tm = new THREE.Mesh(this.dropGeo, tMat);
+            tm.scale.setScalar(0.55);
+            tm.position.set(bp.x, bp.y, bp.z);
+            this.scene.add(tm);
+            this.particles.push({
+              mesh: tm,
+              vel: new THREE.Vector3((Math.random() - 0.5) * 0.4, 0.2, (Math.random() - 0.5) * 0.4),
+              rotVel: new THREE.Vector3(0, 0, 0),
+              life: 0.24,
+              age: 0,
+              gravity: -1.5,
+            });
+          }
+        }
         if (isWater && !pr.splashed && bp.y < WATER_Y + 0.08) {
           pr.splashed = true;
           this._spawnWaterSplash(bp);
@@ -1598,10 +1804,12 @@ export class ArcadeEngine {
         const clearedCount = this.items.length - remaining;
         if (remaining === 0 && this.items.length > 0) {
           this.outcome = 'won';
+          this._hideTrajectoryPreview();
+          if (this.callbacks.onHaptic) this.callbacks.onHaptic('win');
           if (this.callbacks.onWin) {
             this.callbacks.onWin({
               ballsLeft: this.ballsLeft,
-              totalBalls: this.levelCfg.balls || 20,
+              totalBalls: this.totalBalls || this.levelCfg.balls || 20,
               level: this.levelCfg.id,
               piecesSmashed: clearedCount,
               isSuperHard: this.levelCfg.difficulty === 'super_hard',
@@ -1611,6 +1819,7 @@ export class ArcadeEngine {
           const anyMoving = this.items.some((it) => !it.cleared && it.body.velocity.lengthSquared() > 0.25);
           if (!anyMoving) {
             this.outcome = 'lost';
+            this._hideTrajectoryPreview();
             if (this.callbacks.onLose) {
               this.callbacks.onLose({ level: this.levelCfg.id, remaining, piecesSmashed: clearedCount });
             }

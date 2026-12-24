@@ -12,8 +12,9 @@ import {
   getArcadeLevel,
 } from './ArcadeLevels.js';
 import { store } from '../state/Store.js';
-import { BALL_CATALOG } from '../state/SeasonSystem.js';
+import { getBallSpec } from '../state/SeasonSystem.js';
 import { CANNON_SKINS } from '../game/AssetFactory.js';
+import { getArcadeStrings } from './ArcadePhysics.js';
 
 const SAVE_KEY = 'egysmash_arcade_v1';
 
@@ -463,7 +464,7 @@ function ensureArcadeController(initialCallbacks = {}) {
         </div>
       </div>
 
-      <!-- Lose / Out of Balls Modal w/ +5 Balls Rescue -->
+      <!-- Lose / Out of Balls Modal w/ +5 Balls Rescue & Real Hearts Guard -->
       <div class="arc-modal-backdrop hidden" id="arc-modal-lose">
         <div class="arc-prelevel-card">
           <div class="arc-prelevel-header">
@@ -471,11 +472,19 @@ function ensureArcadeController(initialCallbacks = {}) {
           </div>
           <div class="arc-prelevel-body">
             <div class="arc-prelevel-sub" id="arc-lose-sub">احصل على 5 كرات إضافية أو أعد المحاولة!</div>
+            <div class="arc-lose-hearts" id="arc-lose-hearts">
+              <img src="./assets/icons/ico_heart.png" alt="Hearts" draggable="false"/>
+              <span id="arc-lose-hearts-txt">4/5</span>
+            </div>
           </div>
           <div class="arc-prelevel-cta" style="flex-direction:column;gap:8px;align-items:center;">
             <button class="arc-pill-btn gold" id="arc-rescue-btn" type="button" style="font-size:1.05rem;padding:10px 22px;">
               <img src="./assets/icons/ico_coin.png" alt="Gold" draggable="false"/>
               <span id="arc-rescue-lbl">+5 كرات (150 ذهب)</span>
+            </button>
+            <button class="arc-pill-btn purple hidden" id="arc-refill-hearts-btn" type="button" style="font-size:0.98rem;padding:9px 20px;">
+              <img src="./assets/icons/ico_heart.png" alt="Hearts" draggable="false"/>
+              <span id="arc-refill-hearts-lbl">تعبئة القلوب (250 ذهب)</span>
             </button>
             <div class="arc-btn-row">
               <button class="arc-green-btn" id="arc-retry-btn" type="button" style="min-width:128px;padding:10px 22px;font-size:1.15rem;">إعادة</button>
@@ -580,8 +589,11 @@ function ensureArcadeController(initialCallbacks = {}) {
   const elLose = document.getElementById('arc-modal-lose');
   const elLoseTitle = document.getElementById('arc-lose-title');
   const elLoseSub = document.getElementById('arc-lose-sub');
+  const elLoseHeartsTxt = document.getElementById('arc-lose-hearts-txt');
   const elRescueBtn = document.getElementById('arc-rescue-btn');
   const elRescueLbl = document.getElementById('arc-rescue-lbl');
+  const elRefillHeartsBtn = document.getElementById('arc-refill-hearts-btn');
+  const elRefillHeartsLbl = document.getElementById('arc-refill-hearts-lbl');
   const elLoseHome = document.getElementById('arc-lose-home');
   const elRetryBtn = document.getElementById('arc-retry-btn');
   const elPre = document.getElementById('arc-modal-prelevel');
@@ -613,6 +625,21 @@ function ensureArcadeController(initialCallbacks = {}) {
     return (store.state.lang || 'ar') === 'ar';
   }
 
+  function L() {
+    return getArcadeStrings(store.state.lang || 'ar');
+  }
+
+  function triggerHaptic(kind) {
+    if (store.state.settings?.haptics === false) return;
+    if (typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') return;
+    const patterns = { shoot: 12, glass: 8, blast: [20, 18, 28], win: [24, 30, 40] };
+    try {
+      navigator.vibrate(patterns[kind] || 10);
+    } catch {
+      // ignore unsupported environments
+    }
+  }
+
   function showToast(msg) {
     if (!elToast) return;
     clearTimeout(toastTimer);
@@ -629,6 +656,29 @@ function ensureArcadeController(initialCallbacks = {}) {
     charCardTimer = null;
     elConfetti.classList.remove('active');
     elChar.classList.add('hidden');
+  }
+
+  function syncLoseHeartsUI() {
+    const str = L();
+    const hs = store.getHeartStatus();
+    if (elLoseHeartsTxt) {
+      elLoseHeartsTxt.textContent = hs.isInfinite
+        ? `∞ (${hs.formattedTimer})`
+        : hs.isFull
+          ? `${hs.current}/${hs.max}`
+          : `${hs.current}/${hs.max} • ${hs.formattedTimer}`;
+    }
+    const outOfHearts = !hs.isInfinite && hs.current <= 0;
+    if (elLoseSub) {
+      elLoseSub.textContent = outOfHearts ? str.noHeartsSub : str.outOfBallsSub;
+    }
+    if (elRefillHeartsBtn) {
+      elRefillHeartsBtn.classList.toggle('hidden', !outOfHearts);
+    }
+    if (elRetryBtn) {
+      elRetryBtn.disabled = outOfHearts;
+      elRetryBtn.style.opacity = outOfHearts ? '0.52' : '';
+    }
   }
 
   function syncBoosterHUD() {
@@ -656,46 +706,42 @@ function ensureArcadeController(initialCallbacks = {}) {
   }
 
   function applyEquippedLoadout() {
-    const ball = BALL_CATALOG.find((b) => b.id === store.state.equippedBall) || BALL_CATALOG[0];
-    const cannon = CANNON_SKINS.find((c) => c.id === store.state.equippedCannon) || CANNON_SKINS[0];
-    engine.applyLoadout({
-      ballId: ball.id,
-      ballHex: ball.bodyHex,
-      ballAccentHex: ball.accentHex,
-      cannonBodyHex: cannon.id === 'giza' ? 0xd91c28 : cannon.body,
-      cannonCollarHex: cannon.id === 'giza' ? 0x0b6cff : cannon.collar,
-      cannonAccentHex: cannon.accent,
-    });
+    const loadout = store.getActiveLoadout();
+    const ballSpec = getBallSpec(store.state.equippedBall);
+    const cannonSpec = CANNON_SKINS.find((c) => c.id === store.state.equippedCannon) || CANNON_SKINS[0];
+    engine.applyLoadout({ loadout, ballSpec, cannonSpec });
   }
 
   function applyLang() {
+    const str = L();
     sfx.enabled = store.state.settings?.sound !== false;
-    root.dir = isAr() ? 'rtl' : 'ltr';
-    elBallsLbl.textContent = isAr() ? 'الكرات' : 'Balls';
-    elLevelPill.textContent = isAr() ? `الدور ${formatNum(currentLevel)}` : `Level ${formatNum(currentLevel)}`;
-    elTutBubble.textContent = isAr() ? 'اضغط على القطع لإطلاق المدفع!' : 'Tap on items to fire the cannon.';
+    root.dir = str.dir;
+    elBallsLbl.textContent = str.balls;
+    elLevelPill.textContent = `${str.level} ${formatNum(currentLevel)}`;
+    elTutBubble.textContent = str.tapTut;
     elWinTitle.innerHTML = isAr()
       ? `<img class="arc-well-done-img" src="./assets/arcade/title_ahsen_ar.png" alt="أحسنت!" draggable="false"/>`
-      : 'Well Done!';
-    elProgTitle.textContent = isAr() ? 'أكمل الأدوار لفتح عنصر جديد!' : 'Complete levels to unlock new item!';
-    elWinCont.textContent = isAr() ? 'متابعة' : 'Continue';
-    elWinHome.textContent = isAr() ? 'الرئيسية' : 'Home';
-    elLoseTitle.textContent = isAr() ? 'انتهت الكرات!' : 'Out of Balls!';
-    elLoseSub.textContent = isAr() ? 'احصل على 5 كرات إضافية أو أعد المحاولة!' : 'Get 5 extra balls or retry!';
-    elRescueLbl.textContent = isAr() ? '+5 كرات (150 ذهب)' : '+5 Balls (150 Gold)';
-    elRetryBtn.textContent = isAr() ? 'إعادة' : 'Retry';
-    elLoseHome.textContent = isAr() ? 'الرئيسية' : 'Home';
-    elPreSub.textContent = isAr() ? 'المعززات المتاحة بالمعركة:' : 'Available Battle Boosters:';
-    elPrePlay.textContent = isAr() ? 'العب' : 'Play';
-    elUnlockHead.innerHTML = isAr() ? 'تم فتح<br/>عنصر جديد!' : 'New Item<br/>Unlocked!';
-    elTapCont.textContent = isAr() ? 'اضغط للمتابعة' : 'Tap to Continue';
-    elSetTitle.textContent = isAr() ? 'الإعدادات' : 'Settings';
-    elJumpLbl.textContent = isAr() ? 'الانتقال السريع للدور (1–1,000,000):' : 'Jump to Level (1–1,000,000):';
-    elJumpGo.textContent = isAr() ? 'انطلق' : 'Go';
-    elSoundBtn.textContent = sfx.enabled ? (isAr() ? 'الصوت' : 'Sound') : (isAr() ? 'صامت' : 'Muted');
-    document.getElementById('arc-restart-btn').textContent = isAr() ? 'إعادة الدور' : 'Restart';
-    elHomeBtn.textContent = isAr() ? 'الرئيسية' : 'Home';
-    elCityBtn.textContent = isAr() ? 'دخول المملكة 3D' : 'Enter 3D Kingdom';
+      : str.wellDone;
+    elProgTitle.textContent = str.unlockProg;
+    elWinCont.textContent = str.cont;
+    elWinHome.textContent = str.home;
+    elLoseTitle.textContent = str.outOfBalls;
+    elRescueLbl.textContent = str.rescueBalls;
+    if (elRefillHeartsLbl) elRefillHeartsLbl.textContent = str.refillHearts;
+    elRetryBtn.textContent = str.retry;
+    elLoseHome.textContent = str.home;
+    elPreSub.textContent = str.preSub;
+    elPrePlay.textContent = str.play;
+    elUnlockHead.innerHTML = str.unlockHead;
+    elTapCont.textContent = str.tapContinue;
+    elSetTitle.textContent = str.settings;
+    elJumpLbl.textContent = str.jumpLbl;
+    elJumpGo.textContent = str.go;
+    elSoundBtn.textContent = sfx.enabled ? str.soundOn : str.soundOff;
+    document.getElementById('arc-restart-btn').textContent = str.restart;
+    elHomeBtn.textContent = str.home;
+    elCityBtn.textContent = str.enterKingdom;
+    syncLoseHeartsUI();
     renderJumpGrid();
     syncBoosterHUD();
   }
@@ -779,12 +825,13 @@ function ensureArcadeController(initialCallbacks = {}) {
       }
     },
     onHudUpdate: ({ level, env, balls }) => {
+      const str = L();
       elBallsNum.textContent = String(balls);
       if (BG_MAP[env] && !elBg.src.endsWith(BG_MAP[env].slice(1))) {
         elBg.src = BG_MAP[env];
       }
-      elLevelPill.textContent = isAr() ? `الدور ${formatNum(level)}` : `Level ${formatNum(level)}`;
-      elPreTitle.textContent = isAr() ? `الدور ${formatNum(level)}` : `Level ${formatNum(level)}`;
+      elLevelPill.textContent = `${str.level} ${formatNum(level)}`;
+      elPreTitle.textContent = `${str.level} ${formatNum(level)}`;
     },
     onFirstTap: () => {
       elSpotlight.classList.add('hidden');
@@ -799,6 +846,7 @@ function ensureArcadeController(initialCallbacks = {}) {
       syncBoosterHUD();
     },
     onSound: (kind, intensity) => sfx.play(kind, intensity),
+    onHaptic: (kind) => triggerHaptic(kind),
     onWin: ({ level, ballsLeft, totalBalls, piecesSmashed, isSuperHard }) => {
       if (!isOpen) return;
       sfx.play('win', 1.0);
@@ -832,6 +880,7 @@ function ensureArcadeController(initialCallbacks = {}) {
     onLose: ({ piecesSmashed }) => {
       if (!isOpen) return;
       store.recordLevelFail(piecesSmashed || 0);
+      syncLoseHeartsUI();
       elLose.classList.remove('hidden');
     },
   });
@@ -933,7 +982,7 @@ function ensureArcadeController(initialCallbacks = {}) {
           exitOverlay({ invokeLobbyCallback: false });
           callbacks.onOpenShop('boosters');
         } else {
-          showToast(isAr() ? 'نفد المعزز! اشتره من المتجر' : 'Out of booster! Refill in Shop');
+          showToast(L().outOfBooster);
         }
         return;
       }
@@ -958,7 +1007,7 @@ function ensureArcadeController(initialCallbacks = {}) {
     if (nextLv === 2) {
       launchLevel(2, { showCharCard: false, showUnlock: false });
     } else {
-      elPreTitle.textContent = isAr() ? `الدور ${formatNum(nextLv)}` : `Level ${formatNum(nextLv)}`;
+      elPreTitle.textContent = `${L().level} ${formatNum(nextLv)}`;
       syncBoosterHUD();
       elPre.classList.remove('hidden');
     }
@@ -970,17 +1019,36 @@ function ensureArcadeController(initialCallbacks = {}) {
   elHomeBtn.onclick = () => exitOverlay();
 
   elRescueBtn.onclick = () => {
+    const str = L();
     if (!store.spendCoins(150)) {
-      showToast(isAr() ? 'تحتاج 150 ذهب لشراء +5 كرات' : 'Need 150 Gold for +5 Balls');
+      showToast(str.needGoldRescue);
       return;
     }
     elLose.classList.add('hidden');
     engine.addBonusBalls(5);
     sfx.play('win', 0.85);
-    showToast(isAr() ? '+5 كرات إضافية!' : '+5 Extra Balls!');
+    showToast(str.addedBalls);
   };
 
+  if (elRefillHeartsBtn) {
+    elRefillHeartsBtn.onclick = () => {
+      const str = L();
+      const res = store.refillHeartsWithGold(250);
+      if (!res.ok) {
+        showToast(str.needGoldHearts);
+        return;
+      }
+      sfx.play('win', 0.85);
+      syncLoseHeartsUI();
+      showToast(str.heartsRefilled);
+    };
+  }
+
   elPrePlay.onclick = () => {
+    if (!store.canPlayWithHearts()) {
+      showToast(L().noHeartsSub);
+      return;
+    }
     launchLevel(currentLevel, { showCharCard: Boolean(ARCADE_CHARACTER_CARDS[currentLevel]), showUnlock: true });
   };
 
@@ -990,6 +1058,11 @@ function ensureArcadeController(initialCallbacks = {}) {
   };
 
   elRetryBtn.onclick = () => {
+    if (!store.canPlayWithHearts()) {
+      syncLoseHeartsUI();
+      showToast(L().noHeartsSub);
+      return;
+    }
     launchLevel(currentLevel, { showCharCard: false, showUnlock: false });
   };
 
@@ -1046,6 +1119,8 @@ function ensureArcadeController(initialCallbacks = {}) {
     loadLevel: (lv, opts = {}) => launchLevel(lv, opts),
     exitToLobby: () => exitOverlay(),
     armBooster: (b) => engine.armBooster(b),
+    applyEquippedLoadout,
+    showAimPreview: (x, y) => engine.showAimPreviewAtClient(x, y),
     setLang: (l) => {
       store.state.lang = l;
       store.save();
@@ -1061,12 +1136,13 @@ function ensureArcadeController(initialCallbacks = {}) {
     },
     triggerLosePreview: () => {
       engine.outcome = 'lost';
+      syncLoseHeartsUI();
       elLose.classList.remove('hidden');
     },
     showPreLevel: (lv) => {
       elWin.classList.add('hidden');
       currentLevel = lv;
-      elPreTitle.textContent = isAr() ? `الدور ${formatNum(lv)}` : `Level ${formatNum(lv)}`;
+      elPreTitle.textContent = `${L().level} ${formatNum(lv)}`;
       syncBoosterHUD();
       elPre.classList.remove('hidden');
     },
@@ -1087,12 +1163,15 @@ function ensureArcadeController(initialCallbacks = {}) {
       ready: engine.ready,
       paused: engine.paused,
       balls: engine.ballsLeft,
+      totalBalls: engine.totalBalls,
       activeBalls: engine.projectiles.length,
       remaining: engine.items.filter((i) => !i.cleared).length,
       total: engine.items.length,
       armedBooster: engine.armedBooster,
       coins: store.state.coins,
       diamonds: store.state.diamonds,
+      hearts: store.getHeartStatus(),
+      loadout: { ...engine.loadout },
       boosters: { ...store.state.boosters },
     }),
   };

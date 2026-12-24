@@ -1089,3 +1089,30 @@
   opacity: 1;
 }
 
+.arc-lose-hearts {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 5px 14px;
+  margin-top: 8px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #ffe9ef 0%, #ffd2de 100%);
+  border: 2px solid #f06584;
+  color: #820c2c;
+  font-family: 'Fredoka', 'Baloo Bhaijaan 2', sans-serif;
+  font-weight: 800;
+  font-size: 0.96rem;
+}
+
+.arc-lose-hearts img {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+}
+
+.arc-pill-btn.hidden {
+  display: none;
+}
+
+

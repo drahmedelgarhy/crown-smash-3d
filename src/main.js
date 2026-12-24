@@ -4,6 +4,7 @@ import { GameEngine } from './game/GameEngine.js';
 import { CANNON_SKINS, HERO_CATALOG } from './game/AssetFactory.js';
 import { getLevelConfig, getChapterInfo, getCycleUnlock, MAX_LEVEL } from './game/Levels.js';
 import { getArcadeLevel } from './arcade/ArcadeLevels.js';
+import { getArcadeStrings } from './arcade/ArcadePhysics.js';
 import { LANGUAGES, createTranslator } from './i18n/Translations.js';
 import { BALL_CATALOG, LION_OUTFIT_CATALOG, SEASON_TRACK_SCHEMA, LIVE_EVENTS_CONFIG, getBallSpec, getLionOutfitSpec } from './state/SeasonSystem.js';
 import { CityEngine } from './city/CityEngine.js';
@@ -432,19 +433,12 @@ function openPreLevelModal(rawLevelNum, silent = false) {
   diffBadge.textContent = t(getDiffLabelKey({ difficulty: effectiveDiff, superHard: effectiveSuperHard }));
   diffBadge.className = `prelevel-diff-badge ${effectiveSuperHard ? 'superHard' : effectiveDiff || 'normal'}`;
 
-  const ARC_ENV_NAMES = {
-    oasis: { ar: 'واحة الجيزة', en: 'Giza Oasis' },
-    lagoon: { ar: 'بحيرة النيل', en: 'Nile Lagoon' },
-    beach: { ar: 'شاطئ الإسكندرية', en: 'Alexandria Beach' },
-    alpine: { ar: 'القلعة الجبلية', en: 'Alpine Citadel' },
-    waterfall: { ar: 'شلالات الكرنك', en: 'Karnak Falls' },
-  };
-  const isArLang = (store.state.lang || 'ar') === 'ar';
-  document.getElementById('prelevel-world-line').textContent = arcCfg && ARC_ENV_NAMES[arcCfg.env]
-    ? (isArLang ? ARC_ENV_NAMES[arcCfg.env].ar : ARC_ENV_NAMES[arcCfg.env].en)
+  const arcStr = getArcadeStrings(store.state.lang || 'ar');
+  document.getElementById('prelevel-world-line').textContent = arcCfg && arcStr.envs[arcCfg.env]
+    ? arcStr.envs[arcCfg.env]
     : t(cfg.worldKey);
   document.getElementById('prelevel-balls-val').textContent = String(
-    arcCfg ? arcCfg.balls : cfg.balls + (loadout.bonusBalls || 0)
+    (arcCfg ? arcCfg.balls : cfg.balls) + (loadout.bonusBalls || 0)
   );
 
   let mandatoryCount = arcCfg
@@ -487,6 +481,14 @@ function openPreLevelModal(rawLevelNum, silent = false) {
     }
   });
 
+  syncGlobalHeartsUI();
+  const prePlayBtn = document.getElementById('btn-prelevel-play');
+  if (prePlayBtn) {
+    const canPlay = store.canPlayWithHearts();
+    prePlayBtn.dataset.action = canPlay ? 'play' : 'refill-hearts';
+    prePlayBtn.textContent = canPlay ? t('playBtn') : arcStr.refillHearts;
+  }
+
   modalPrelevel.classList.remove('hidden');
 }
 
@@ -494,6 +496,15 @@ let openShopFromArcade = null;
 
 function startLevel(rawLevelNum, startBooster = null) {
   const levelNum = Math.max(1, Math.min(MAX_LEVEL, Math.floor(rawLevelNum)));
+  const useOldArena =
+    typeof window !== 'undefined' &&
+    new URLSearchParams(window.location.search).get('oldarena') === '1';
+  if (!useOldArena && !store.canPlayWithHearts()) {
+    const arcStr = getArcadeStrings(store.state.lang || 'ar');
+    showRewardToast(arcStr.noHeartsSub);
+    openPreLevelModal(levelNum, true);
+    return;
+  }
   sound.unlock();
   sound.playButton();
   closeAllPanels();
@@ -519,10 +530,6 @@ function startLevel(rawLevelNum, startBooster = null) {
 
   activeLevelId = levelNum;
   prelevelSelectedBooster = null;
-
-  const useOldArena =
-    typeof window !== 'undefined' &&
-    new URLSearchParams(window.location.search).get('oldarena') === '1';
 
   if (!useOldArena) {
     if (engine) engine.stop();
@@ -3660,7 +3667,20 @@ function bindUIEvents() {
       });
     });
   });
-  document.getElementById('btn-prelevel-play').addEventListener('click', () => {
+  document.getElementById('btn-prelevel-play').addEventListener('click', (e) => {
+    if (e.currentTarget.dataset.action === 'refill-hearts') {
+      const arcStr = getArcadeStrings(store.state.lang || 'ar');
+      const res = store.refillHeartsWithGold(250);
+      if (res.ok) {
+        sound.playGiftOpen();
+        showRewardToast(arcStr.heartsRefilled);
+        refreshLobbyUI();
+        openPreLevelModal(prelevelTargetId, true);
+      } else {
+        showRewardToast(arcStr.needGoldHearts);
+      }
+      return;
+    }
     startLevel(prelevelTargetId, prelevelSelectedBooster);
   });
 

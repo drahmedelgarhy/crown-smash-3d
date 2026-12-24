@@ -1014,7 +1014,7 @@ export class GameStore {
     return summary;
   }
 
-  recordLevelFail(piecesSmashed) {
+  recordLevelFail(piecesSmashed, nowMs = Date.now()) {
     this.state.streak = 0;
     this.state.totalSmashed += piecesSmashed;
     if (this.state.towerTrap && this.state.towerTrap.step > 0 && this.state.towerTrap.step < this.state.towerTrap.maxSteps) {
@@ -1022,7 +1022,9 @@ export class GameStore {
       this.state.towerTrap.playersLeft = 100;
     }
     this.incrementMission('smash', piecesSmashed);
+    const heartResult = this.consumeHeart(nowMs);
     this.save();
+    return heartResult;
   }
 
   toggleSetting(key) {
@@ -1545,6 +1547,27 @@ export class GameStore {
     this._recordLedger('hearts_refill', -cost, 0);
     this.save();
     return { ok: true, status: this.getHeartStatus(nowMs) };
+  }
+
+  consumeHeart(nowMs = Date.now()) {
+    const status = this.getHeartStatus(nowMs);
+    if (status.isInfinite) {
+      return { consumed: false, infinite: true, lives: status.current, status };
+    }
+    if (status.current <= 0) {
+      return { consumed: false, infinite: false, lives: 0, status };
+    }
+    if (status.current >= status.max) {
+      this.state.livesUpdatedAt = nowMs;
+    }
+    this.state.lives = Math.max(0, status.current - 1);
+    this.save();
+    return { consumed: true, infinite: false, lives: this.state.lives, status: this.getHeartStatus(nowMs) };
+  }
+
+  canPlayWithHearts(nowMs = Date.now()) {
+    const status = this.getHeartStatus(nowMs);
+    return status.isInfinite || status.current > 0;
   }
 
   // ==================== INTERACTIVE GOLDEN STREAK WHEEL SPIN ====================
