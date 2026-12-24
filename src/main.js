@@ -3466,6 +3466,47 @@ function openCityBuildingModal(buildingId) {
   renderCityBuildingModal(buildingId);
 }
 
+let inspectedCityBuildingId = null;
+
+function updateCityInspectUI(info) {
+  const bar = document.getElementById('city-inspect-bar');
+  const joy = document.getElementById('city-joystick-zone');
+  const prompt = document.getElementById('city-interact-prompt');
+  const orbitChip = document.getElementById('city-orbit-chip');
+  if (!bar) return;
+  if (!info || !info.building || !info.spec) {
+    inspectedCityBuildingId = null;
+    bar.classList.add('hidden');
+    if (joy && (!cityEngine || !cityEngine.buildMode)) joy.classList.remove('hidden');
+    if (orbitChip && (!cityEngine || !cityEngine.buildMode)) orbitChip.classList.remove('hidden');
+    return;
+  }
+  const { building, spec } = info;
+  inspectedCityBuildingId = building.id;
+  const ico = document.getElementById('city-ins-icon');
+  const name = document.getElementById('city-ins-name');
+  const lv = document.getElementById('city-ins-lv');
+  const desc = document.getElementById('city-ins-desc');
+  const moveBtn = document.getElementById('btn-inspect-move');
+  if (ico && spec.icon) ico.src = spec.icon;
+  if (name) name.textContent = t(spec.nameKey);
+  if (lv) lv.textContent = `Lv ${building.level || 1}`;
+  if (desc) {
+    if (spec.yieldPerMinBase) {
+      const rate = Math.round(spec.yieldPerMinBase * (1 + ((building.level || 1) - 1) * 0.45));
+      const unit = spec.yieldCurrency === 'diamonds' ? t('cityGemUnit') : t('cityGoldUnit');
+      desc.textContent = `${rate} ${unit} ${t('cityRatePerMin')}`;
+    } else {
+      desc.textContent = t(spec.descKey);
+    }
+  }
+  if (moveBtn) moveBtn.classList.toggle('hidden', !spec.movable);
+  if (joy) joy.classList.add('hidden');
+  if (prompt) prompt.classList.add('hidden');
+  if (orbitChip) orbitChip.classList.add('hidden');
+  bar.classList.remove('hidden');
+}
+
 function ensureCityEngine() {
   if (cityEngine) return cityEngine;
   cityEngine = new CityEngine(cityWebglContainer, {
@@ -3474,6 +3515,7 @@ function ensureCityEngine() {
       if (nearest && nearest.building) openCityBuildingModal(nearest.building.id);
     },
     onBuildPreviewChange: (preview, isBuildMode) => updateCityBuildUI(preview, isBuildMode),
+    onInspectChange: (info) => updateCityInspectUI(info),
     onPlayerPosSave: (x, z, yaw) => store.saveCityPlayerPos(x, z, yaw),
   });
   return cityEngine;
@@ -4168,9 +4210,35 @@ function bindUIEvents() {
       if (cityEngine) {
         const idx = cityEngine.cycleCameraZoom();
         const isAr = (store.state.lang || 'ar') === 'ar';
-        const labels = isAr ? ['كاميرا قريبة', 'كاميرا قياسية', 'كاميرا بانورامية'] : ['Close Camera', 'Standard OTS', 'Scenic View'];
-        showRewardToast(`🎥 ${labels[idx]}`);
+        const labels = isAr ? ['كاميرا قريبة', 'منظر متوازن', 'بانوراما المملكة'] : ['Close View', 'Balanced View', 'Kingdom Panorama'];
+        showRewardToast(labels[idx] || labels[1]);
       }
+    });
+  }
+
+  const insDetailsBtn = document.getElementById('btn-inspect-details');
+  if (insDetailsBtn) {
+    insDetailsBtn.addEventListener('click', () => {
+      if (inspectedCityBuildingId) openCityBuildingModal(inspectedCityBuildingId);
+    });
+  }
+
+  const insMoveBtn = document.getElementById('btn-inspect-move');
+  if (insMoveBtn) {
+    insMoveBtn.addEventListener('click', () => {
+      const id = inspectedCityBuildingId;
+      if (!id || !cityEngine) return;
+      sound.playButton();
+      cityEngine.exitInspection();
+      cityEngine.startMoveBuilding(id);
+    });
+  }
+
+  const insBackBtn = document.getElementById('btn-inspect-back');
+  if (insBackBtn) {
+    insBackBtn.addEventListener('click', () => {
+      sound.playButton();
+      if (cityEngine) cityEngine.exitInspection();
     });
   }
 
@@ -4248,22 +4316,35 @@ function bindUIEvents() {
       const target = btn.dataset.citynav;
       sound.playButton();
       if (target === 'explore') {
-        if (cityEngine) cityEngine.setBuildMode(false);
+        if (cityEngine) {
+          cityEngine.exitInspection();
+          cityEngine.setBuildMode(false);
+        }
         setCityNavActive('explore');
       } else if (target === 'build') {
         const ce = ensureCityEngine();
+        ce.exitInspection();
         ce.setBuildMode(!ce.buildMode);
         if (ce.buildMode) renderCityBuildCatalog();
       } else if (target === 'arena') {
-        if (cityEngine) cityEngine.setBuildMode(false);
+        if (cityEngine) {
+          cityEngine.exitInspection();
+          cityEngine.setBuildMode(false);
+        }
         startLevel(store.state.currentLevel);
       } else if (target === 'workshop') {
-        if (cityEngine) cityEngine.setBuildMode(false);
+        if (cityEngine) {
+          cityEngine.exitInspection();
+          cityEngine.setBuildMode(false);
+        }
         const workshopBld = store.getCityState().buildings.find((b) => b.type === 'cannon_workshop');
         if (workshopBld) openCityBuildingModal(workshopBld.id);
         else openProtoModal(modalCannonUpgrade, renderCannonUpgradeModal);
       } else if (target === 'lobby') {
-        if (cityEngine) cityEngine.setBuildMode(false);
+        if (cityEngine) {
+          cityEngine.exitInspection();
+          cityEngine.setBuildMode(false);
+        }
         showScreen('lobby');
       }
     });

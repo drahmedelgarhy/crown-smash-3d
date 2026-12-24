@@ -738,6 +738,27 @@
           <span data-i18n="cityOrbitHint">اسحب لتدوير الكاميرا</span>
         </div>
 
+        <!-- Building Inspection HUD Bar (shown cleanly when player taps a building in Explore Mode) -->
+        <div class="city-inspect-bar hidden" id="city-inspect-bar">
+          <div class="city-ins-head">
+            <div class="city-ip-icon-wrap">
+              <img src="./assets/icons/ico_pyramid.png" alt="" id="city-ins-icon" />
+            </div>
+            <div class="city-ins-meta">
+              <div class="city-ins-title-row">
+                <span class="city-ins-name" id="city-ins-name">القصر الملكي</span>
+                <span class="city-ip-lv" id="city-ins-lv">Lv 1</span>
+              </div>
+              <p class="city-ins-desc" id="city-ins-desc"></p>
+            </div>
+          </div>
+          <div class="city-ins-actions">
+            <button class="city-ins-btn primary" id="btn-inspect-details" type="button" data-i18n="cityInspectDetails">التفاصيل والترقية</button>
+            <button class="city-ins-btn secondary" id="btn-inspect-move" type="button" data-i18n="cityInspectMove">نقل</button>
+            <button class="city-ins-btn ghost" id="btn-inspect-back" type="button" data-i18n="cityInspectBack">عودة للمملكة</button>
+          </div>
+        </div>
+
         <!-- Context-Sensitive Building Interaction Prompt -->
         <div class="city-interact-prompt hidden" id="city-interact-prompt">
           <div class="city-ip-icon-wrap">

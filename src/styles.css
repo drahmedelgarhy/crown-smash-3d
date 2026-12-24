@@ -6811,6 +6811,98 @@ body {
   pointer-events: none;
 }
 
+/* Building Inspection Mode Floating Card (clean, rounded, zero overlap with topbar or bottom nav) */
+.city-inspect-bar {
+  position: absolute;
+  bottom: 96px;
+  left: 12px;
+  right: 12px;
+  z-index: 16;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 11px 12px;
+  border-radius: 22px;
+  background: linear-gradient(180deg, rgba(16, 44, 108, 0.94) 0%, rgba(10, 28, 72, 0.96) 100%);
+  backdrop-filter: blur(12px);
+  border: 2px solid rgba(255, 216, 77, 0.72);
+  box-shadow: 0 12px 28px rgba(6, 18, 50, 0.52);
+  pointer-events: auto;
+  animation: cityPromptPop 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.city-inspect-bar.hidden {
+  display: none !important;
+}
+.city-ins-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.city-ins-meta {
+  flex: 1;
+  min-width: 0;
+}
+.city-ins-title-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.city-ins-name {
+  font-family: 'Cairo', var(--font-ui);
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: #fff9e6;
+}
+.city-ins-desc {
+  margin: 2px 0 0;
+  font-family: 'Cairo', var(--font-ui);
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.3;
+  color: rgba(235, 244, 255, 0.88);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.city-ins-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.city-ins-btn {
+  border: none;
+  border-radius: 14px;
+  padding: 8px 11px;
+  font-family: 'Cairo', var(--font-ui);
+  font-size: 0.74rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.12s ease, filter 0.12s ease;
+  white-space: nowrap;
+}
+.city-ins-btn:active {
+  transform: scale(0.95);
+}
+.city-ins-btn.primary {
+  flex: 1.35;
+  color: #fff;
+  background: linear-gradient(180deg, #22c55e 0%, #0f8f47 100%);
+  box-shadow: 0 3px 0 #09592c;
+}
+.city-ins-btn.secondary {
+  flex: 0.75;
+  color: #fff8e6;
+  background: linear-gradient(180deg, #2563eb 0%, #1540a8 100%);
+  box-shadow: 0 3px 0 #0d2666;
+}
+.city-ins-btn.ghost {
+  flex: 0.9;
+  color: #ffe58f;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 229, 143, 0.42);
+}
+
 /* Context-Sensitive Floating Building Interaction Prompt (explicitly right-anchored, opposite left virtual joystick!) */
 .city-interact-prompt {
   position: absolute;

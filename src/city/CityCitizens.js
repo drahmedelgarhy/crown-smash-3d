@@ -34,11 +34,15 @@ function makeCartoonFaceTexture({
   const key = `${skinHex}_${eyeHex}_${beard}_${kohl}_${smileStyle}_${isChild}`;
   if (faceTexCache.has(key)) return faceTexCache.get(key);
 
-  const c = makeCanvas(256, 256);
+  const isBrowser = typeof window !== 'undefined' && typeof Image !== 'undefined';
+  const c = makeCanvas(isBrowser ? 512 : 256, isBrowser ? 512 : 256);
   if (!c) return null;
   const ctx = c.getContext('2d');
   if (!ctx || typeof ctx.ellipse !== 'function' || typeof ctx.createRadialGradient !== 'function') {
     return null;
+  }
+  if (isBrowser && typeof ctx.scale === 'function') {
+    ctx.scale(2, 2);
   }
 
   // Base warm skin fill with gentle sunlit forehead & cheek warmth
@@ -358,10 +362,11 @@ export function createCartoonCitizenMesh(profile, sharedMats) {
   const bodyPivot = new THREE.Group();
   root.add(bodyPivot);
 
-  const skinMat = new THREE.MeshPhongMaterial({
+  const skinMat = new THREE.MeshStandardMaterial({
     color: profile.skinHex,
-    specular: 0xffe4c4,
-    shininess: 22,
+    roughness: 0.62,
+    metalness: 0.02,
+    envMapIntensity: 0.65,
   });
   const faceTex = makeCartoonFaceTexture({
     skinHex: profile.skinHex,
@@ -370,29 +375,33 @@ export function createCartoonCitizenMesh(profile, sharedMats) {
     smileStyle: profile.smileStyle || 'warm',
     isChild,
   });
-  const faceMat = new THREE.MeshPhongMaterial({
+  const faceMat = new THREE.MeshStandardMaterial({
     map: faceTex,
     color: 0xffffff,
-    specular: 0xffe6cc,
-    shininess: 24,
+    roughness: 0.58,
+    metalness: 0.02,
+    envMapIntensity: 0.68,
   });
-  const tunicMat = new THREE.MeshPhongMaterial({
+  const tunicMat = new THREE.MeshStandardMaterial({
     color: profile.tunicHex,
-    specular: 0xfff5e0,
-    shininess: 24,
+    roughness: 0.74,
+    metalness: 0.02,
+    envMapIntensity: 0.62,
   });
-  const accentMat = new THREE.MeshPhongMaterial({
+  const accentMat = new THREE.MeshStandardMaterial({
     color: profile.accentHex,
-    specular: 0xffe8a3,
-    shininess: 68,
+    roughness: 0.42,
+    metalness: 0.14,
+    envMapIntensity: 0.85,
   });
-  const hairMat = new THREE.MeshPhongMaterial({
+  const hairMat = new THREE.MeshStandardMaterial({
     color: profile.hairHex,
-    specular: 0x5c5270,
-    shininess: 42,
+    roughness: 0.66,
+    metalness: 0.06,
+    envMapIntensity: 0.68,
   });
-  const goldMat = sharedMats ? sharedMats.gold : new THREE.MeshPhongMaterial({ color: 0xffd038, shininess: 110 });
-  const sandalMat = new THREE.MeshPhongMaterial({ color: 0x7c481d, shininess: 18 });
+  const goldMat = sharedMats ? sharedMats.gold : new THREE.MeshStandardMaterial({ color: 0xf4c430, roughness: 0.24, metalness: 0.88 });
+  const sandalMat = new THREE.MeshStandardMaterial({ color: 0x7c481d, roughness: 0.78, metalness: 0.02 });
 
   // 1. Articulated Legs + Sandals
   const legLen = 0.44 * scaleH;
@@ -675,6 +684,13 @@ export function createCartoonCitizenMesh(profile, sharedMats) {
       headPivot.add(clasp);
     }
   }
+
+  bodyPivot.traverse((obj) => {
+    if (obj.isMesh) {
+      obj.castShadow = true;
+      obj.receiveShadow = true;
+    }
+  });
 
   return {
     root,

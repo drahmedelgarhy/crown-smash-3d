@@ -1,7 +1,14 @@
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { PharaohLionRig, LION_STATES } from '../game/PharaohLionRig.js';
 import { CityAssetFactory } from './CityAssetFactory.js';
 import { CITIZEN_PROFILES, createCartoonCitizenMesh } from './CityCitizens.js';
+import {
+  CAMERA_MODE_CONFIG,
+  clampCameraForMode,
+  computeCollisionSafeDist,
+  computeInspectFrame,
+} from './CityCameraConfig.js';
 import {
   CITY_FOUNTAIN_OBSTACLE,
   CITY_PLAYER_RADIUS,
@@ -23,7 +30,7 @@ function shortestAngleDelta(from, to) {
   return d;
 }
 
-const CAMERA_ZOOM_PRESETS = [5.8, 7.4, 10.2];
+const CAMERA_ZOOM_PRESETS = CAMERA_MODE_CONFIG.explore.presets;
 
 export class CityEngine {
   constructor(container, callbacks = {}) {
@@ -36,6 +43,10 @@ export class CityEngine {
     this._lodTimer = 0;
     this._savePosTimer = 0;
     this._hydratedOnce = false;
+    this._envTex = null;
+    this._assetsReadyPromise = null;
+    this.nileMesh = null;
+    this.feluccas = [];
 
     // Live synced city state snapshot (mutated via Store -> syncCityState)
     this.cityData = {
@@ -55,20 +66,26 @@ export class CityEngine {
     this.joyY = 0;
     this.keys = new Set();
 
-    // Heroic over-the-shoulder third-person follow & orbit camera
-    this.zoomPresetIdx = 1; // 0 = Close (5.8m), 1 = Standard OTS (7.4m), 2 = Scenic (10.2m)
-    this.camYaw = Math.PI;
-    this.targetCamYaw = Math.PI;
-    this.camPitch = 0.22;
-    this.targetCamPitch = 0.22;
-    this.camDist = CAMERA_ZOOM_PRESETS[this.zoomPresetIdx];
-    this.targetCamDist = CAMERA_ZOOM_PRESETS[this.zoomPresetIdx];
+    // Professional 3-mode camera system ('explore' | 'inspect' | 'build')
+    this.cameraMode = 'explore';
+    this.inspectedBuildingId = null;
+    this._inspectFrame = null;
+    this.zoomPresetIdx = 1; // [10.5, 14.2, 20.5]
+    this.camYaw = CAMERA_MODE_CONFIG.explore.defaultYaw;
+    this.targetCamYaw = CAMERA_MODE_CONFIG.explore.defaultYaw;
+    this.camPitch = CAMERA_MODE_CONFIG.explore.defaultPitch;
+    this.targetCamPitch = CAMERA_MODE_CONFIG.explore.defaultPitch;
+    this.camDist = CAMERA_MODE_CONFIG.explore.defaultDist;
+    this.targetCamDist = CAMERA_MODE_CONFIG.explore.defaultDist;
     this._camActualDist = this.camDist;
-    this._camShoulderOffset = 0.48;
-    this.camLookTarget = new THREE.Vector3(0, 1.65, 5.5);
+    this._camShoulderOffset = 0.0;
+    this.camLookTarget = new THREE.Vector3(0, CAMERA_MODE_CONFIG.explore.lookHeight, 4.35);
     this._debugCamOverride = null;
 
-    // Pointer / Touch state for orbit & build dragging
+    // Multi-touch pointer state for orbit, 2-finger pinch zoom & build dragging
+    this._activePointers = new Map();
+    this._pinchStartDist = 0;
+    this._pinchStartCamDist = this.camDist;
     this._orbitPointerId = null;
     this._orbitLastX = 0;
     this._orbitLastY = 0;
@@ -129,16 +146,17 @@ export class CityEngine {
   _initRenderer() {
     this.isLowTierGpu = this._detectLowTierGpu();
     this.renderer = new THREE.WebGLRenderer({
-      antialias: !this.isLowTierGpu,
+      antialias: true,
       alpha: false,
       powerPreference: 'high-performance',
     });
-    const maxDpr = this.isLowTierGpu ? 1.0 : 1.35;
+    const maxDpr = this.isLowTierGpu ? 1.25 : 1.6;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.renderer.toneMapping = this.isLowTierGpu ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.1;
-    this.renderer.shadowMap.enabled = false; // Crisp baked contact shadows keep 60 FPS target budget clean
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 0.90;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.domElement.style.width = '100%';
     this.renderer.domElement.style.height = '100%';
     this.renderer.domElement.style.display = 'block';
@@ -156,29 +174,66 @@ export class CityEngine {
 
   setQualityTier(quality = 'auto') {
     if (!this.renderer) return;
-    let maxDpr = this.isLowTierGpu ? 1.25 : 1.75;
-    if (quality === 'eco') maxDpr = 1.0;
-    else if (quality === 'high') maxDpr = 2.0;
+    let maxDpr = this.isLowTierGpu ? 1.25 : 1.6;
+    let shadowSize = 1024;
+    if (quality === 'eco') {
+      maxDpr = 1.0;
+      shadowSize = 512;
+    } else if (quality === 'high') {
+      maxDpr = 2.0;
+      shadowSize = 2048;
+    }
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
+    if (this.sunLight && this.sunLight.shadow) {
+      this.sunLight.shadow.mapSize.set(shadowSize, shadowSize);
+      if (this.sunLight.shadow.map) {
+        this.sunLight.shadow.map.dispose();
+        this.sunLight.shadow.map = null;
+      }
+    }
     this.resize();
   }
 
   _initScene() {
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x88d4ff);
-    this.scene.fog = new THREE.Fog(0xf4dba8, 42, 118);
+    this.scene.background = new THREE.Color(0x52b8ff);
+    this.scene.fog = new THREE.Fog(0xbfe4ff, 88, 190);
 
-    this.camera = new THREE.PerspectiveCamera(46, 9 / 16, 0.25, 185);
+    try {
+      const pmrem = new THREE.PMREMGenerator(this.renderer);
+      const roomEnv = new RoomEnvironment();
+      this._envTex = pmrem.fromScene(roomEnv, 0.04).texture;
+      this.scene.environment = this._envTex;
+      if ('environmentIntensity' in this.scene) {
+        this.scene.environmentIntensity = 0.34;
+      }
+      roomEnv.dispose();
+      pmrem.dispose();
+    } catch {
+      // Safe fallback in minimal WebGL environments
+    }
+
+    this.camera = new THREE.PerspectiveCamera(46, 9 / 16, 0.25, 195);
     this.resize();
 
-    this.hemiLight = new THREE.HemisphereLight(0xfffef8, 0xd8a862, 1.12);
+    this.hemiLight = new THREE.HemisphereLight(0xfffaf0, 0x9c6e38, 0.42);
     this.scene.add(this.hemiLight);
 
-    this.sunLight = new THREE.DirectionalLight(0xfff5db, 1.42);
-    this.sunLight.position.set(16, 28, 18);
+    this.sunLight = new THREE.DirectionalLight(0xfff0cc, 1.95);
+    this.sunLight.position.set(16, 26, 18);
+    this.sunLight.castShadow = true;
+    this.sunLight.shadow.mapSize.set(1024, 1024);
+    this.sunLight.shadow.camera.left = -24;
+    this.sunLight.shadow.camera.right = 24;
+    this.sunLight.shadow.camera.top = 24;
+    this.sunLight.shadow.camera.bottom = -24;
+    this.sunLight.shadow.camera.near = 4;
+    this.sunLight.shadow.camera.far = 78;
+    this.sunLight.shadow.bias = -0.0005;
+    this.sunLight.shadow.normalBias = 0.035;
     this.scene.add(this.sunLight);
 
-    this.rimLight = new THREE.DirectionalLight(0x82e6ff, 0.42);
+    this.rimLight = new THREE.DirectionalLight(0x70d6ff, 0.24);
     this.rimLight.position.set(-18, 12, -16);
     this.scene.add(this.rimLight);
 
@@ -190,38 +245,38 @@ export class CityEngine {
     const m = ['day', 'sunset', 'night'].includes(mode) ? mode : 'day';
     this.timeOfDay = m;
     if (m === 'sunset') {
-      this.scene.background.setHex(0xf4976c);
-      this.scene.fog.color.setHex(0xf3a678);
-      this.hemiLight.color.setHex(0xffd2a6);
-      this.hemiLight.groundColor.setHex(0x8e4c36);
-      this.hemiLight.intensity = 0.96;
-      this.sunLight.color.setHex(0xff9b42);
+      this.scene.background.setHex(0xe88356);
+      this.scene.fog.color.setHex(0xe89766);
+      this.hemiLight.color.setHex(0xffc998);
+      this.hemiLight.groundColor.setHex(0x6e3a28);
+      this.hemiLight.intensity = 0.48;
+      this.sunLight.color.setHex(0xff9238);
       this.sunLight.position.set(-22, 13, 14);
-      this.sunLight.intensity = 1.46;
-      this.rimLight.color.setHex(0xa864ff);
-      this.rimLight.intensity = 0.58;
+      this.sunLight.intensity = 1.9;
+      this.rimLight.color.setHex(0x9a54ff);
+      this.rimLight.intensity = 0.40;
     } else if (m === 'night') {
       this.scene.background.setHex(0x0c1b47);
       this.scene.fog.color.setHex(0x13275e);
       this.hemiLight.color.setHex(0x6fa8ff);
       this.hemiLight.groundColor.setHex(0x1b274d);
-      this.hemiLight.intensity = 0.78;
+      this.hemiLight.intensity = 0.50;
       this.sunLight.color.setHex(0x9ecaff);
       this.sunLight.position.set(12, 24, -14);
-      this.sunLight.intensity = 0.88;
+      this.sunLight.intensity = 0.92;
       this.rimLight.color.setHex(0xffcc55);
-      this.rimLight.intensity = 0.72;
+      this.rimLight.intensity = 0.55;
     } else {
-      this.scene.background.setHex(0x88d4ff);
-      this.scene.fog.color.setHex(0xf4dba8);
-      this.hemiLight.color.setHex(0xfffef8);
-      this.hemiLight.groundColor.setHex(0xd8a862);
-      this.hemiLight.intensity = 1.12;
-      this.sunLight.color.setHex(0xfff5db);
-      this.sunLight.position.set(16, 28, 18);
-      this.sunLight.intensity = 1.42;
-      this.rimLight.color.setHex(0x82e6ff);
-      this.rimLight.intensity = 0.42;
+      this.scene.background.setHex(0x52b8ff);
+      this.scene.fog.color.setHex(0xbfe4ff);
+      this.hemiLight.color.setHex(0xfffaf0);
+      this.hemiLight.groundColor.setHex(0x9c6e38);
+      this.hemiLight.intensity = 0.42;
+      this.sunLight.color.setHex(0xfff0cc);
+      this.sunLight.position.set(16, 26, 18);
+      this.sunLight.intensity = 1.95;
+      this.rimLight.color.setHex(0x70d6ff);
+      this.rimLight.intensity = 0.24;
     }
     if (this.skyDome) {
       this.skyDome.skyMat.map = this.skyDome.textures[m] || this.skyDome.textures.day;
@@ -240,6 +295,8 @@ export class CityEngine {
     this.terrainRoot = terrain.root;
     this.eastLockGroup = terrain.eastLockGroup;
     this.zoneLockGroups = terrain.zoneLockGroups || { east_oasis: terrain.eastLockGroup };
+    this.nileMesh = terrain.nileMesh || null;
+    this.feluccas = terrain.feluccas || [];
     this.scene.add(this.terrainRoot);
 
     this.fountain = this.assets.createCentralFountain();
@@ -275,6 +332,73 @@ export class CityEngine {
     this.previewRoot = new THREE.Group();
     this.previewRoot.name = 'cityBuildPreviewRoot';
     this.scene.add(this.previewRoot);
+
+    // Kick off async Blender 4.0.2 GLB + PBR texture loading & seamless in-place upgrade
+    this._assetsReadyPromise = this.assets.preloadKingdomAssets().then((ok) => {
+      if (ok) this._hotUpgradeLoadedAssets();
+      return ok;
+    });
+  }
+
+  waitForAssetsReady() {
+    return this._assetsReadyPromise || Promise.resolve(false);
+  }
+
+  _hotUpgradeLoadedAssets() {
+    // 1. Central Lotus Fountain
+    if (this.fountain && this.fountain.group) {
+      this.scene.remove(this.fountain.group);
+    }
+    this.fountain = this.assets.createCentralFountain();
+    this.scene.add(this.fountain.group);
+
+    // 2. Instanced Blender palms, ornate lanterns & shrubs
+    if (this.instEnvGroup) {
+      this.scene.remove(this.instEnvGroup);
+    }
+    const instEnv = this.assets.createInstancedEnvironment();
+    this.instEnvGroup = instEnv.group;
+    this.staticCircles = instEnv.staticCircles;
+    this.scene.add(this.instEnvGroup);
+
+    // 3. Upgrade mounted buildings in-place preserving positions, rotations, visibility & IDs
+    for (const [id, entry] of this.buildingEntries.entries()) {
+      const rec = entry.record;
+      const wasVis = entry.group.visible;
+      this.buildingsGroup.remove(entry.group);
+      const built = this.assets.createBuildingMesh(rec.type, rec.level);
+      built.group.position.set(rec.x, 0, rec.z);
+      built.group.rotation.y = rec.rotation || 0;
+      built.group.visible = wasVis;
+      built.group.userData = { buildingId: rec.id, buildingType: rec.type };
+      this.buildingsGroup.add(built.group);
+      entry.group = built.group;
+      entry.lodHighDetail = built.lodHighDetail;
+      entry.animated = built.animated;
+      entry.spawnAnim = 1;
+    }
+
+    // 4. Upgrade active build preview mesh if open
+    if (this.preview && this.preview.group) {
+      const { type, buildingId, mode, x, z, rotation } = this.preview;
+      const recLevel = mode === 'move' && this.buildingEntries.has(buildingId)
+        ? this.buildingEntries.get(buildingId).record.level
+        : 1;
+      const oldHolder = this.preview.group;
+      this.previewRoot.remove(oldHolder);
+      const built = this.assets.createBuildingMesh(type, recLevel);
+      const spec = getBuildingSpec(type);
+      const footprint = this.assets.createPlacementFootprint(spec.footprint.w, spec.footprint.d);
+      const holder = new THREE.Group();
+      holder.add(built.group);
+      holder.add(footprint.group);
+      holder.position.set(x, 0, z);
+      holder.rotation.y = rotation || 0;
+      this.previewRoot.add(holder);
+      this.preview.group = holder;
+      this.preview.footprint = footprint;
+      this._applyPreviewVisualValidity();
+    }
   }
 
   _initPlayer() {
@@ -282,7 +406,7 @@ export class CityEngine {
     this.playerContainer.name = 'cityPlayerContainer';
     this.scene.add(this.playerContainer);
 
-    const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1.45, 1.45), this.assets.mats.shadowDisc);
+    const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1.32, 1.32), this.assets.mats.shadowDisc);
     shadow.rotation.x = -Math.PI / 2;
     shadow.position.y = 0.03;
     this.playerContainer.add(shadow);
@@ -297,8 +421,14 @@ export class CityEngine {
     }
     this.cosmeticId = cosmeticId || 'pharaoh_default';
     this.lionRig = new PharaohLionRig(this.cosmeticId);
-    this.lionRig.root.scale.setScalar(0.76);
+    this.lionRig.root.scale.setScalar(0.68);
     this.lionRig.root.position.set(0, 0.02, 0);
+    this.lionRig.root.traverse((obj) => {
+      if (obj.isMesh) {
+        obj.castShadow = true;
+        obj.receiveShadow = true;
+      }
+    });
     this.lionRig.setState(LION_STATES.IDLE);
     this.playerContainer.add(this.lionRig.root);
   }
@@ -348,16 +478,16 @@ export class CityEngine {
   }
 
   _initEffectsPool() {
-    // Pooled fountain splash droplets (20 spheres, zero runtime allocation)
-    const dropGeo = new THREE.SphereGeometry(0.085, 6, 6);
-    for (let i = 0; i < 20; i++) {
-      const m = new THREE.Mesh(dropGeo, this.assets.mats.cyanGlow);
+    // Pooled delicate translucent fountain water spray droplets (zero runtime allocation)
+    const dropGeo = new THREE.SphereGeometry(0.044, 6, 6);
+    for (let i = 0; i < 24; i++) {
+      const m = new THREE.Mesh(dropGeo, this.assets.mats.spray);
       this.scene.add(m);
       this.fountainParticles.push({
         mesh: m,
-        phase: (i / 20) * Math.PI * 2,
-        angle: (i / 20) * Math.PI * 2 * 2.3,
-        speed: 0.75 + (i % 4) * 0.12,
+        phase: (i / 24) * Math.PI * 2,
+        angle: (i / 24) * Math.PI * 2 * 2.3,
+        speed: 0.78 + (i % 4) * 0.11,
       });
     }
 
@@ -514,8 +644,93 @@ export class CityEngine {
     this._applyCameraTransform(1);
   }
 
+  getCameraState() {
+    return {
+      mode: this.cameraMode,
+      yaw: +this.camYaw.toFixed(4),
+      pitch: +this.camPitch.toFixed(4),
+      dist: +this._camActualDist.toFixed(3),
+      targetDist: +this.targetCamDist.toFixed(3),
+      inspectedBuildingId: this.inspectedBuildingId,
+      zoomPresetIdx: this.zoomPresetIdx,
+    };
+  }
+
+  setCameraMode(mode = 'explore') {
+    const next = ['explore', 'inspect', 'build'].includes(mode) ? mode : 'explore';
+    if (next === 'explore' && this.cameraMode === 'inspect') {
+      this.exitInspection();
+      return;
+    }
+    if (next === 'build') {
+      if (!this.buildMode) this.setBuildMode(true);
+      return;
+    }
+    if (this.buildMode && next !== 'build') {
+      this.setBuildMode(false);
+    }
+    this.cameraMode = next;
+  }
+
+  inspectBuilding(buildingId) {
+    const entry = this.buildingEntries.get(buildingId);
+    if (!entry || !entry.spec) return false;
+    if (this.buildMode) this.setBuildMode(false);
+    this._debugCamOverride = null;
+    const frame = computeInspectFrame(entry.record, entry.spec);
+    this.cameraMode = 'inspect';
+    this.inspectedBuildingId = buildingId;
+    this._inspectFrame = frame;
+    this.targetCamYaw = frame.yaw;
+    this.targetCamPitch = frame.pitch;
+    this.targetCamDist = frame.dist;
+    this.interactRingMesh.visible = true;
+    this.interactRingMesh.position.set(entry.record.x, 0.055, entry.record.z);
+    if (this.callbacks.onInspectChange) {
+      this.callbacks.onInspectChange({ building: entry.record, spec: entry.spec });
+    }
+    return true;
+  }
+
+  exitInspection() {
+    if (this.cameraMode !== 'inspect' && !this.inspectedBuildingId) return;
+    this.inspectedBuildingId = null;
+    this._inspectFrame = null;
+    if (!this.buildMode) {
+      this.cameraMode = 'explore';
+      this.targetCamPitch = CAMERA_MODE_CONFIG.explore.defaultPitch;
+      this.targetCamDist = CAMERA_ZOOM_PRESETS[this.zoomPresetIdx];
+    }
+    if (this.callbacks.onInspectChange) {
+      this.callbacks.onInspectChange(null);
+    }
+  }
+
+  zoomCameraBy(delta = 0) {
+    this._debugCamOverride = null;
+    const clamped = clampCameraForMode(
+      this.cameraMode,
+      { dist: this.targetCamDist + delta, pitch: this.targetCamPitch },
+      this._inspectFrame
+    );
+    this.targetCamDist = clamped.dist;
+    return this.targetCamDist;
+  }
+
+  setCameraPoseExact(pos, look) {
+    if (!Array.isArray(pos) || !Array.isArray(look)) return;
+    this._debugCamOverride = {
+      pos: new THREE.Vector3(pos[0], pos[1], pos[2]),
+      look: new THREE.Vector3(look[0], look[1], look[2]),
+    };
+    this._applyCameraTransform(1);
+  }
+
   cycleCameraZoom() {
     this.zoomPresetIdx = (this.zoomPresetIdx + 1) % CAMERA_ZOOM_PRESETS.length;
+    if (this.cameraMode === 'inspect') {
+      this.exitInspection();
+    }
     if (!this.buildMode) {
       this.targetCamDist = CAMERA_ZOOM_PRESETS[this.zoomPresetIdx];
     }
@@ -562,16 +777,22 @@ export class CityEngine {
 
   // ==================== BUILD MODE CONTROLLER ====================
   setBuildMode(enabled) {
-    this.buildMode = Boolean(enabled);
+    const next = Boolean(enabled);
+    if (next && this.cameraMode === 'inspect') {
+      this.exitInspection();
+    }
+    this.buildMode = next;
     this._debugCamOverride = null;
     this.gridHelper.visible = this.buildMode;
     if (!this.buildMode) {
       this.cancelPreview();
-      this.targetCamPitch = 0.22;
+      this.cameraMode = 'explore';
+      this.targetCamPitch = CAMERA_MODE_CONFIG.explore.defaultPitch;
       this.targetCamDist = CAMERA_ZOOM_PRESETS[this.zoomPresetIdx];
     } else {
-      this.targetCamPitch = 0.62;
-      this.targetCamDist = 14.5;
+      this.cameraMode = 'build';
+      this.targetCamPitch = CAMERA_MODE_CONFIG.build.defaultPitch;
+      this.targetCamDist = CAMERA_MODE_CONFIG.build.defaultDist;
       this.interactRingMesh.visible = false;
     }
     this._notifyBuildPreview();
@@ -785,9 +1006,12 @@ export class CityEngine {
   rotateCameraBy(deltaYaw, deltaPitch = 0) {
     this._debugCamOverride = null;
     this.targetCamYaw += deltaYaw;
-    const minP = this.buildMode ? 0.34 : 0.12;
-    const maxP = this.buildMode ? 0.86 : 0.66;
-    this.targetCamPitch = THREE.MathUtils.clamp(this.targetCamPitch + deltaPitch, minP, maxP);
+    const clamped = clampCameraForMode(
+      this.cameraMode,
+      { dist: this.targetCamDist, pitch: this.targetCamPitch + deltaPitch },
+      this._inspectFrame
+    );
+    this.targetCamPitch = clamped.pitch;
   }
 
   _clientToGround(clientX, clientY) {
@@ -827,7 +1051,20 @@ export class CityEngine {
     const dom = this.renderer.domElement;
 
     this._onPointerDown = (e) => {
-      if (!this.running) return;
+      if (!this.running || e.target !== dom) return;
+      this._activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      // Two-finger pinch-to-zoom cancels single-finger orbit cleanly without jump
+      if (this._activePointers.size === 2) {
+        this._orbitPointerId = null;
+        this._buildDragPointerId = null;
+        this._buildDragging = false;
+        const pts = Array.from(this._activePointers.values());
+        this._pinchStartDist = Math.max(12, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y));
+        this._pinchStartCamDist = this.targetCamDist;
+        return;
+      }
+
       this._pointerDownClient = { x: e.clientX, y: e.clientY };
 
       if (this.buildMode && this.preview) {
@@ -854,6 +1091,21 @@ export class CityEngine {
 
     this._onPointerMove = (e) => {
       if (!this.running) return;
+      if (this._activePointers.has(e.pointerId)) {
+        this._activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      }
+      if (this._activePointers.size === 2 && this._pinchStartDist > 0) {
+        const pts = Array.from(this._activePointers.values());
+        const curDist = Math.max(12, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y));
+        const scale = this._pinchStartDist / curDist;
+        const clamped = clampCameraForMode(
+          this.cameraMode,
+          { dist: this._pinchStartCamDist * scale, pitch: this.targetCamPitch },
+          this._inspectFrame
+        );
+        this.targetCamDist = clamped.dist;
+        return;
+      }
       if (this._buildDragging && e.pointerId === this._buildDragPointerId && this.preview) {
         const pt = this._clientToGround(e.clientX, e.clientY);
         if (pt) this.setPreviewPosition(pt.x, pt.z);
@@ -869,6 +1121,11 @@ export class CityEngine {
     };
 
     this._onPointerUp = (e) => {
+      const wasPinching = this._activePointers.size >= 2;
+      this._activePointers.delete(e.pointerId);
+      if (this._activePointers.size < 2) {
+        this._pinchStartDist = 0;
+      }
       if (e.pointerId === this._buildDragPointerId) {
         this._buildDragPointerId = null;
         this._buildDragging = false;
@@ -876,26 +1133,41 @@ export class CityEngine {
       }
       if (e.pointerId === this._orbitPointerId) {
         this._orbitPointerId = null;
+        if (wasPinching) return;
         const moved = Math.hypot(e.clientX - this._pointerDownClient.x, e.clientY - this._pointerDownClient.y);
-        // Clean tap in Build Mode: move active preview to tapped ground OR pick up an existing building!
-        if (this.buildMode && moved < 10) {
-          if (this.preview) {
-            const pt = this._clientToGround(e.clientX, e.clientY);
-            if (pt) this.setPreviewPosition(pt.x, pt.z);
+        if (moved < 10) {
+          if (this.buildMode) {
+            if (this.preview) {
+              const pt = this._clientToGround(e.clientX, e.clientY);
+              if (pt) this.setPreviewPosition(pt.x, pt.z);
+            } else {
+              const pickedId = this._pickBuildingAtClient(e.clientX, e.clientY);
+              if (pickedId) this.startMoveBuilding(pickedId);
+            }
           } else {
             const pickedId = this._pickBuildingAtClient(e.clientX, e.clientY);
             if (pickedId) {
-              this.startMoveBuilding(pickedId);
+              this.inspectBuilding(pickedId);
+            } else if (this.cameraMode === 'inspect') {
+              this.exitInspection();
             }
           }
         }
       }
     };
 
+    this._onWheel = (e) => {
+      if (!this.running || e.target !== dom) return;
+      e.preventDefault();
+      this.zoomCameraBy(e.deltaY * 0.012);
+    };
+
     this._onKeyDown = (e) => {
       if (!this.running) return;
       if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
         this.keys.add(e.code);
+      } else if (e.code === 'Escape' && this.cameraMode === 'inspect') {
+        this.exitInspection();
       } else if (e.code === 'KeyR' && this.buildMode && this.preview) {
         this.rotatePreview(Math.PI / 4);
       } else if (e.code === 'KeyE' && !this.buildMode && this.nearestInteractive && this.callbacks.onInteractTrigger) {
@@ -910,6 +1182,7 @@ export class CityEngine {
     this._onResize = () => this.resize();
 
     dom.addEventListener('pointerdown', this._onPointerDown);
+    dom.addEventListener('wheel', this._onWheel, { passive: false });
     window.addEventListener('pointermove', this._onPointerMove);
     window.addEventListener('pointerup', this._onPointerUp);
     window.addEventListener('pointercancel', this._onPointerUp);
@@ -949,6 +1222,8 @@ export class CityEngine {
     this.keys.clear();
     this.joyX = 0;
     this.joyY = 0;
+    this._activePointers.clear();
+    this._pinchStartDist = 0;
     this._orbitPointerId = null;
     this._buildDragPointerId = null;
     this._buildDragging = false;
@@ -980,6 +1255,9 @@ export class CityEngine {
     let targetSpeed = 0;
     let turnRate = 0;
     if (mag > 0.06) {
+      if (this.cameraMode === 'inspect' && mag > 0.12) {
+        this.exitInspection();
+      }
       const fx = Math.sin(this.camYaw);
       const fz = Math.cos(this.camYaw);
       const rx = -fz;
@@ -1053,8 +1331,17 @@ export class CityEngine {
     // 4. Smooth over-the-shoulder collision-aware third-person camera
     this._applyCameraTransform(dt);
 
-    // 5. Building proximity sensor (disabled while in Build Mode)
-    if (!this.buildMode) {
+    // 5. Building proximity sensor (disabled while in Build Mode; ring highlights inspected building in Inspect Mode)
+    if (this.cameraMode === 'inspect' && this.inspectedBuildingId) {
+      const entry = this.buildingEntries.get(this.inspectedBuildingId);
+      if (entry) {
+        this.interactRingMesh.visible = true;
+        this.interactRingMesh.position.set(entry.record.x, 0.055, entry.record.z);
+        const pulse = 1 + Math.sin(this.elapsed * 4.5) * 0.05;
+        const baseScale = Math.max(entry.spec.footprint.w, entry.spec.footprint.d) * 0.25;
+        this.interactRingMesh.scale.setScalar(baseScale * pulse);
+      }
+    } else if (!this.buildMode) {
       const nearest = findNearestInteractiveBuilding(this.playerPos.x, this.playerPos.z, this.cityData.buildings);
       const nextId = nearest ? nearest.building.id : null;
       if (nearest) {
@@ -1128,6 +1415,17 @@ export class CityEngine {
         this.fountain.finialCrystal.position.y = 3.55 + Math.sin(this.elapsed * 2.8) * 0.11;
       }
     }
+    if (this.assets && this.assets.nileWaterTex) {
+      this.assets.nileWaterTex.offset.y += dt * 0.06;
+    }
+    if (this.feluccas && this.feluccas.length > 0) {
+      for (let i = 0; i < this.feluccas.length; i++) {
+        const f = this.feluccas[i];
+        f.group.position.z = f.baseZ + Math.sin(this.elapsed * 0.18 + f.phase) * 9.5;
+        f.group.position.y = 0.04 + Math.sin(this.elapsed * 1.4 + f.phase) * 0.06;
+        f.group.rotation.z = Math.sin(this.elapsed * 1.1 + f.phase) * 0.04;
+      }
+    }
     for (let i = 0; i < this.fountainParticles.length; i++) {
       const fp = this.fountainParticles[i];
       const t = ((this.elapsed * fp.speed + fp.phase) % 1 + 1) % 1;
@@ -1185,22 +1483,29 @@ export class CityEngine {
     this.camPitch += (this.targetCamPitch - this.camPitch) * camAlpha;
     this.camDist += (this.targetCamDist - this.camDist) * camAlpha;
 
-    const targetShoulder = this.buildMode ? 0 : 0.48;
-    this._camShoulderOffset += (targetShoulder - this._camShoulderOffset) * camAlpha;
-
-    // Frame smoothly ahead of the Pharaoh Lion (or blend toward active preview in Build Mode)
     const fx = Math.sin(this.camYaw);
     const fz = Math.cos(this.camYaw);
-    const rx = -fz;
-    const rz = fx;
 
-    let focusX = this.playerPos.x + rx * this._camShoulderOffset + fx * (this.buildMode ? 0 : 0.9);
-    let focusZ = this.playerPos.z + rz * this._camShoulderOffset + fz * (this.buildMode ? 0 : 0.9);
-    const focusY = this.buildMode ? 1.2 : 1.68;
+    let focusX = this.playerPos.x;
+    let focusY = CAMERA_MODE_CONFIG.explore.lookHeight;
+    let focusZ = this.playerPos.z;
+    let ignoreId = null;
 
-    if (this.buildMode && this.preview) {
-      focusX = this.playerPos.x * 0.3 + this.preview.x * 0.7;
-      focusZ = this.playerPos.z * 0.3 + this.preview.z * 0.7;
+    if (this.cameraMode === 'inspect' && this._inspectFrame) {
+      focusX = this._inspectFrame.focusX;
+      focusY = this._inspectFrame.focusY;
+      focusZ = this._inspectFrame.focusZ;
+      ignoreId = this.inspectedBuildingId;
+    } else if (this.cameraMode === 'build' || this.buildMode) {
+      focusY = CAMERA_MODE_CONFIG.build.lookHeight;
+      if (this.preview) {
+        focusX = this.playerPos.x * 0.25 + this.preview.x * 0.75;
+        focusZ = this.playerPos.z * 0.25 + this.preview.z * 0.75;
+      }
+    } else {
+      // Scenic elevated explore view framing Pharaoh Lion + Fountain + Palace skyline cleanly
+      focusX = this.playerPos.x + fx * CAMERA_MODE_CONFIG.explore.forwardLead;
+      focusZ = this.playerPos.z + fz * CAMERA_MODE_CONFIG.explore.forwardLead;
     }
 
     const followAlpha = dt >= 1 ? 1 : 1 - Math.exp(-7.8 * dt);
@@ -1208,42 +1513,16 @@ export class CityEngine {
     this.camLookTarget.y += (focusY - this.camLookTarget.y) * followAlpha;
     this.camLookTarget.z += (focusZ - this.camLookTarget.z) * followAlpha;
 
-    // Collision-aware spring pullback so the camera never clips inside buildings
-    let safeDist = this.camDist;
-    if (!this.buildMode && this.cityData.buildings.length > 0) {
-      const cosP = Math.cos(this.camPitch);
-      const sinP = Math.sin(this.camPitch);
-      const steps = 6;
-      for (let s = 1; s <= steps; s++) {
-        const testDist = (this.camDist * s) / steps;
-        const testY = this.camLookTarget.y + sinP * testDist;
-        if (testY > 4.6) continue; // Above building rooftops
-        const tx = this.camLookTarget.x - fx * cosP * testDist;
-        const tz = this.camLookTarget.z - fz * cosP * testDist;
-        let blocked = false;
-        for (let bIdx = 0; bIdx < this.cityData.buildings.length; bIdx++) {
-          const b = this.cityData.buildings[bIdx];
-          const spec = getBuildingSpec(b.type);
-          if (!spec || spec.walkable || spec.category === 'road') continue;
-          if (
-            circleOverlapsObb(
-              tx,
-              tz,
-              0.7,
-              { x: b.x, z: b.z, w: spec.footprint.w, d: spec.footprint.d, rotation: b.rotation || 0 },
-              0.18
-            )
-          ) {
-            blocked = true;
-            break;
-          }
-        }
-        if (blocked) {
-          safeDist = Math.max(3.6, ((s - 1) / steps) * this.camDist);
-          break;
-        }
-      }
-    }
+    const safeDist = this.cameraMode === 'build'
+      ? this.camDist
+      : computeCollisionSafeDist(
+          this.camLookTarget,
+          this.camYaw,
+          this.camPitch,
+          this.camDist,
+          this.cityData.buildings,
+          ignoreId
+        );
 
     const distAlpha = dt >= 1 ? 1 : 1 - Math.exp((safeDist < this._camActualDist ? -15 : -6.5) * dt);
     this._camActualDist += (safeDist - this._camActualDist) * distAlpha;
@@ -1253,7 +1532,7 @@ export class CityEngine {
 
     this.camera.position.set(
       this.camLookTarget.x - fx * horiz,
-      Math.max(1.25, this.camLookTarget.y + vert),
+      Math.max(1.35, this.camLookTarget.y + vert),
       this.camLookTarget.z - fz * horiz
     );
     this.camera.lookAt(this.camLookTarget);
@@ -1398,6 +1677,9 @@ export class CityEngine {
     return {
       running: this.running,
       buildMode: this.buildMode,
+      cameraMode: this.cameraMode,
+      inspectedBuildingId: this.inspectedBuildingId,
+      assetsLoaded: Boolean(this.assets && this.assets.assetsLoaded),
       playerPos: { x: +this.playerPos.x.toFixed(2), z: +this.playerPos.z.toFixed(2), yaw: +this.playerYaw.toFixed(3) },
       playerSpeed: +this.playerSpeed.toFixed(2),
       lionState: this.lionRig ? this.lionRig.state : null,
@@ -1430,6 +1712,7 @@ export class CityEngine {
     const dom = this.renderer && this.renderer.domElement;
     if (dom) {
       dom.removeEventListener('pointerdown', this._onPointerDown);
+      if (this._onWheel) dom.removeEventListener('wheel', this._onWheel);
     }
     window.removeEventListener('pointermove', this._onPointerMove);
     window.removeEventListener('pointerup', this._onPointerUp);
@@ -1437,6 +1720,10 @@ export class CityEngine {
     window.removeEventListener('keydown', this._onKeyDown);
     window.removeEventListener('keyup', this._onKeyUp);
     window.removeEventListener('resize', this._onResize);
+    if (this._envTex) {
+      this._envTex.dispose();
+      this._envTex = null;
+    }
     if (this.renderer) this.renderer.dispose();
   }
 }

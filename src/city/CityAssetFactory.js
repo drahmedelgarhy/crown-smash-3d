@@ -1,5 +1,56 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+
+const KINGDOM_GLB_FILES = Object.freeze({
+  royal_palace: 'king_royal_palace.glb',
+  fountain: 'king_fountain.glb',
+  nile_villa: 'king_nile_villa.glb',
+  royal_manor: 'king_royal_manor.glb',
+  gold_mine: 'king_gold_mine.glb',
+  gem_temple: 'king_gem_temple.glb',
+  cannon_workshop: 'king_cannon_workshop.glb',
+  hero_academy: 'king_hero_academy.glb',
+  grand_bazaar: 'king_grand_bazaar.glb',
+  festival_pavilion: 'king_festival_pavilion.glb',
+  market_stall: 'king_market_stall.glb',
+  lotus_garden: 'king_lotus_garden.glb',
+  palm_oasis: 'king_palm_oasis.glb',
+  sandstone_arch: 'king_sandstone_arch.glb',
+  golden_obelisk: 'king_golden_obelisk.glb',
+  crystal_fountain: 'king_crystal_fountain.glb',
+  sphinx_monument: 'king_sphinx_monument.glb',
+  palm_tree: 'king_palm_tree.glb',
+  lantern_post: 'king_lantern_post.glb',
+});
+
+const SEMANTIC_MAT_MAP = Object.freeze({
+  K_Sandstone: 'sandstone',
+  K_SandstoneDark: 'sandstoneDark',
+  K_Marble: 'marble',
+  K_Gold: 'gold',
+  K_Lapis: 'lapis',
+  K_Emerald: 'emerald',
+  K_Purple: 'purple',
+  K_Crimson: 'crimson',
+  K_Wood: 'wood',
+  K_Terracotta: 'terracotta',
+  K_Water: 'water',
+  K_WindowGlow: 'windowGlow',
+  K_AwningBlue: 'awningBlue',
+  K_AwningPurple: 'awningPurple',
+  K_Rock: 'rock',
+  K_Iron: 'iron',
+  K_PalmTrunk: 'palmTrunk',
+  K_PalmLeaf: 'palmLeaf',
+  K_LotusPink: 'lotusPink',
+  K_AmethystGlow: 'amethystGlow',
+  K_CyanGlow: 'cyanGlow',
+  K_EmberGlow: 'emberGlow',
+  K_Cream: 'cream',
+  K_DarkArch: 'darkArch',
+  K_PalaceDoor: 'palaceDoor',
+});
 
 function makeCanvas(w, h) {
   if (typeof document !== 'undefined' && document.createElement) {
@@ -50,18 +101,23 @@ export function batchGroupByMaterial(group, excludeSet = new Set()) {
     if (!merged) return;
     for (let i = 0; i < meshes.length; i++) group.remove(meshes[i]);
     const combined = new THREE.Mesh(merged, mat);
+    combined.castShadow = mat !== undefined && !mat.transparent;
+    combined.receiveShadow = true;
     group.add(combined);
   });
 }
 
 export class CityAssetFactory {
   constructor() {
+    this.glbs = new Map(); // key -> THREE.Group template
+    this.assetsLoaded = false;
+    this._preloadPromise = null;
     this._initTextures();
     this._initMaterials();
   }
 
   _initTextures() {
-    // 1. Sunlit Egyptian City Ground (1024x1024 world map covering [-26..+26] x [-26..+26])
+    // 1. Sunlit Egyptian City Ground (2048x2048 in browser, stub-safe in Node)
     this.groundTex = this._makeGroundTexture();
     this.sandstoneTex = this._makeSandstoneTexture();
     this.palaceDoorTex = this._makePalaceDoorTexture();
@@ -69,6 +125,7 @@ export class CityAssetFactory {
     this.awningPurpleTex = this._makeStripedTexture('#7928ca', '#fff4df');
     this.waterTex = this._makeWaterTexture();
     this.shadowDiscTex = this._makeShadowDiscTexture();
+    this.nileWaterTex = this._makeNileWaterTexture();
   }
 
   _makePalaceDoorTexture() {
@@ -123,19 +180,21 @@ export class CityAssetFactory {
   }
 
   _makeGroundTexture() {
-    const c = makeCanvas(1024, 1024);
+    const isBrowser = typeof window !== 'undefined' && typeof Image !== 'undefined';
+    const W = isBrowser ? 2048 : 1024;
+    const H = W;
+    const c = makeCanvas(W, H);
     if (!c) return null;
     const ctx = c.getContext('2d');
-    const W = 1024;
-    const H = 1024;
+    const S = W / 1024;
     const toPx = (world) => ((world + 31) / 62) * W;
     const toLen = (len) => (len / 62) * W;
 
     // Warm sunlit golden oasis sand base
-    const sandGrad = ctx.createRadialGradient(W * 0.48, H * 0.5, 60, W * 0.5, H * 0.5, W * 0.62);
-    sandGrad.addColorStop(0, '#f7dfb0');
-    sandGrad.addColorStop(0.55, '#ecc886');
-    sandGrad.addColorStop(1, '#d8aa62');
+    const sandGrad = ctx.createRadialGradient(W * 0.48, H * 0.5, 60 * S, W * 0.5, H * 0.5, W * 0.62);
+    sandGrad.addColorStop(0, '#f4dba9');
+    sandGrad.addColorStop(0.55, '#e8c484');
+    sandGrad.addColorStop(1, '#d3a55f');
     ctx.fillStyle = sandGrad;
     ctx.fillRect(0, 0, W, H);
 
@@ -145,57 +204,71 @@ export class CityAssetFactory {
     const cz0 = toPx(-17.5);
     const cz1 = toPx(17.5);
 
-    ctx.fillStyle = '#f3dfb8';
+    ctx.fillStyle = '#efe0c0';
     ctx.fillRect(cx0, cz0, cx1 - cx0, cz1 - cz0);
 
-    // Oasis emerald grass lawn quadrants framing the stone boulevards
+    // Subtle dappled sandstone flagstone tone variation
+    if (isBrowser) {
+      const tile = toLen(1.6);
+      for (let ix = 0; ix < 26; ix++) {
+        for (let iz = 0; iz < 24; iz++) {
+          const h = ((ix * 73 + iz * 137) % 19) / 19;
+          ctx.fillStyle = h > 0.55 ? 'rgba(255, 248, 224, 0.24)' : 'rgba(182, 140, 82, 0.08)';
+          ctx.fillRect(cx0 + ix * tile, cz0 + iz * tile, tile - 1, tile - 1);
+        }
+      }
+    }
+
+    // Lush mottled oasis emerald grass lawn quadrants framing stone boulevards
     const grassPads = [
       [-16.6, -16.6, 13.0, 12.6],
       [3.6, -16.6, 9.2, 12.6],
       [-16.6, 3.8, 13.0, 12.8],
       [3.6, 3.8, 9.2, 12.8],
     ];
-    ctx.fillStyle = '#79c255';
     grassPads.forEach(([x, z, w, h]) => {
       const px = toPx(x);
       const pz = toPx(z);
+      const gGrad = ctx.createLinearGradient(px, pz, px + toLen(w), pz + toLen(h));
+      gGrad.addColorStop(0, '#6db852');
+      gGrad.addColorStop(0.5, '#7cc659');
+      gGrad.addColorStop(1, '#5ca544');
+      ctx.fillStyle = gGrad;
       ctx.beginPath();
-      ctx.roundRect(px, pz, toLen(w), toLen(h), 14);
+      ctx.roundRect(px, pz, toLen(w), toLen(h), 14 * S);
       ctx.fill();
-      ctx.strokeStyle = '#e7c27c';
-      ctx.lineWidth = 5;
+      ctx.strokeStyle = '#e6c585';
+      ctx.lineWidth = 5 * S;
       ctx.stroke();
     });
 
-    // 4 Unlockable District Terraces (East Oasis, West Bazaar, North Gardens, South Harbor)
+    // 4 Unlockable District Terraces
     const districts = [
-      [13.6, -15.5, 9.9, 31.0, '#73be65', '#ffd43b'],
-      [-26.5, -15.5, 8.9, 31.0, '#f0d39a', '#ff922b'],
-      [-15.5, -26.5, 29.0, 8.9, '#6cc474', '#20c997'],
-      [-15.5, 17.6, 29.0, 8.9, '#e7d2a8', '#5c7cfa'],
+      [13.6, -15.5, 9.9, 31.0, '#6db85f', '#f4c430'],
+      [-26.5, -15.5, 8.9, 31.0, '#eacf94', '#f08c28'],
+      [-15.5, -26.5, 29.0, 8.9, '#67ba6f', '#20c492'],
+      [-15.5, 17.6, 29.0, 8.9, '#e4cfa4', '#5072f2'],
     ];
     districts.forEach(([x, z, w, h, fill, stroke]) => {
       ctx.fillStyle = fill;
       ctx.beginPath();
-      ctx.roundRect(toPx(x), toPx(z), toLen(w), toLen(h), 16);
+      ctx.roundRect(toPx(x), toPx(z), toLen(w), toLen(h), 16 * S);
       ctx.fill();
       ctx.strokeStyle = stroke;
-      ctx.lineWidth = 4;
+      ctx.lineWidth = 4 * S;
       ctx.stroke();
     });
 
     const ex1 = toPx(23.5);
 
-    // Grand Limestone Boulevards (Cross axes + circular royal promenade)
-    ctx.fillStyle = '#f6e7c7';
-    // North-South grand avenue
+    // Grand Limestone Boulevards
+    ctx.fillStyle = '#f3e5c8';
     ctx.fillRect(toPx(-3.2), toPx(-25.8), toLen(6.4), toLen(51.6));
-    // East-West avenue
     ctx.fillRect(toPx(-25.8), toPx(-3.0), toLen(49.0), toLen(6.0));
 
-    // Subtle stone flagstone lines
-    ctx.strokeStyle = 'rgba(176, 136, 76, 0.24)';
-    ctx.lineWidth = 2;
+    // Subtle stone flagstone mortar lines
+    ctx.strokeStyle = 'rgba(156, 118, 66, 0.22)';
+    ctx.lineWidth = 1.6 * S;
     const step = toLen(1.6);
     for (let x = cx0; x <= ex1; x += step) {
       ctx.beginPath();
@@ -214,40 +287,40 @@ export class CityAssetFactory {
     const midX = toPx(0);
     const midZ = toPx(0);
     const plazaR = toLen(6.8);
-    ctx.fillStyle = '#faedd1';
+    ctx.fillStyle = '#f9eed6';
     ctx.beginPath();
     ctx.arc(midX, midZ, plazaR, 0, Math.PI * 2);
     ctx.fill();
 
     // Lapis blue & metallic gold mosaic rings
-    ctx.strokeStyle = '#1b57d6';
-    ctx.lineWidth = 9;
+    ctx.strokeStyle = '#1850c8';
+    ctx.lineWidth = 9 * S;
     ctx.beginPath();
-    ctx.arc(midX, midZ, plazaR - 7, 0, Math.PI * 2);
+    ctx.arc(midX, midZ, plazaR - 7 * S, 0, Math.PI * 2);
     ctx.stroke();
 
-    ctx.strokeStyle = '#f5be20';
-    ctx.lineWidth = 5;
+    ctx.strokeStyle = '#e8b31e';
+    ctx.lineWidth = 5 * S;
     ctx.beginPath();
-    ctx.arc(midX, midZ, plazaR - 16, 0, Math.PI * 2);
+    ctx.arc(midX, midZ, plazaR - 16 * S, 0, Math.PI * 2);
     ctx.stroke();
 
-    // Radial compass rays on plaza
-    ctx.strokeStyle = 'rgba(229, 173, 35, 0.45)';
-    ctx.lineWidth = 3.5;
+    // Radial inlaid compass rays
+    ctx.strokeStyle = 'rgba(218, 162, 32, 0.42)';
+    ctx.lineWidth = 3.2 * S;
     for (let a = 0; a < 12; a++) {
       const ang = (a / 12) * Math.PI * 2;
       ctx.beginPath();
       ctx.moveTo(midX + Math.cos(ang) * (plazaR * 0.42), midZ + Math.sin(ang) * (plazaR * 0.42));
-      ctx.lineTo(midX + Math.cos(ang) * (plazaR - 18), midZ + Math.sin(ang) * (plazaR - 18));
+      ctx.lineTo(midX + Math.cos(ang) * (plazaR - 18 * S), midZ + Math.sin(ang) * (plazaR - 18 * S));
       ctx.stroke();
     }
 
-    // Golden Palace approach carpet leading from Plaza to Royal Palace at (0, -11.5)
-    ctx.fillStyle = '#1b52c9';
+    // Royal Palace approach runner
+    ctx.fillStyle = '#194ec4';
     ctx.fillRect(toPx(-1.45), toPx(-10.2), toLen(2.9), toLen(4.2));
-    ctx.strokeStyle = '#ffd542';
-    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#f5cb38';
+    ctx.lineWidth = 4 * S;
     ctx.strokeRect(toPx(-1.35), toPx(-10.1), toLen(2.7), toLen(4.0));
 
     const tex = new THREE.CanvasTexture(c);
@@ -256,13 +329,43 @@ export class CityAssetFactory {
     return tex;
   }
 
+  _makeNileWaterTexture() {
+    const c = makeCanvas(256, 256);
+    if (!c) return null;
+    const ctx = c.getContext('2d');
+    const g = ctx.createLinearGradient(0, 0, 256, 0);
+    g.addColorStop(0, '#0e78a8');
+    g.addColorStop(0.5, '#25b5d8');
+    g.addColorStop(1, '#0e78a8');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 256, 256);
+    ctx.strokeStyle = 'rgba(215, 250, 255, 0.35)';
+    ctx.lineWidth = 3;
+    for (let y = 16; y < 256; y += 32) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      if (typeof ctx.bezierCurveTo === 'function') {
+        ctx.bezierCurveTo(64, y - 8, 192, y + 8, 256, y);
+      } else {
+        ctx.lineTo(256, y);
+      }
+      ctx.stroke();
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(1, 6);
+    return tex;
+  }
+
   _makeSandstoneTexture() {
     const c = makeCanvas(256, 256);
     if (!c) return null;
     const ctx = c.getContext('2d');
-    ctx.fillStyle = '#f2d399';
+    ctx.fillStyle = '#efd29c';
     ctx.fillRect(0, 0, 256, 256);
-    ctx.strokeStyle = 'rgba(166, 118, 56, 0.28)';
+    ctx.strokeStyle = 'rgba(150, 106, 48, 0.28)';
     ctx.lineWidth = 3;
     for (let row = 0; row < 8; row++) {
       const y = row * 32;
@@ -278,7 +381,6 @@ export class CityAssetFactory {
         ctx.stroke();
       }
     }
-    // Decorative golden hieroglyph frieze band along top
     ctx.fillStyle = '#194fc9';
     ctx.fillRect(0, 6, 256, 18);
     ctx.fillStyle = '#ffd84d';
@@ -337,9 +439,9 @@ export class CityAssetFactory {
     if (!c) return null;
     const ctx = c.getContext('2d');
     const g = ctx.createRadialGradient(64, 64, 8, 64, 64, 62);
-    g.addColorStop(0, 'rgba(62, 34, 6, 0.42)');
-    g.addColorStop(0.65, 'rgba(62, 34, 6, 0.22)');
-    g.addColorStop(1, 'rgba(62, 34, 6, 0)');
+    g.addColorStop(0, 'rgba(54, 30, 6, 0.34)');
+    g.addColorStop(0.65, 'rgba(54, 30, 6, 0.16)');
+    g.addColorStop(1, 'rgba(54, 30, 6, 0)');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, 128, 128);
     const tex = new THREE.CanvasTexture(c);
@@ -348,40 +450,132 @@ export class CityAssetFactory {
 
   _initMaterials() {
     this.mats = {
-      ground: new THREE.MeshLambertMaterial({ map: this.groundTex, color: 0xffffff }),
-      sandstone: new THREE.MeshPhongMaterial({ map: this.sandstoneTex, color: 0xfbe2b2, specular: 0xfff3d1, shininess: 22 }),
-      sandstonePlain: new THREE.MeshPhongMaterial({ color: 0xf2cf92, specular: 0xffecc2, shininess: 18 }),
-      sandstoneDark: new THREE.MeshPhongMaterial({ color: 0xc99652, specular: 0xffe0a8, shininess: 14 }),
-      gold: new THREE.MeshPhongMaterial({ color: 0xffca28, specular: 0xfffce0, shininess: 115, emissive: 0x5c3400, emissiveIntensity: 0.22 }),
-      lapis: new THREE.MeshPhongMaterial({ color: 0x1752d4, specular: 0x9ecaff, shininess: 85 }),
-      purple: new THREE.MeshPhongMaterial({ color: 0x7b2cbf, specular: 0xe6b8ff, shininess: 75 }),
-      emerald: new THREE.MeshPhongMaterial({ color: 0x12a86b, specular: 0xaaffdd, shininess: 85 }),
-      crimson: new THREE.MeshPhongMaterial({ color: 0xd9264e, specular: 0xffb3c1, shininess: 65 }),
-      wood: new THREE.MeshPhongMaterial({ color: 0x8d5524, specular: 0xc8955c, shininess: 18 }),
-      rock: new THREE.MeshPhongMaterial({ color: 0xb98249, specular: 0xe8bc87, shininess: 12 }),
-      darkArch: new THREE.MeshBasicMaterial({ color: 0x261509 }),
-      water: new THREE.MeshPhongMaterial({ map: this.waterTex, color: 0x62ebff, specular: 0xffffff, shininess: 120, transparent: true, opacity: 0.9 }),
-      amethystGlow: new THREE.MeshPhongMaterial({ color: 0xc77dff, specular: 0xffffff, shininess: 140, emissive: 0x7b2cbf, emissiveIntensity: 0.55 }),
-      cyanGlow: new THREE.MeshPhongMaterial({ color: 0x48f0ff, specular: 0xffffff, shininess: 140, emissive: 0x00a8c6, emissiveIntensity: 0.45 }),
-      emberGlow: new THREE.MeshBasicMaterial({ color: 0xff7b1c }),
-      palmTrunk: new THREE.MeshLambertMaterial({ color: 0xa36a35 }),
-      palmLeaf: new THREE.MeshLambertMaterial({ color: 0x2aa84a, side: THREE.DoubleSide }),
-      bushLeaf: new THREE.MeshLambertMaterial({ color: 0x3bc25c }),
-      lotusPink: new THREE.MeshPhongMaterial({ color: 0xff6fa5, specular: 0xffffff, shininess: 65 }),
-      awningBlue: new THREE.MeshPhongMaterial({ map: this.awningBlueTex, side: THREE.DoubleSide, shininess: 26 }),
-      awningPurple: new THREE.MeshPhongMaterial({ map: this.awningPurpleTex, side: THREE.DoubleSide, shininess: 26 }),
-      cream: new THREE.MeshPhongMaterial({ color: 0xfff8e6, specular: 0xffffff, shininess: 24 }),
-      iron: new THREE.MeshPhongMaterial({ color: 0x424a5c, specular: 0xc2d0e8, shininess: 95 }),
+      ground: new THREE.MeshStandardMaterial({ map: this.groundTex, color: 0xffffff, roughness: 0.92, metalness: 0.0, envMapIntensity: 0.14 }),
+      sandstone: new THREE.MeshStandardMaterial({ map: this.sandstoneTex, color: 0xf4dca8, roughness: 0.78, metalness: 0.02, envMapIntensity: 0.28 }),
+      sandstonePlain: new THREE.MeshStandardMaterial({ color: 0xe6c384, roughness: 0.80, metalness: 0.02, envMapIntensity: 0.24 }),
+      sandstoneDark: new THREE.MeshStandardMaterial({ color: 0xba8444, roughness: 0.86, metalness: 0.02, envMapIntensity: 0.22 }),
+      gold: new THREE.MeshStandardMaterial({ color: 0xf4c028, roughness: 0.26, metalness: 0.88, emissive: 0x422600, emissiveIntensity: 0.12, envMapIntensity: 0.95 }),
+      lapis: new THREE.MeshStandardMaterial({ color: 0x154cd0, roughness: 0.36, metalness: 0.12, envMapIntensity: 0.55 }),
+      purple: new THREE.MeshStandardMaterial({ color: 0x7624bd, roughness: 0.36, metalness: 0.12, envMapIntensity: 0.55 }),
+      emerald: new THREE.MeshStandardMaterial({ color: 0x0ea064, roughness: 0.38, metalness: 0.10, envMapIntensity: 0.50 }),
+      crimson: new THREE.MeshStandardMaterial({ color: 0xd4224a, roughness: 0.44, metalness: 0.08, envMapIntensity: 0.45 }),
+      wood: new THREE.MeshStandardMaterial({ color: 0x864d1f, roughness: 0.78, metalness: 0.02, envMapIntensity: 0.26 }),
+      rock: new THREE.MeshStandardMaterial({ color: 0x9e7142, roughness: 0.90, metalness: 0.0, envMapIntensity: 0.20 }),
+      darkArch: new THREE.MeshStandardMaterial({ color: 0x160c05, roughness: 0.96, metalness: 0.0, envMapIntensity: 0.05 }),
+      water: new THREE.MeshStandardMaterial({ map: this.waterTex, color: 0x2ec8f0, roughness: 0.10, metalness: 0.10, transparent: true, opacity: 0.92, envMapIntensity: 0.85 }),
+      nileWater: new THREE.MeshStandardMaterial({ map: this.nileWaterTex, color: 0x28b8dc, roughness: 0.14, metalness: 0.08, transparent: true, opacity: 0.95, envMapIntensity: 0.8 }),
+      amethystGlow: new THREE.MeshStandardMaterial({ color: 0xc270ff, roughness: 0.18, metalness: 0.16, emissive: 0x7b2cbf, emissiveIntensity: 0.55, envMapIntensity: 0.9 }),
+      cyanGlow: new THREE.MeshStandardMaterial({ color: 0x3ae8ff, roughness: 0.16, metalness: 0.14, emissive: 0x009ab8, emissiveIntensity: 0.45, envMapIntensity: 0.9 }),
+      spray: new THREE.MeshStandardMaterial({ color: 0xd8faff, roughness: 0.08, metalness: 0.05, transparent: true, opacity: 0.58, envMapIntensity: 0.9 }),
+      emberGlow: new THREE.MeshStandardMaterial({ color: 0xff8a24, emissive: 0xff5a00, emissiveIntensity: 0.95, roughness: 0.3, metalness: 0.0 }),
+      palmTrunk: new THREE.MeshStandardMaterial({ color: 0x8f5828, roughness: 0.90, metalness: 0.0, envMapIntensity: 0.18 }),
+      palmLeaf: new THREE.MeshStandardMaterial({ color: 0x22963e, roughness: 0.68, metalness: 0.0, side: THREE.DoubleSide, envMapIntensity: 0.22 }),
+      bushLeaf: new THREE.MeshStandardMaterial({ color: 0x28a446, roughness: 0.72, metalness: 0.0, envMapIntensity: 0.20 }),
+      lotusPink: new THREE.MeshStandardMaterial({ color: 0xfc5c96, roughness: 0.38, metalness: 0.02, envMapIntensity: 0.42 }),
+      awningBlue: new THREE.MeshStandardMaterial({ map: this.awningBlueTex, roughness: 0.72, metalness: 0.0, side: THREE.DoubleSide, envMapIntensity: 0.25 }),
+      awningPurple: new THREE.MeshStandardMaterial({ map: this.awningPurpleTex, roughness: 0.72, metalness: 0.0, side: THREE.DoubleSide, envMapIntensity: 0.25 }),
+      cream: new THREE.MeshStandardMaterial({ color: 0xf5ecda, roughness: 0.70, metalness: 0.0, envMapIntensity: 0.28 }),
+      iron: new THREE.MeshStandardMaterial({ color: 0x323946, roughness: 0.38, metalness: 0.84, envMapIntensity: 0.95 }),
       shadowDisc: new THREE.MeshBasicMaterial({ map: this.shadowDiscTex, transparent: true, depthWrite: false }),
       validRing: new THREE.MeshBasicMaterial({ color: 0x2bff88, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }),
       invalidRing: new THREE.MeshBasicMaterial({ color: 0xff3b52, transparent: true, opacity: 0.62, side: THREE.DoubleSide, depthWrite: false }),
       interactRing: new THREE.MeshBasicMaterial({ color: 0xffdf4d, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false }),
-      lockedFog: new THREE.MeshBasicMaterial({ color: 0xffe49c, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false }),
-      windowGlow: new THREE.MeshPhongMaterial({ color: 0xffe896, emissive: 0xffb300, emissiveIntensity: 0.35, shininess: 90 }),
-      palaceDoor: new THREE.MeshPhongMaterial({ map: this.palaceDoorTex, color: 0xffffff, specular: 0xffe29c, shininess: 48 }),
-      marble: new THREE.MeshPhongMaterial({ color: 0xfff7e6, specular: 0xffffff, shininess: 72 }),
-      terracotta: new THREE.MeshPhongMaterial({ color: 0xc95e36, specular: 0xffc6a8, shininess: 22 }),
+      lockedFog: new THREE.MeshBasicMaterial({ color: 0xffe49c, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false }),
+      windowGlow: new THREE.MeshStandardMaterial({ color: 0xffdf7a, emissive: 0xffaa00, emissiveIntensity: 0.35, roughness: 0.24, metalness: 0.05, envMapIntensity: 0.6 }),
+      palaceDoor: new THREE.MeshStandardMaterial({ map: this.palaceDoorTex, color: 0xffffff, roughness: 0.46, metalness: 0.14, envMapIntensity: 0.48 }),
+      marble: new THREE.MeshStandardMaterial({ color: 0xf2e9d8, roughness: 0.38, metalness: 0.03, envMapIntensity: 0.45 }),
+      terracotta: new THREE.MeshStandardMaterial({ color: 0xc2542b, roughness: 0.74, metalness: 0.0, envMapIntensity: 0.24 }),
     };
+  }
+
+  /**
+   * Browser-only async loader for reusable PBR textures + all 19 stylized Blender 4.0.2 GLBs.
+   * Safe no-op in Node unit tests.
+   */
+  preloadKingdomAssets() {
+    if (this._preloadPromise) return this._preloadPromise;
+    if (typeof window === 'undefined' || typeof Image === 'undefined') {
+      this._preloadPromise = Promise.resolve(false);
+      return this._preloadPromise;
+    }
+
+    const texLoader = new THREE.TextureLoader();
+    const loadTex = (url, isColor = true, repeat = 1) => new Promise((resolve) => {
+      texLoader.load(
+        url,
+        (t) => {
+          if (isColor) t.colorSpace = THREE.SRGBColorSpace;
+          t.wrapS = THREE.RepeatWrapping;
+          t.wrapT = THREE.RepeatWrapping;
+          t.repeat.set(repeat, repeat);
+          t.anisotropy = 4;
+          resolve(t);
+        },
+        undefined,
+        () => resolve(null)
+      );
+    });
+
+    const gltfLoader = new GLTFLoader();
+    const loadGlb = (key, file) => new Promise((resolve) => {
+      gltfLoader.load(
+        `./assets/kingdom/${file}`,
+        (gltf) => {
+          const root = gltf.scene;
+          root.traverse((obj) => {
+            if (!obj.isMesh) return;
+            const origName = obj.material && obj.material.name ? obj.material.name.split('.')[0] : '';
+            const mappedKey = SEMANTIC_MAT_MAP[origName];
+            if (mappedKey && this.mats[mappedKey]) {
+              obj.material = this.mats[mappedKey];
+            }
+            obj.castShadow = mappedKey !== 'water' && mappedKey !== 'darkArch';
+            obj.receiveShadow = true;
+          });
+          this.glbs.set(key, root);
+          resolve(true);
+        },
+        undefined,
+        () => resolve(false)
+      );
+    });
+
+    const texTasks = Promise.all([
+      loadTex('./assets/arcade/tex_sandstone_egy.jpg', true, 1.5),
+      loadTex('./assets/arcade/tex_sandstone_egy_bump.png', false, 1.5),
+      loadTex('./assets/arcade/tex_marble_cream.jpg', true, 1.5),
+      loadTex('./assets/arcade/tex_stylized_oak.jpg', true, 1.5),
+      loadTex('./assets/arcade/tex_stylized_oak_bump.png', false, 1.5),
+    ]).then(([sandDiff, sandBump, marbleDiff, woodDiff, woodBump]) => {
+      if (sandDiff) {
+        this.mats.sandstone.map = sandDiff;
+        this.mats.sandstone.bumpMap = sandBump || null;
+        this.mats.sandstone.bumpScale = 0.025;
+        this.mats.sandstone.needsUpdate = true;
+        this.mats.sandstonePlain.map = sandDiff;
+        this.mats.sandstonePlain.needsUpdate = true;
+      }
+      if (marbleDiff) {
+        this.mats.marble.map = marbleDiff;
+        this.mats.marble.needsUpdate = true;
+      }
+      if (woodDiff) {
+        this.mats.wood.map = woodDiff;
+        this.mats.wood.bumpMap = woodBump || null;
+        this.mats.wood.bumpScale = 0.03;
+        this.mats.wood.needsUpdate = true;
+      }
+    });
+
+    const glbTasks = Promise.all(
+      Object.entries(KINGDOM_GLB_FILES).map(([k, file]) => loadGlb(k, file))
+    );
+
+    this._preloadPromise = Promise.all([texTasks, glbTasks]).then(() => {
+      this.assetsLoaded = this.glbs.size > 0;
+      return this.assetsLoaded;
+    });
+    return this._preloadPromise;
   }
 
   createSkyDome() {
@@ -486,40 +680,88 @@ export class CityAssetFactory {
     // Walkable city ground plane (62x62 covering all 5 districts)
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(62, 62), this.mats.ground);
     ground.rotation.x = -Math.PI / 2;
+    ground.receiveShadow = true;
     ground.name = 'cityGroundPlane';
     root.add(ground);
 
     // Outer sunlit desert dunes apron extending to horizon
-    const desertMat = new THREE.MeshLambertMaterial({ color: 0xe6b973 });
-    const outerDesert = new THREE.Mesh(new THREE.RingGeometry(30.5, 120, 32), desertMat);
+    const desertMat = new THREE.MeshStandardMaterial({ color: 0xe3ba7c, roughness: 0.92, metalness: 0.0, envMapIntensity: 0.42 });
+    const outerDesert = new THREE.Mesh(new THREE.RingGeometry(30.5, 130, 36), desertMat);
     outerDesert.rotation.x = -Math.PI / 2;
     outerDesert.position.y = -0.04;
+    outerDesert.receiveShadow = true;
     root.add(outerDesert);
 
-    // Distant iconic golden pyramids along the northern skyline for unmistakable Egyptian atmosphere
-    const pyrConfigs = [
-      { x: -38, z: -60, r: 16, h: 20 },
-      { x: -10, z: -68, r: 22, h: 28 },
-      { x: 26, z: -62, r: 15, h: 18 },
-      { x: 52, z: -50, r: 12, h: 14 },
+    // Sculpted rolling desert horizon dunes framing East/North/West without blocking the sky
+    const duneCoords = [
+      [-74, -76, 22, 2.6, 15], [-36, -104, 24, 2.2, 14], [26, -106, 24, 2.4, 15],
+      [70, -76, 22, 2.6, 16], [76, -24, 18, 2.2, 20], [72, 28, 20, 2.4, 18],
     ];
-    const pyrMat = new THREE.MeshLambertMaterial({ color: 0xe4b05e });
-    pyrConfigs.forEach((p) => {
-      const m = new THREE.Mesh(new THREE.ConeGeometry(p.r, p.h, 4), pyrMat);
-      m.position.set(p.x, p.h * 0.5 - 0.1, p.z);
-      m.rotation.y = Math.PI * 0.25;
-      root.add(m);
-      const cap = new THREE.Mesh(new THREE.ConeGeometry(p.r * 0.18, p.h * 0.18, 4), this.mats.gold);
-      cap.position.set(p.x, p.h * 0.91 - 0.1, p.z);
-      cap.rotation.y = Math.PI * 0.25;
-      root.add(cap);
+    duneCoords.forEach(([dx, dz, rx, ry, rz]) => {
+      const dune = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), desertMat);
+      dune.scale.set(rx, ry, rz);
+      dune.position.set(dx, -0.35, dz);
+      root.add(dune);
     });
 
-    // Shimmering Nile River ribbon to the west
-    const nile = new THREE.Mesh(new THREE.PlaneGeometry(18, 170), this.mats.water);
-    nile.rotation.x = -Math.PI / 2;
-    nile.position.set(-48, -0.01, -5);
-    root.add(nile);
+    // Tastefully distant flanking golden Giza pyramids with limestone strata (leaves blue sky framing Palace dome!)
+    const pyrConfigs = [
+      { x: -58, z: -88, r: 13.0, h: 14.5 },
+      { x: -34, z: -96, r: 10.5, h: 11.5 },
+      { x: 36, z: -94, r: 13.5, h: 15.0 },
+      { x: 60, z: -84, r: 10.0, h: 11.0 },
+    ];
+    const pyrMat = new THREE.MeshStandardMaterial({ color: 0xe3b46c, roughness: 0.84, metalness: 0.02, envMapIntensity: 0.48 });
+    const pyrShadeMat = new THREE.MeshStandardMaterial({ color: 0xd09a52, roughness: 0.88, metalness: 0.02, envMapIntensity: 0.42 });
+    pyrConfigs.forEach((p) => {
+      const pyr = new THREE.Group();
+      pyr.position.set(p.x, -0.1, p.z);
+      pyr.rotation.y = Math.PI * 0.25;
+      // 3 stepped limestone tiers for authentic silhouette + golden pyramidion capstone
+      const b1 = new THREE.Mesh(new THREE.CylinderGeometry(p.r * 0.68, p.r, p.h * 0.34, 4), pyrMat);
+      b1.position.y = p.h * 0.17;
+      const b2 = new THREE.Mesh(new THREE.CylinderGeometry(p.r * 0.38, p.r * 0.67, p.h * 0.32, 4), pyrShadeMat);
+      b2.position.y = p.h * 0.49;
+      const b3 = new THREE.Mesh(new THREE.CylinderGeometry(p.r * 0.16, p.r * 0.37, p.h * 0.22, 4), pyrMat);
+      b3.position.y = p.h * 0.76;
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(p.r * 0.165, p.h * 0.18, 4), this.mats.gold);
+      cap.position.y = p.h * 0.94;
+      pyr.add(b1, b2, b3, cap);
+      root.add(pyr);
+    });
+
+    // Shimmering Nile River ribbon to the west + sandstone embankment quay
+    const quay = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.52, 160), this.mats.sandstoneDark);
+    quay.position.set(-34.8, 0.04, -5);
+    quay.receiveShadow = true;
+    root.add(quay);
+
+    const nileMesh = new THREE.Mesh(new THREE.PlaneGeometry(22, 180), this.mats.nileWater);
+    nileMesh.rotation.x = -Math.PI / 2;
+    nileMesh.position.set(-46.5, -0.02, -5);
+    nileMesh.receiveShadow = true;
+    root.add(nileMesh);
+
+    // 3 stylized Egyptian white-sailed Nile feluccas gliding along the river
+    const feluccas = [];
+    const sailMat = new THREE.MeshStandardMaterial({ color: 0xfffaf0, roughness: 0.72, metalness: 0.0, side: THREE.DoubleSide });
+    [[-42.5, -26, 0.85, 0.0], [-48.2, 8, -0.7, 1.8], [-44.0, -56, 0.95, 3.4]].forEach(([fx, fz, spd, ph]) => {
+      const boat = new THREE.Group();
+      const hull = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.42, 3.4), this.mats.wood);
+      hull.position.y = 0.16;
+      const trim = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.12, 3.5), this.mats.gold);
+      trim.position.y = 0.36;
+      const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 3.6, 6), this.mats.wood);
+      mast.position.y = 1.95;
+      const sail = new THREE.Mesh(new THREE.ConeGeometry(1.25, 2.9, 3), sailMat);
+      sail.scale.set(0.18, 1.0, 1.15);
+      sail.position.set(0, 2.15, 0.25);
+      sail.rotation.x = 0.14;
+      boat.add(hull, trim, mast, sail);
+      boat.position.set(fx, 0.04, fz);
+      root.add(boat);
+      feluccas.push({ group: boat, baseZ: fz, speed: spd, phase: ph });
+    });
 
     const buildLockFence = (name, veilW, veilD, veilX, veilZ, postsAxis, borderPos, spanMin, spanMax) => {
       const grp = new THREE.Group();
@@ -567,18 +809,72 @@ export class CityAssetFactory {
       south_festival_harbor: southLockGroup,
     };
 
-    return { root, ground, eastLockGroup, zoneLockGroups };
+    return { root, ground, eastLockGroup, zoneLockGroups, nileMesh, feluccas };
   }
 
   /**
-   * Builds the central Royal Lotus Fountain landmark at (0, 0).
+   * Builds the central Royal Lotus Fountain landmark at (0, 0), preferring Blender GLB when loaded.
    */
   createCentralFountain() {
     const grp = new THREE.Group();
     grp.name = 'centralLotusFountain';
     this._addShadowDisc(grp, 2.95, 2.95);
 
-    // Tiered octagonal marble & carved sandstone basin
+    const glbTpl = this.glbs.get('fountain');
+    if (glbTpl) {
+      const model = glbTpl.clone(true);
+      model.updateMatrixWorld(true);
+      const tmpCenter = new THREE.Vector3();
+      const tmpBox = new THREE.Box3();
+      model.traverse((obj) => {
+        if (!obj.isMesh) return;
+        tmpBox.setFromObject(obj).getCenter(tmpCenter);
+        if (tmpCenter.y > 2.35 && obj.material === this.mats.gold) {
+          obj.visible = false;
+        }
+      });
+      grp.add(model);
+
+      // Lower & upper rippled turquoise water discs cleanly above GLB basin surfaces
+      const waterDisc = new THREE.Mesh(new THREE.CylinderGeometry(2.22, 2.22, 0.04, 24), this.mats.water);
+      waterDisc.position.y = 0.725;
+      grp.add(waterDisc);
+      const upperWaterDisc = new THREE.Mesh(new THREE.CylinderGeometry(1.06, 1.06, 0.04, 20), this.mats.water);
+      upperWaterDisc.position.y = 2.13;
+      grp.add(upperWaterDisc);
+
+      // Open blooming coral-pink & gold lotus petals replacing the clustered top gold spheres
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        const petal = new THREE.Mesh(new THREE.SphereGeometry(0.26, 8, 6), this.mats.lotusPink);
+        petal.scale.set(0.62, 1.32, 0.30);
+        petal.position.set(Math.cos(a) * 0.66, 2.30, Math.sin(a) * 0.66);
+        petal.rotation.y = -a;
+        petal.rotation.z = -0.62;
+        petal.castShadow = true;
+        grp.add(petal);
+
+        const gPetal = new THREE.Mesh(new THREE.SphereGeometry(0.20, 8, 6), this.mats.gold);
+        gPetal.scale.set(0.52, 1.20, 0.26);
+        gPetal.position.set(Math.cos(a + 0.39) * 0.44, 2.40, Math.sin(a + 0.39) * 0.44);
+        gPetal.rotation.y = -(a + 0.39);
+        gPetal.rotation.z = -0.38;
+        gPetal.castShadow = true;
+        grp.add(gPetal);
+      }
+
+      const jetCore = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.16, 1.38, 10), this.mats.spray);
+      jetCore.position.y = 2.90;
+      grp.add(jetCore);
+      const finialCrystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.26, 0), this.mats.cyanGlow);
+      finialCrystal.scale.set(0.85, 1.45, 0.85);
+      finialCrystal.position.y = 3.72;
+      finialCrystal.castShadow = true;
+      grp.add(finialCrystal);
+      return { group: grp, waterDisc, jetCore, finialCrystal };
+    }
+
+    // Tiered octagonal marble & carved sandstone basin (procedural fallback before GLB finishes)
     const lowerStep = new THREE.Mesh(new THREE.CylinderGeometry(2.75, 2.92, 0.22, 8), this.mats.marble);
     lowerStep.position.y = 0.11;
     grp.add(lowerStep);
@@ -597,7 +893,6 @@ export class CityAssetFactory {
     blueTrim.position.y = 0.71;
     grp.add(blueTrim);
 
-    // Four carved golden lotus corner spouts around the basin
     for (let i = 0; i < 4; i++) {
       const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
       const bollard = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 0.65, 8), this.mats.marble);
@@ -612,7 +907,6 @@ export class CityAssetFactory {
     waterDisc.position.y = 0.68;
     grp.add(waterDisc);
 
-    // Fluted central marble pillar + gilded double-tier chalice
     const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.78, 1.48, 12), this.mats.marble);
     pedestal.position.y = 1.05;
     grp.add(pedestal);
@@ -625,7 +919,6 @@ export class CityAssetFactory {
     midWater.position.y = 1.94;
     grp.add(midWater);
 
-    // Sculpted layered blooming lotus petals (inner gold + outer coral pink)
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * Math.PI * 2;
       const petal = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 6), this.mats.lotusPink);
@@ -643,12 +936,11 @@ export class CityAssetFactory {
       grp.add(gPetal);
     }
 
-    // Glowing enchanted sapphire fountain crystal & translucent jet spire
-    const jetCore = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.24, 1.48, 10), this.mats.cyanGlow);
+    const jetCore = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.19, 1.48, 10), this.mats.spray);
     jetCore.position.y = 2.62;
     grp.add(jetCore);
 
-    const finialCrystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), this.mats.cyanGlow);
+    const finialCrystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.26, 0), this.mats.cyanGlow);
     finialCrystal.scale.set(0.85, 1.45, 0.85);
     finialCrystal.position.y = 3.55;
     grp.add(finialCrystal);
@@ -657,9 +949,50 @@ export class CityAssetFactory {
     return { group: grp, waterDisc, jetCore, finialCrystal };
   }
 
+  _buildInstancedFromGlb(glbKey, placements) {
+    const tpl = this.glbs.get(glbKey);
+    if (!tpl || !placements.length) return null;
+    tpl.updateMatrixWorld(true);
+    const byMat = new Map();
+    tpl.traverse((obj) => {
+      if (!obj.isMesh || !obj.geometry || !obj.material) return;
+      const g = obj.geometry.index ? obj.geometry.toNonIndexed() : obj.geometry.clone();
+      g.applyMatrix4(obj.matrixWorld);
+      if (!g.attributes.normal) g.computeVertexNormals();
+      for (const attr of Object.keys(g.attributes)) {
+        if (attr !== 'position' && attr !== 'normal' && attr !== 'uv') g.deleteAttribute(attr);
+      }
+      if (!g.attributes.uv) {
+        g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
+      }
+      if (!byMat.has(obj.material)) byMat.set(obj.material, []);
+      byMat.get(obj.material).push(g);
+    });
+    const grp = new THREE.Group();
+    const dummy = new THREE.Object3D();
+    byMat.forEach((geos, mat) => {
+      const merged = geos.length === 1 ? geos[0] : mergeGeometries(geos, false);
+      if (!merged) return;
+      const inst = new THREE.InstancedMesh(merged, mat, placements.length);
+      inst.castShadow = !mat.transparent;
+      inst.receiveShadow = true;
+      for (let i = 0; i < placements.length; i++) {
+        const pl = placements[i];
+        dummy.position.set(pl.x, pl.y || 0, pl.z);
+        dummy.rotation.set(pl.rx || 0, pl.ry || 0, pl.rz || 0);
+        dummy.scale.setScalar(pl.scale || 1);
+        dummy.updateMatrix();
+        inst.setMatrixAt(i, dummy.matrix);
+      }
+      inst.instanceMatrix.needsUpdate = true;
+      grp.add(inst);
+    });
+    return grp;
+  }
+
   /**
-   * Builds GPU-instanced palm trees (with wind-sway frond mesh), warm glowing boulevard lanterns,
-   * terracotta planters, and lush oasis flowering shrubs.
+   * Builds GPU-instanced palm trees, warm glowing boulevard lanterns,
+   * and lush oasis flowering shrubs using Blender 4.0.2 GLBs when loaded.
    */
   createInstancedEnvironment() {
     const envGroup = new THREE.Group();
@@ -673,91 +1006,110 @@ export class CityAssetFactory {
       [15.8, -13.5], [21.5, -13.5], [21.8, -6.5], [21.8, 6.5], [21.5, 13.5], [15.8, 13.5],
       [-22.0, -10.5], [-22.0, 10.5], [-8.5, -22.0], [8.5, -22.0], [-8.5, 22.0], [8.5, 22.0],
     ];
+    palmCoords.forEach(([x, z]) => staticCircles.push({ x, z, radius: 0.48 }));
 
-    const trunkGeo = new THREE.CylinderGeometry(0.15, 0.30, 4.1, 8);
-    trunkGeo.translate(0, 2.05, 0);
-    const trunkInst = new THREE.InstancedMesh(trunkGeo, this.mats.palmTrunk, palmCoords.length);
+    let frondInst = null;
+    if (this.glbs.has('palm_tree')) {
+      const palmPl = palmCoords.map(([x, z], idx) => ({
+        x,
+        z,
+        ry: idx * 1.37,
+        scale: 0.88 + ((idx * 17) % 10) * 0.032,
+      }));
+      const grp = this._buildInstancedFromGlb('palm_tree', palmPl);
+      if (grp) envGroup.add(grp);
+    } else {
+      const trunkGeo = new THREE.CylinderGeometry(0.15, 0.30, 4.1, 8);
+      trunkGeo.translate(0, 2.05, 0);
+      const trunkInst = new THREE.InstancedMesh(trunkGeo, this.mats.palmTrunk, palmCoords.length);
+      trunkInst.castShadow = true;
+      trunkInst.receiveShadow = true;
 
-    const frondGeo = new THREE.ConeGeometry(0.48, 2.55, 5);
-    frondGeo.scale(1.0, 1.0, 0.2);
-    frondGeo.rotateX(Math.PI * 0.44);
-    frondGeo.translate(0, 0, 1.15);
-    const frondsPerPalm = 7;
-    const frondInst = new THREE.InstancedMesh(frondGeo, this.mats.palmLeaf, palmCoords.length * frondsPerPalm);
+      const frondGeo = new THREE.ConeGeometry(0.48, 2.55, 5);
+      frondGeo.scale(1.0, 1.0, 0.2);
+      frondGeo.rotateX(Math.PI * 0.44);
+      frondGeo.translate(0, 0, 1.15);
+      const frondsPerPalm = 7;
+      frondInst = new THREE.InstancedMesh(frondGeo, this.mats.palmLeaf, palmCoords.length * frondsPerPalm);
+      frondInst.castShadow = true;
 
-    const dummy = new THREE.Object3D();
-    let fIdx = 0;
-    palmCoords.forEach(([x, z], idx) => {
-      const scale = 0.9 + ((idx * 17) % 10) * 0.032;
-      const lean = ((idx % 2 === 0 ? 1 : -1) * 0.065);
-      dummy.position.set(x, 0, z);
-      dummy.rotation.set(lean, idx * 1.1, lean * 0.55);
-      dummy.scale.setScalar(scale);
-      dummy.updateMatrix();
-      trunkInst.setMatrixAt(idx, dummy.matrix);
-
-      for (let f = 0; f < frondsPerPalm; f++) {
-        const ang = (f / frondsPerPalm) * Math.PI * 2 + idx * 0.4;
-        dummy.position.set(x + lean * 2.3, 3.95 * scale, z + lean * 1.4);
-        dummy.rotation.set(0.24 + (f % 2) * 0.14, ang, 0);
+      const dummy = new THREE.Object3D();
+      let fIdx = 0;
+      palmCoords.forEach(([x, z], idx) => {
+        const scale = 0.9 + ((idx * 17) % 10) * 0.032;
+        const lean = ((idx % 2 === 0 ? 1 : -1) * 0.065);
+        dummy.position.set(x, 0, z);
+        dummy.rotation.set(lean, idx * 1.1, lean * 0.55);
         dummy.scale.setScalar(scale);
         dummy.updateMatrix();
-        frondInst.setMatrixAt(fIdx++, dummy.matrix);
-      }
-      staticCircles.push({ x, z, radius: 0.48 });
-    });
-    trunkInst.instanceMatrix.needsUpdate = true;
-    frondInst.instanceMatrix.needsUpdate = true;
-    envGroup.add(trunkInst, frondInst);
+        trunkInst.setMatrixAt(idx, dummy.matrix);
 
-    // Ornate Egyptian Boulevard Lantern Columns with glowing amber glass orbs
+        for (let f = 0; f < frondsPerPalm; f++) {
+          const ang = (f / frondsPerPalm) * Math.PI * 2 + idx * 0.4;
+          dummy.position.set(x + lean * 2.3, 3.95 * scale, z + lean * 1.4);
+          dummy.rotation.set(0.24 + (f % 2) * 0.14, ang, 0);
+          dummy.scale.setScalar(scale);
+          dummy.updateMatrix();
+          frondInst.setMatrixAt(fIdx++, dummy.matrix);
+        }
+      });
+      trunkInst.instanceMatrix.needsUpdate = true;
+      frondInst.instanceMatrix.needsUpdate = true;
+      envGroup.add(trunkInst, frondInst);
+    }
+
     const lanternCoords = [
       [-3.5, -7.2], [3.5, -7.2], [-3.5, 7.2], [3.5, 7.2],
       [-7.2, -3.3], [-7.2, 3.3], [7.2, -3.3], [7.2, 3.3],
       [-13.5, -3.3], [-13.5, 3.3], [12.5, -3.3], [12.5, 3.3],
     ];
-    const postGeo = new THREE.CylinderGeometry(0.11, 0.19, 2.35, 8);
-    postGeo.translate(0, 1.175, 0);
-    const postInst = new THREE.InstancedMesh(postGeo, this.mats.sandstoneDark, lanternCoords.length);
+    lanternCoords.forEach(([x, z]) => staticCircles.push({ x, z, radius: 0.34 }));
 
-    const capGeo = new THREE.ConeGeometry(0.32, 0.34, 6);
-    const capInst = new THREE.InstancedMesh(capGeo, this.mats.gold, lanternCoords.length);
+    if (this.glbs.has('lantern_post')) {
+      const lPl = lanternCoords.map(([x, z], i) => ({ x, z, ry: (i % 4) * (Math.PI * 0.5), scale: 0.94 }));
+      const lGrp = this._buildInstancedFromGlb('lantern_post', lPl);
+      if (lGrp) envGroup.add(lGrp);
+    } else {
+      const dummy = new THREE.Object3D();
+      const postGeo = new THREE.CylinderGeometry(0.11, 0.19, 2.35, 8);
+      postGeo.translate(0, 1.175, 0);
+      const postInst = new THREE.InstancedMesh(postGeo, this.mats.sandstoneDark, lanternCoords.length);
+      postInst.castShadow = true;
+      const capGeo = new THREE.ConeGeometry(0.32, 0.34, 6);
+      const capInst = new THREE.InstancedMesh(capGeo, this.mats.gold, lanternCoords.length);
+      const lampGeo = new THREE.SphereGeometry(0.21, 10, 8);
+      const lampInst = new THREE.InstancedMesh(lampGeo, this.mats.windowGlow, lanternCoords.length);
+      lanternCoords.forEach(([x, z], i) => {
+        dummy.position.set(x, 0, z);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.setScalar(1);
+        dummy.updateMatrix();
+        postInst.setMatrixAt(i, dummy.matrix);
+        dummy.position.set(x, 2.48, z);
+        dummy.updateMatrix();
+        lampInst.setMatrixAt(i, dummy.matrix);
+        dummy.position.set(x, 2.78, z);
+        dummy.updateMatrix();
+        capInst.setMatrixAt(i, dummy.matrix);
+      });
+      postInst.instanceMatrix.needsUpdate = true;
+      lampInst.instanceMatrix.needsUpdate = true;
+      capInst.instanceMatrix.needsUpdate = true;
+      envGroup.add(postInst, lampInst, capInst);
+    }
 
-    const lampGeo = new THREE.SphereGeometry(0.21, 10, 8);
-    const lampInst = new THREE.InstancedMesh(lampGeo, this.mats.windowGlow, lanternCoords.length);
-
-    lanternCoords.forEach(([x, z], i) => {
-      dummy.position.set(x, 0, z);
-      dummy.rotation.set(0, 0, 0);
-      dummy.scale.setScalar(1);
-      dummy.updateMatrix();
-      postInst.setMatrixAt(i, dummy.matrix);
-
-      dummy.position.set(x, 2.48, z);
-      dummy.updateMatrix();
-      lampInst.setMatrixAt(i, dummy.matrix);
-
-      dummy.position.set(x, 2.78, z);
-      dummy.updateMatrix();
-      capInst.setMatrixAt(i, dummy.matrix);
-
-      staticCircles.push({ x, z, radius: 0.34 });
-    });
-    postInst.instanceMatrix.needsUpdate = true;
-    lampInst.instanceMatrix.needsUpdate = true;
-    capInst.instanceMatrix.needsUpdate = true;
-    envGroup.add(postInst, lampInst, capInst);
-
-    // Lush blooming garden shrubs + terracotta planters framing streets
     const shrubCoords = [
       [-14.5, -14.0], [-8.8, -16.8], [8.8, -16.8], [12.4, -14.0],
       [-16.8, -6.2], [-16.8, 6.2], [-14.0, 14.8], [-7.5, 16.8],
       [7.5, 16.8], [12.4, 14.5], [16.5, -11.5], [22.2, -2.5], [22.2, 2.5], [16.5, 11.5],
       [-5.6, -4.4], [5.6, -4.4], [-5.6, 4.4], [5.6, 4.4],
     ];
+    const dummy = new THREE.Object3D();
     const shrubGeo = new THREE.DodecahedronGeometry(0.62, 1);
     shrubGeo.scale(1.15, 0.72, 1.15);
     const shrubInst = new THREE.InstancedMesh(shrubGeo, this.mats.bushLeaf, shrubCoords.length);
+    shrubInst.castShadow = true;
+    shrubInst.receiveShadow = true;
     const bloomGeo = new THREE.SphereGeometry(0.16, 6, 6);
     const bloomInst = new THREE.InstancedMesh(bloomGeo, this.mats.lotusPink, shrubCoords.length);
     shrubCoords.forEach(([x, z], i) => {
@@ -792,6 +1144,80 @@ export class CityAssetFactory {
     lodHighDetail.name = 'lodHighDetail';
 
     const lvScale = 1 + Math.min(4, Math.max(0, level - 1)) * 0.04;
+
+    // Prefer stylized Blender 4.0.2 GLB template when preloaded in browser!
+    const glbTpl = this.glbs.get(type);
+    if (glbTpl) {
+      const footprintShadows = {
+        royal_palace: [3.6, 2.8],
+        gold_mine: [2.5, 2.2],
+        gem_temple: [2.3, 2.3],
+        cannon_workshop: [2.5, 2.2],
+        hero_academy: [2.5, 2.2],
+        nile_villa: [1.95, 1.75],
+        royal_manor: [2.25, 1.95],
+        grand_bazaar: [2.35, 1.75],
+        festival_pavilion: [2.45, 2.05],
+        market_stall: [1.75, 1.35],
+        lotus_garden: [1.4, 1.4],
+        palm_oasis: [1.3, 1.3],
+        sandstone_arch: [1.85, 0.9],
+        golden_obelisk: [1.2, 1.2],
+        crystal_fountain: [1.55, 1.55],
+        sphinx_monument: [2.1, 1.35],
+      };
+      const sd = footprintShadows[type];
+      if (sd) this._addShadowDisc(root, sd[0], sd[1]);
+
+      const model = glbTpl.clone(true);
+      if (type === 'royal_palace') {
+        const doorPanel = new THREE.Mesh(new THREE.BoxGeometry(1.46, 1.94, 0.06), this.mats.palaceDoor);
+        doorPanel.position.set(0, 1.50, 1.52);
+        doorPanel.castShadow = false;
+        doorPanel.receiveShadow = true;
+        model.add(doorPanel);
+      } else if (type === 'nile_villa') {
+        const doorPanel = new THREE.Mesh(new THREE.BoxGeometry(0.84, 1.22, 0.05), this.mats.palaceDoor);
+        doorPanel.position.set(0, 0.88, 1.12);
+        doorPanel.castShadow = false;
+        doorPanel.receiveShadow = true;
+        model.add(doorPanel);
+      }
+      model.scale.set(1, lvScale, 1);
+      root.add(model);
+
+      // Add lively animated crown ornaments on signature landmarks
+      if (type === 'gem_temple') {
+        const halo = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.065, 7, 22), this.mats.cyanGlow);
+        halo.rotation.x = Math.PI / 2;
+        halo.position.set(0, 4.1 * lvScale, -0.12);
+        lodHighDetail.add(halo);
+        animated.push({ mesh: halo, kind: 'spin', speed: -1.45 });
+      } else if (type === 'royal_palace' && level >= 2) {
+        const halo = new THREE.Mesh(new THREE.TorusGeometry(0.92, 0.085, 8, 22), this.mats.gold);
+        halo.rotation.x = Math.PI / 2;
+        halo.position.set(0, 6.45 * lvScale, -0.38);
+        lodHighDetail.add(halo);
+        animated.push({ mesh: halo, kind: 'spin', speed: 1.2 });
+      } else if (type === 'festival_pavilion') {
+        const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), this.mats.cyanGlow);
+        orb.position.set(0, 5.55 * lvScale, 0);
+        lodHighDetail.add(orb);
+        animated.push({ mesh: orb, kind: 'floatSpin', baseY: 5.55 * lvScale, amp: 0.14, speed: 2.3 });
+      } else if (type === 'gold_mine') {
+        const glint = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), this.mats.gold);
+        glint.position.set(0.0, 1.35 * lvScale, 1.32);
+        lodHighDetail.add(glint);
+        animated.push({ mesh: glint, kind: 'floatSpin', baseY: 1.35 * lvScale, amp: 0.08, speed: 2.2 });
+      } else if (type === 'grand_bazaar') {
+        const lantern = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), this.mats.windowGlow);
+        lantern.position.set(0, 2.25 * lvScale, 0.85);
+        lodHighDetail.add(lantern);
+        animated.push({ mesh: lantern, kind: 'floatSpin', baseY: 2.25 * lvScale, amp: 0.07, speed: 1.9 });
+      }
+      root.add(lodHighDetail);
+      return { group: root, lodHighDetail, animated };
+    }
 
     if (type === 'royal_palace') {
       this._addShadowDisc(root, 3.7, 2.9);
