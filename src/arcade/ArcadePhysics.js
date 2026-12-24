@@ -1,21 +1,27 @@
-// EGYSMASH Arcade — Pure Ballistics, Loadout Physics Scaling & 7-Language Localization
-// Zero DOM/WebGL dependency so both ArcadeEngine and Node unit tests share one source of truth.
+// EGYSMASH Arcade — Precision Discrete-Euler Ballistics, Sleek Ball Scaling & 7-Language i18n
+// Matches cannon-es semi-implicit Euler integration (dt = 1/60, linearDamping = 0) to sub-centimeter accuracy!
 
 export const ARCADE_GRAVITY = -19.0;
-export const ARCADE_BALL_SPEED = 24.5;
-export const ARCADE_BALL_MASS = 2.4;
+export const ARCADE_FIXED_DT = 1 / 60;
+export const ARCADE_BALL_SPEED = 28.5;
+export const ARCADE_BALL_MASS = 2.65;
+export const ARCADE_BASE_BALL_RADIUS = 0.145;
 
 /**
- * Solve Newtonian ballistic launch velocity from `origin` to `target` under vertical gravity `g`.
- * Returns plain numeric components plus `yaw`, `pitch`, and exact `flightTime`.
+ * Solve EXACT cannon-es discrete semi-implicit Euler launch velocity from `origin` to `target`.
+ * In cannon-es with linearDamping=0 and fixed timestep dt:
+ *   v_y(k) = v_y0 + k * g * dt
+ *   y(N)   = y0 + v_y0 * (N * dt) + 0.5 * g * (N * dt) * (N * dt + dt)
+ * Solving directly for integer step count N guarantees the simulated sphere center hits `target`
+ * within < 1 mm when flying unobstructed!
  */
-export function solveArcadeVelocity(origin, target, speed = ARCADE_BALL_SPEED, g = ARCADE_GRAVITY) {
+export function solveArcadeVelocity(origin, target, speed = ARCADE_BALL_SPEED, g = ARCADE_GRAVITY, dt = ARCADE_FIXED_DT) {
   const dx = target.x - origin.x;
   const dy = target.y - origin.y;
   const dz = target.z - origin.z;
   const R = Math.hypot(dx, dz);
   if (R < 1e-4) {
-    return { vx: 0, vy: speed, vz: -0.01, yaw: 0, pitch: 0.4, flightTime: 0.4 };
+    return { vx: 0, vy: speed, vz: -0.01, yaw: 0, pitch: 0.4, flightTime: 0.4, steps: 24 };
   }
   const yaw = Math.atan2(-dx, -dz);
   const absG = Math.abs(g);
@@ -23,57 +29,137 @@ export function solveArcadeVelocity(origin, target, speed = ARCADE_BALL_SPEED, g
   const a = (absG * R * R) / (2 * v2);
   const disc = R * R - 4 * a * (a + dy);
   const tanP = disc >= 0 ? (R - Math.sqrt(disc)) / (2 * a) : v2 / (absG * R);
-  const pitch = Math.max(-0.20, Math.min(1.02, Math.atan(tanP)));
-  const cp = Math.cos(pitch);
-  const sp = Math.sin(pitch);
-  const vh = speed * cp;
-  const flightTime = vh > 1e-4 ? Math.max(0.08, Math.min(1.8, R / vh)) : 0.45;
+  const rawPitch = Math.max(-0.22, Math.min(1.05, Math.atan(tanP)));
+  const vhApprox = Math.max(4.0, speed * Math.cos(rawPitch));
+  const rawFlightTime = Math.max(dt * 4, Math.min(1.6, R / vhApprox));
+  const steps = Math.max(4, Math.round(rawFlightTime / dt));
+  const T = steps * dt;
+
+  // Exact semi-implicit Euler solution so step N lands dead-center on target (x, y, z)!
+  const vx = dx / T;
+  const vz = dz / T;
+  const vy = (dy - 0.5 * g * T * (T + dt)) / T;
+  const actualHoriz = Math.hypot(vx, vz);
+  const pitch = Math.max(-0.26, Math.min(1.08, Math.atan2(vy, Math.max(1e-4, actualHoriz))));
+
   return {
-    vx: (dx / R) * vh,
-    vy: speed * sp,
-    vz: (dz / R) * vh,
+    vx,
+    vy,
+    vz,
     yaw,
     pitch,
-    flightTime,
+    flightTime: T,
+    steps,
   };
 }
 
 /**
- * Sample `dotCount` evenly spaced 3D points along the ballistic parabola from `origin` to `flightTime`.
+ * Step exact semi-implicit Euler trajectory matching cannon-es step-by-step and sample evenly spaced dots.
+ * Optionally accepts `hitCheck(x, y, z)` returning `null` or `{ hit: true, isTarget: boolean }` to stop
+ * the dotted arc at the EXACT first real collision (table lip, pillar, moving shield, or target piece)!
  */
-export function sampleTrajectoryPoints(origin, sol, dotCount = 8, g = ARCADE_GRAVITY) {
-  const count = Math.max(4, Math.min(16, Math.round(dotCount || 8)));
-  const totalT = Math.max(0.12, Math.min(1.5, sol.flightTime || 0.45));
-  const pts = [];
-  for (let i = 1; i <= count; i++) {
-    const frac = i / (count + 0.35);
-    const t = totalT * frac;
-    pts.push({
-      x: origin.x + sol.vx * t,
-      y: origin.y + sol.vy * t + 0.5 * g * t * t,
-      z: origin.z + sol.vz * t,
-      frac,
-    });
+export function simulateDiscreteTrajectory(
+  origin,
+  sol,
+  dotCount = 10,
+  { g = ARCADE_GRAVITY, dt = ARCADE_FIXED_DT, hitCheck = null, maxSteps = 96 } = {}
+) {
+  const count = Math.max(4, Math.min(16, Math.round(dotCount || 10)));
+  const targetSteps = Math.max(4, sol.steps || 24);
+  const limitSteps = Math.min(maxSteps, targetSteps + (hitCheck ? 10 : 0));
+  let x = origin.x;
+  let y = origin.y;
+  let z = origin.z;
+  let vx = sol.vx;
+  let vy = sol.vy;
+  let vz = sol.vz;
+
+  const path = [];
+  let hitPoint = null;
+  let hitIsTarget = true;
+  let hitDetected = false;
+
+  for (let s = 1; s <= limitSteps; s++) {
+    const px = x;
+    const py = y;
+    const pz = z;
+    vy += g * dt;
+    x += vx * dt;
+    y += vy * dt;
+    z += vz * dt;
+
+    if (hitCheck) {
+      // 3x sub-step sweep along each 1/60s step so thin moving shields / shelf lips are never skipped
+      for (let sub = 1; sub <= 3; sub++) {
+        const f = sub / 3;
+        const sx = px + (x - px) * f;
+        const sy = py + (y - py) * f;
+        const sz = pz + (z - pz) * f;
+        const hit = hitCheck(sx, sy, sz);
+        if (hit) {
+          hitPoint = { x: sx, y: sy, z: sz };
+          hitIsTarget = Boolean(hit.isTarget);
+          hitDetected = true;
+          path.push(hitPoint);
+          break;
+        }
+      }
+      if (hitDetected) break;
+    }
+
+    path.push({ x, y, z });
+    if (!hitCheck && s >= targetSteps) {
+      hitPoint = { x, y, z };
+      break;
+    }
   }
-  return pts;
+
+  // If aiming at open air and nothing intersected along the extended arc, trim cleanly to the aimed step
+  if (!hitDetected && path.length > targetSteps) {
+    path.length = targetSteps;
+  }
+  if (!hitPoint && path.length > 0) {
+    hitPoint = path[path.length - 1];
+  }
+
+  const pts = [];
+  const totalLen = path.length;
+  if (totalLen > 0) {
+    for (let i = 1; i <= count; i++) {
+      const frac = i / (count + 0.35);
+      const idx = Math.min(totalLen - 1, Math.max(0, Math.round(frac * (totalLen - 1))));
+      const p = path[idx];
+      pts.push({ x: p.x, y: p.y, z: p.z, frac });
+    }
+  }
+  return { pts, hitPoint, hitIsTarget, hitDetected };
 }
 
 /**
- * Convert Store's active loadout + equipped ball spec into clamped, balanced ArcadeEngine physics attributes.
+ * Convenience wrapper returning just the sampled 3D points along the exact discrete ballistic curve.
+ */
+export function sampleTrajectoryPoints(origin, sol, dotCount = 8, g = ARCADE_GRAVITY) {
+  return simulateDiscreteTrajectory(origin, sol, dotCount, { g }).pts;
+}
+
+/**
+ * Convert Store's active loadout + equipped ball spec into sleek, crisp, balanced ArcadeEngine physics attributes.
+ * Ball radii are ~25% sleeker (0.140m–0.168m) for surgical precision between pillars and tiers!
  */
 export function resolveArcadeBallLoadout({ loadout = {}, ballSpec = null, cannonSpec = null } = {}) {
   const powerMult = Math.max(1.0, Math.min(2.2, Number(loadout.powerMult) || 1.0));
   const sightDots = Math.max(6, Math.min(16, Math.round(Number(loadout.sightDots) || 8)));
-  const fireIntervalSec = Math.max(0.10, Math.min(0.26, Number(loadout.fireIntervalSec) || 0.22));
+  const fireIntervalSec = Math.max(0.10, Math.min(0.26, Number(loadout.fireIntervalSec) || 0.20));
   const recoilRecoveryRate = Math.max(12, Math.min(34, Number(loadout.recoilRecoveryRate) || 16));
   const bonusBalls = Math.max(0, Math.min(6, Math.floor(Number(loadout.bonusBalls) || 0)));
 
   const ballId = ballSpec?.id || loadout.equippedBall || 'royal_blue';
   const ballSpeedFactor = Number(ballSpec?.speedMult) || 1.0;
   const ballMassRatio = (Number(ballSpec?.mass) || 3.8) / 3.8;
-  const speed = Number(Math.max(22.5, Math.min(30.5, ARCADE_BALL_SPEED * ballSpeedFactor * (1 + (powerMult - 1) * 0.08))).toFixed(2));
-  const mass = Number(Math.max(2.1, Math.min(6.4, ARCADE_BALL_MASS * ballMassRatio * (1 + (powerMult - 1) * 0.24))).toFixed(2));
-  const radius = Number(Math.max(0.185, Math.min(0.255, (Number(ballSpec?.radius) || 0.21) * 0.93)).toFixed(3));
+  const speed = Number(Math.max(26.0, Math.min(34.5, ARCADE_BALL_SPEED * ballSpeedFactor * (1 + (powerMult - 1) * 0.07))).toFixed(2));
+  const mass = Number(Math.max(2.3, Math.min(6.6, ARCADE_BALL_MASS * ballMassRatio * (1 + (powerMult - 1) * 0.24))).toFixed(2));
+  // Sleeker ~25% smaller projectile radius for pinpoint accuracy & threading gaps cleanly
+  const radius = Number(Math.max(0.140, Math.min(0.168, (Number(ballSpec?.radius) || 0.21) * 0.69)).toFixed(3));
   const impactRadius = Number(Math.max(0, Math.min(1.5, (Number(ballSpec?.impactRadius) || 0) * 0.72)).toFixed(2));
   const impactImpulse = Number(Math.max(0, Math.min(10.0, (Number(ballSpec?.impactImpulse) || 0) * 0.65 * powerMult)).toFixed(2));
 
@@ -106,7 +192,7 @@ export const ARCADE_I18N = {
     dir: 'rtl',
     balls: 'الكرات',
     level: 'الدور',
-    tapTut: 'اضغط أو اسحب للتصويب وإطلاق المدفع!',
+    tapTut: 'اضغط أو اسحب للتصويب بدقة وإطلاق المدفع!',
     wellDone: 'أحسنت!',
     unlockProg: 'أكمل الأدوار لفتح عنصر جديد!',
     cont: 'متابعة',
@@ -146,7 +232,7 @@ export const ARCADE_I18N = {
     dir: 'ltr',
     balls: 'Balls',
     level: 'Level',
-    tapTut: 'Tap or drag to aim & fire the cannon!',
+    tapTut: 'Tap or drag for pinpoint aim & fire!',
     wellDone: 'Well Done!',
     unlockProg: 'Complete levels to unlock new item!',
     cont: 'Continue',

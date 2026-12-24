@@ -17,20 +17,26 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { getArcadeLevel } from './ArcadeLevels.js';
 import {
   ARCADE_GRAVITY,
+  ARCADE_FIXED_DT,
   ARCADE_BALL_SPEED,
   ARCADE_BALL_MASS,
+  ARCADE_BASE_BALL_RADIUS,
   solveArcadeVelocity,
-  sampleTrajectoryPoints,
+  simulateDiscreteTrajectory,
   resolveArcadeBallLoadout,
 } from './ArcadePhysics.js';
 
 const GRAVITY = ARCADE_GRAVITY;
+const FIXED_DT = ARCADE_FIXED_DT;
 const BALL_SPEED = ARCADE_BALL_SPEED;
 const BALL_MASS = ARCADE_BALL_MASS;
+const BASE_BALL_RADIUS = ARCADE_BASE_BALL_RADIUS;
 const GROUND_Y = -1.68;
 const WATER_Y = -1.18;
 const CLEAR_Y = -0.78;
 const CANNON_POS = new THREE.Vector3(0, -1.52, 5.95);
+const BASE_CAM_POS = new THREE.Vector3(0, 2.55, 12.7);
+const BASE_CAM_LOOK = new THREE.Vector3(0, 1.15, 0);
 const CANNON_SCALE = 0.72;
 const PITCH_LOCAL_Y = 0.65;
 const MUZZLE_LOCAL_LEN = 1.48;
@@ -225,8 +231,115 @@ function makeRoyalBallTex() {
   return tex;
 }
 
+function makeTntBarrelTex() {
+  const c = document.createElement('canvas');
+  c.width = 1024;
+  c.height = 512;
+  const ctx = c.getContext('2d');
+  // Rich crimson wood barrel staves
+  const bg = ctx.createLinearGradient(0, 0, 0, 512);
+  bg.addColorStop(0, '#a61218');
+  bg.addColorStop(0.5, '#d91f26');
+  bg.addColorStop(1, '#8f0e14');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, 1024, 512);
+
+  // Subtle vertical wood stave seams
+  for (let i = 0; i < 16; i++) {
+    const sx = i * 64;
+    ctx.fillStyle = 'rgba(42, 4, 6, 0.42)';
+    ctx.fillRect(sx, 0, 4, 512);
+    ctx.fillStyle = 'rgba(255, 160, 120, 0.14)';
+    ctx.fillRect(sx + 4, 0, 3, 512);
+  }
+
+  // Center cream-gold Egyptian band with diagonal caution accents
+  ctx.fillStyle = '#fff3cf';
+  ctx.fillRect(0, 168, 1024, 176);
+  ctx.fillStyle = '#f5b82e';
+  ctx.fillRect(0, 154, 1024, 18);
+  ctx.fillRect(0, 340, 1024, 18);
+
+  // Bold stylized TNT emblems on front & back (u = 0.25 and u = 0.75)
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  [256, 768].forEach((cx) => {
+    // Crimson diamond medallion behind letters
+    ctx.save();
+    ctx.translate(cx, 256);
+    ctx.fillStyle = '#1e1010';
+    ctx.beginPath();
+    ctx.roundRect(-132, -62, 264, 124, 24);
+    ctx.fill();
+    ctx.strokeStyle = '#ffbf26';
+    ctx.lineWidth = 10;
+    ctx.stroke();
+    ctx.font = '900 84px Arial Black, sans-serif';
+    ctx.fillStyle = '#ffdf4d';
+    ctx.fillText('TNT', 0, 4);
+    ctx.restore();
+  });
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  return tex;
+}
+
+function makeGoldRelicTex() {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 512;
+  const ctx = c.getContext('2d');
+  const g = ctx.createLinearGradient(0, 0, 512, 512);
+  g.addColorStop(0, '#ffe875');
+  g.addColorStop(0.45, '#f2b824');
+  g.addColorStop(1, '#c9860a');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 512, 512);
+
+  // Royal lapis-blue recessed inner frame
+  ctx.strokeStyle = '#1442a8';
+  ctx.lineWidth = 28;
+  ctx.strokeRect(42, 42, 428, 428);
+
+  // Crisp gold inner bevel border
+  ctx.strokeStyle = '#fff5b8';
+  ctx.lineWidth = 10;
+  ctx.strokeRect(66, 66, 380, 380);
+
+  // Turquoise winged Egyptian sun-diamond emblem
+  ctx.save();
+  ctx.translate(256, 256);
+  ctx.fillStyle = '#18d4cc';
+  ctx.beginPath();
+  ctx.moveTo(0, -104);
+  ctx.lineTo(104, 0);
+  ctx.lineTo(0, 104);
+  ctx.lineTo(-104, 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.lineWidth = 12;
+  ctx.strokeStyle = '#fff4ad';
+  ctx.stroke();
+  ctx.fillStyle = '#a8fffb';
+  ctx.beginPath();
+  ctx.moveTo(0, -52);
+  ctx.lineTo(52, 0);
+  ctx.lineTo(0, 52);
+  ctx.lineTo(-52, 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 function solveVelocity(origin, target, speed = BALL_SPEED, g = GRAVITY) {
-  const sol = solveArcadeVelocity(origin, target, speed, g);
+  const sol = solveArcadeVelocity(origin, target, speed, g, FIXED_DT);
   return {
     v: new THREE.Vector3(sol.vx, sol.vy, sol.vz),
     vx: sol.vx,
@@ -235,6 +348,7 @@ function solveVelocity(origin, target, speed = BALL_SPEED, g = GRAVITY) {
     yaw: sol.yaw,
     pitch: sol.pitch,
     flightTime: sol.flightTime,
+    steps: sol.steps,
   };
 }
 
@@ -351,6 +465,10 @@ export class ArcadeEngine {
     this.wavyCanTex.anisotropy = this.maxAniso;
     this.royalBallTex = makeRoyalBallTex();
     this.royalBallTex.anisotropy = this.maxAniso;
+    this.tntBarrelTex = makeTntBarrelTex();
+    this.tntBarrelTex.anisotropy = this.maxAniso;
+    this.goldRelicTex = makeGoldRelicTex();
+    this.goldRelicTex.anisotropy = this.maxAniso;
 
     this.texOak = loadTex('./assets/arcade/tex_stylized_oak.jpg');
     this.texOakBump = loadTex('./assets/arcade/tex_stylized_oak_bump.png', false);
@@ -368,23 +486,23 @@ export class ArcadeEngine {
     this.jarTopTexCache = new Map();
     this.matCache = new Map();
 
-    // Shared particle geometries
+    // Shared particle & sleek (~25% smaller) projectile geometries
     this.shardGeo = new THREE.OctahedronGeometry(0.11, 0);
     this.woodChipGeo = new THREE.BoxGeometry(0.16, 0.05, 0.08);
-    this.dropGeo = new THREE.SphereGeometry(0.085, 8, 6);
+    this.dropGeo = new THREE.SphereGeometry(0.075, 8, 6);
     this.rivetGeo = new THREE.SphereGeometry(0.028, 10, 8);
-    this.ballGeo = new THREE.SphereGeometry(0.195, 24, 18);
+    this.ballGeo = new THREE.SphereGeometry(BASE_BALL_RADIUS, 24, 18);
     this.ballMat = new THREE.MeshStandardMaterial({
       map: this.royalBallTex,
       roughness: 0.18,
       metalness: 0.18,
       envMapIntensity: 0.9,
     });
-    this.megaBallGeo = new THREE.SphereGeometry(0.36, 26, 20);
+    this.megaBallGeo = new THREE.SphereGeometry(0.265, 26, 20);
     this.megaBallMat = new THREE.MeshStandardMaterial({ color: 0xffc618, metalness: 0.88, roughness: 0.16, envMapIntensity: 1.3 });
-    this.rocketBallGeo = new THREE.SphereGeometry(0.24, 22, 16);
+    this.rocketBallGeo = new THREE.SphereGeometry(0.174, 22, 16);
     this.rocketBallMat = new THREE.MeshStandardMaterial({ color: 0xff3b1f, emissive: 0x6e1000, roughness: 0.24, metalness: 0.45 });
-    this.starBallGeo = new THREE.SphereGeometry(0.22, 22, 16);
+    this.starBallGeo = new THREE.SphereGeometry(0.162, 22, 16);
     this.starBallMat = new THREE.MeshStandardMaterial({ color: 0x3ef0ff, emissive: 0x0b5ea8, roughness: 0.14, metalness: 0.65 });
     this.cannonMatRed = null;
     this.cannonMatBlue = null;
@@ -394,16 +512,25 @@ export class ArcadeEngine {
     this.activeBallId = 'royal_blue';
     this.loadout = resolveArcadeBallLoadout();
     this.piecesClearedCount = 0;
+    this.skillBonusCoins = 0;
 
     this.stageGroup = new THREE.Group();
     this.scene.add(this.stageGroup);
     this.items = [];
     this.staticBodies = [];
     this.staticBoxes = []; // Exact AABB top faces for _wakeUnsupportedBodies()
+    this.staticColliders = []; // Exact AABB obstacles for collision-checked trajectory preview
+    this.staticPickMeshes = []; // Raycastable tables, anchors, fulcrums & patrolling shields
+    this.movingTables = []; // Kinematic oscillating islands / rafts
+    this.movingShields = []; // Kinematic patrolling shield gates
     this.projectiles = [];
     this.particles = [];
+    this.shockwaves = [];
+    this._chainBlasts = [];
     this.raycaster = new THREE.Raycaster();
     this.targetPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
+    this._tmpLocalVec = new THREE.Vector3();
+    this._tmpInvQuat = new THREE.Quaternion();
 
     // Cannon rig
     this.cannonRoot = new THREE.Group();
@@ -414,6 +541,7 @@ export class ArcadeEngine {
     this.cannonPitch = null;
     this.cannonBarrel = null;
     this.recoil = 0;
+    this.shakeIntensity = 0;
     this.muzzleFlash = this._createMuzzleFlash();
     this.scene.add(this.muzzleFlash);
     this.muzzleFlashTimer = 0;
@@ -429,6 +557,7 @@ export class ArcadeEngine {
     this.ready = false;
     this.assets = {};
     this.elapsed = 0;
+    this._simTime = 0;
     this.rafId = null;
     this.prevTime = performance.now();
     this._accumulator = 0;
@@ -439,6 +568,8 @@ export class ArcadeEngine {
     this.aimTargetYaw = 0;
     this.aimTargetPitch = 0.22;
     this._pointerDown = false;
+    this._lastAimClient = null;
+    this._lastTrajInfo = null;
 
     this._bindEvents();
     this.handleResize();
@@ -449,32 +580,49 @@ export class ArcadeEngine {
   _initTrajectoryPreview() {
     this.trajGroup = new THREE.Group();
     this.trajGroup.visible = false;
-    this.trajDotGeo = new THREE.SphereGeometry(0.068, 10, 8);
+    this.trajDotGeo = new THREE.SphereGeometry(0.056, 12, 10);
     this.trajDotMat = new THREE.MeshBasicMaterial({
-      color: 0xfff3b0,
+      color: 0xffe875,
       transparent: true,
-      opacity: 0.92,
+      opacity: 0.94,
       depthWrite: false,
     });
     this.trajDots = [];
     for (let i = 0; i < 16; i++) {
       const m = new THREE.Mesh(this.trajDotGeo, this.trajDotMat);
       m.visible = false;
+      m.renderOrder = 6;
       this.trajGroup.add(m);
       this.trajDots.push(m);
     }
     this.trajRing = new THREE.Mesh(
-      new THREE.RingGeometry(0.14, 0.21, 24),
+      new THREE.RingGeometry(0.145, 0.21, 28),
       new THREE.MeshBasicMaterial({
-        color: 0xffdf59,
+        color: 0xffe04a,
         transparent: true,
-        opacity: 0.85,
+        opacity: 0.92,
         side: THREE.DoubleSide,
         depthWrite: false,
       })
     );
     this.trajRing.visible = false;
+    this.trajRing.renderOrder = 7;
     this.trajGroup.add(this.trajRing);
+
+    this.trajCenterDot = new THREE.Mesh(
+      new THREE.CircleGeometry(0.052, 18),
+      new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.96,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      })
+    );
+    this.trajCenterDot.visible = false;
+    this.trajCenterDot.renderOrder = 8;
+    this.trajGroup.add(this.trajCenterDot);
+
     this.scene.add(this.trajGroup);
   }
 
@@ -482,38 +630,126 @@ export class ArcadeEngine {
     if (this.trajGroup) this.trajGroup.visible = false;
   }
 
+  _getActiveBallRadius(boosterType = this.armedBooster) {
+    if (boosterType === 'mega') return 0.265;
+    if (boosterType === 'rocket') return 0.174;
+    if (boosterType === 'star') return 0.162;
+    return this.loadout?.radius || BASE_BALL_RADIUS;
+  }
+
+  _checkTrajectorySphereHit(x, y, z, radius) {
+    // 1. Moving shields & static anchors / fulcrums FIRST (true blockers in front of/beside targets)
+    for (let i = 0; i < this.staticColliders.length; i++) {
+      const c = this.staticColliders[i];
+      if (c.kind === 'table') continue;
+      const pad = c.kind === 'shield' ? radius * 0.92 : radius * 0.86;
+      if (
+        Math.abs(x - c.cx) <= c.hx + pad &&
+        Math.abs(y - c.cy) <= c.hy + pad &&
+        Math.abs(z - c.cz) <= c.hz + pad
+      ) {
+        return { hit: true, isTarget: false, kind: c.kind };
+      }
+    }
+
+    // 2. Dynamic destructible targets (oriented box test so tilted beams/seesaws match accurately!)
+    const itemPad = radius * 0.95;
+    for (let i = 0; i < this.items.length; i++) {
+      const it = this.items[i];
+      if (it.removed || it.cleared) continue;
+      const bp = it.body.position;
+      const bq = it.body.quaternion;
+      this._tmpLocalVec.set(x - bp.x, y - bp.y, z - bp.z);
+      this._tmpInvQuat.set(-bq.x, -bq.y, -bq.z, bq.w);
+      this._tmpLocalVec.applyQuaternion(this._tmpInvQuat);
+      if (
+        Math.abs(this._tmpLocalVec.x) <= it.cfg.w * 0.5 + itemPad &&
+        Math.abs(this._tmpLocalVec.y) <= it.cfg.h * 0.5 + itemPad &&
+        Math.abs(this._tmpLocalVec.z) <= it.cfg.d * 0.5 + itemPad
+      ) {
+        return { hit: true, isTarget: true, kind: it.cfg.kind };
+      }
+    }
+
+    // 3. Tables & elevated shelves (checked after items so low shots aiming at a bottom piece stay clean!)
+    const tblPad = radius * 0.68;
+    for (let i = 0; i < this.staticColliders.length; i++) {
+      const c = this.staticColliders[i];
+      if (c.kind !== 'table') continue;
+      if (
+        Math.abs(x - c.cx) <= c.hx + tblPad &&
+        Math.abs(y - c.cy) <= c.hy + tblPad &&
+        Math.abs(z - c.cz) <= c.hz + tblPad
+      ) {
+        return { hit: true, isTarget: false, kind: 'table' };
+      }
+    }
+    return null;
+  }
+
   _updateTrajectoryPreview(muzzle, sol, target) {
-    if (!this.trajGroup) return;
+    if (!this.trajGroup) return null;
     const dotCount = this.loadout?.sightDots || 8;
-    const pts = sampleTrajectoryPoints(muzzle, sol, dotCount, GRAVITY);
-    const boostTint =
-      this.armedBooster === 'rocket' ? 0xff5a2b
+    const ballR = this._getActiveBallRadius(this.armedBooster);
+    const sim = simulateDiscreteTrajectory(muzzle, sol, dotCount, {
+      g: GRAVITY,
+      dt: FIXED_DT,
+      hitCheck: (x, y, z) => this._checkTrajectorySphereHit(x, y, z, ballR),
+    });
+
+    const isBlocked = sim.hitDetected && !sim.hitIsTarget;
+    const boostTint = isBlocked
+      ? 0xff4e36
+      : this.armedBooster === 'rocket' ? 0xff5a2b
         : this.armedBooster === 'mega' ? 0xffd22e
           : this.armedBooster === 'star' ? 0x4bf0ff
             : this.armedBooster === 'infinity' ? 0xd26eff
-              : (this.loadout?.glowHex || 0xfff3b0);
+              : sim.hitDetected ? 0x48ff9c
+                : (this.loadout?.glowHex || 0xffe875);
+
     this.trajDotMat.color.setHex(boostTint);
     this.trajRing.material.color.setHex(boostTint);
+    this.trajCenterDot.material.color.setHex(isBlocked ? 0xffc6b8 : 0xffffff);
+
     for (let i = 0; i < this.trajDots.length; i++) {
       const dot = this.trajDots[i];
-      if (i < pts.length) {
-        const pt = pts[i];
+      if (i < sim.pts.length) {
+        const pt = sim.pts[i];
         dot.position.set(pt.x, pt.y, pt.z);
-        const sc = Math.max(0.42, 1.05 - pt.frac * 0.52);
+        const sc = Math.max(0.45, 1.05 - pt.frac * 0.48);
         dot.scale.setScalar(sc);
         dot.visible = true;
       } else {
         dot.visible = false;
       }
     }
-    if (target) {
-      this.trajRing.position.set(target.x, target.y, target.z + 0.14);
+
+    const reticlePos = sim.hitPoint || target;
+    if (reticlePos) {
+      const pulse = 1.0 + Math.sin(this.elapsed * 9.0) * 0.08;
+      this.trajRing.position.set(reticlePos.x, reticlePos.y, reticlePos.z + 0.14);
       this.trajRing.lookAt(this.camera.position);
+      this.trajRing.scale.setScalar(pulse);
       this.trajRing.visible = true;
+
+      this.trajCenterDot.position.set(reticlePos.x, reticlePos.y, reticlePos.z + 0.16);
+      this.trajCenterDot.lookAt(this.camera.position);
+      this.trajCenterDot.visible = true;
     } else {
       this.trajRing.visible = false;
+      this.trajCenterDot.visible = false;
     }
+
     this.trajGroup.visible = true;
+    this._lastTrajInfo = {
+      hitPoint: sim.hitPoint,
+      hitIsTarget: sim.hitIsTarget,
+      hitDetected: sim.hitDetected,
+      dotCount: sim.pts.length,
+      speed: this._getActiveLaunchSpeed(this.armedBooster),
+      radius: ballR,
+    };
+    return this._lastTrajInfo;
   }
 
   _createMuzzleFlash() {
@@ -629,27 +865,135 @@ export class ArcadeEngine {
     });
   }
 
+  _buildFloatingPedestal(t) {
+    const g = new THREE.Group();
+    const isRaft = t.model === 'raft';
+    const isCrystal = t.theme === 'crystal';
+    const deckH = 0.22;
+
+    const topMat = isRaft
+      ? this._getMat('tbl_wood_pbr', () => new THREE.MeshStandardMaterial({ map: this.texOak, bumpMap: this.texOakBump, bumpScale: 0.024, roughness: 0.38, metalness: 0.04, envMapIntensity: 0.42 }))
+      : isCrystal
+        ? this._getMat('tbl_ice', () => new THREE.MeshStandardMaterial({ map: this.texIce, roughness: 0.12, metalness: 0.08, envMapIntensity: 0.92 }))
+        : this._getMat('tbl_marble', () => new THREE.MeshStandardMaterial({ map: this.texMarble, roughness: 0.26, metalness: 0.04, envMapIntensity: 0.72 }));
+    const bodyMat = isRaft
+      ? this._getMat('w_bronze', () => new THREE.MeshStandardMaterial({ color: 0x624634, metalness: 0.55, roughness: 0.36, envMapIntensity: 0.72 }))
+      : isCrystal
+        ? this._getMat('tbl_crys', () => new THREE.MeshStandardMaterial({ color: 0x20c0e6, roughness: 0.10, metalness: 0.16, envMapIntensity: 1.1 }))
+        : this._getMat('tbl_sand', () => new THREE.MeshStandardMaterial({ map: this.texSand, bumpMap: this.texSandBump, bumpScale: 0.028, roughness: 0.50, metalness: 0.02, envMapIntensity: 0.38 }));
+    const goldMat = this._getMat('tbl_gold', () => new THREE.MeshStandardMaterial({ color: 0xf2c144, metalness: 0.86, roughness: 0.22, envMapIntensity: 1.05 }));
+    const accentMat = isRaft
+      ? this._getMat('tbl_turq', () => new THREE.MeshStandardMaterial({ color: 0x1cb2aa, roughness: 0.24, metalness: 0.14, envMapIntensity: 0.65 }))
+      : this._getMat('tbl_lapis', () => new THREE.MeshStandardMaterial({ color: 0x204ec2, roughness: 0.26, metalness: 0.14, envMapIntensity: 0.62 }));
+
+    // Top flat deck (exact top at y = 0 in local group space)
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(t.w, deckH, t.d), topMat);
+    deck.position.y = -deckH / 2;
+    deck.castShadow = true;
+    deck.receiveShadow = true;
+    g.add(deck);
+
+    // Sleek metallic gold crown trim around deck perimeter
+    const rim = new THREE.Mesh(new THREE.BoxGeometry(t.w + 0.08, 0.065, t.d + 0.08), goldMat);
+    rim.position.y = -0.045;
+    rim.castShadow = true;
+    g.add(rim);
+
+    // Vibrant lapis / turquoise jewel stripe band
+    const band = new THREE.Mesh(new THREE.BoxGeometry(t.w + 0.04, 0.09, t.d + 0.04), accentMat);
+    band.position.y = -0.14;
+    g.add(band);
+
+    if (isRaft) {
+      // Sculpted Egyptian pontoon raft hull with gold prows
+      const hull = new THREE.Mesh(new THREE.BoxGeometry(t.w * 0.92, 0.28, t.d * 0.88), bodyMat);
+      hull.position.y = -0.34;
+      hull.castShadow = true;
+      hull.receiveShadow = true;
+      g.add(hull);
+      [-1, 1].forEach((side) => {
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.18, t.d + 0.06), goldMat);
+        cap.position.set(side * (t.w * 0.5 - 0.04), -0.24, 0);
+        g.add(cap);
+      });
+    } else {
+      // Tapered floating Egyptian sandstone/crystal island base
+      const tier1 = new THREE.Mesh(new THREE.BoxGeometry(t.w * 0.88, 0.42, t.d * 0.84), bodyMat);
+      tier1.position.y = -0.42;
+      tier1.castShadow = true;
+      tier1.receiveShadow = true;
+      g.add(tier1);
+      const tier2 = new THREE.Mesh(new THREE.BoxGeometry(t.w * 0.66, 0.46, t.d * 0.64), bodyMat);
+      tier2.position.y = -0.84;
+      tier2.castShadow = true;
+      g.add(tier2);
+      const keel = new THREE.Mesh(new THREE.BoxGeometry(t.w * 0.40, 0.34, t.d * 0.40), goldMat);
+      keel.position.y = -1.20;
+      g.add(keel);
+    }
+
+    g.position.set(t.x, t.y, t.z);
+    return g;
+  }
+
   _buildTableAndShelves(t) {
     const g = new THREE.Group();
-    const modelKey = this.assets[t.model] ? t.model : 't1';
-    const baseMesh = this.assets[modelKey].clone(true);
-    this._applyTableMaterials(baseMesh);
-    // Scale X & Z cleanly to requested deck dimensions (Y kept 1:1 so heights stay mathematically exact!)
-    baseMesh.scale.set(t.w / 4.0, 1.0, t.d / 1.6);
-    baseMesh.position.set(t.x, t.y, t.z);
-    g.add(baseMesh);
+    const isCustomPedestal = t.model === 'island' || t.model === 'raft';
+    let baseMesh;
+    if (isCustomPedestal) {
+      baseMesh = this._buildFloatingPedestal(t);
+      g.add(baseMesh);
+    } else {
+      const modelKey = this.assets[t.model] ? t.model : 't1';
+      baseMesh = this.assets[modelKey].clone(true);
+      this._applyTableMaterials(baseMesh);
+      // Scale X & Z cleanly to requested deck dimensions (Y kept 1:1 so heights stay mathematically exact!)
+      baseMesh.scale.set(t.w / 4.0, 1.0, t.d / 1.6);
+      baseMesh.position.set(t.x, t.y, t.z);
+      g.add(baseMesh);
+    }
+    this.staticPickMeshes.push(baseMesh);
 
-    // Primary static table physics collider (exact top surface at t.y)
+    // Primary table physics collider (KINEMATIC if `t.move` is set, STATIC otherwise; exact top surface at t.y)
     const deckH = 0.22;
+    const isMoving = Boolean(t.move && t.move.amp);
     const tb = new CANNON.Body({
       mass: 0,
+      type: isMoving ? CANNON.Body.KINEMATIC : CANNON.Body.STATIC,
       material: this.matDefault,
       shape: new CANNON.Box(new CANNON.Vec3(t.w / 2, deckH / 2, t.d / 2)),
       position: new CANNON.Vec3(t.x, t.y - deckH / 2, t.z),
     });
     this.world.addBody(tb);
     this.staticBodies.push(tb);
-    this.staticBoxes.push({ x: t.x, yTop: t.y, w: t.w, d: t.d });
+    const staticBoxEntry = { x: t.x, yTop: t.y, z: t.z || 0, w: t.w, d: t.d };
+    this.staticBoxes.push(staticBoxEntry);
+    const colliderEntry = {
+      cx: t.x,
+      cy: t.y - deckH / 2,
+      cz: t.z || 0,
+      hx: t.w / 2,
+      hy: deckH / 2,
+      hz: t.d / 2,
+      kind: 'table',
+    };
+    this.staticColliders.push(colliderEntry);
+
+    if (isMoving) {
+      this.movingTables.push({
+        group: g,
+        body: tb,
+        staticBox: staticBoxEntry,
+        collider: colliderEntry,
+        cfg: t,
+        baseX: t.x,
+        baseY: t.y,
+        baseZ: t.z || 0,
+        curX: t.x,
+        curY: t.y,
+        deckH,
+      });
+    }
 
     // Multi-tier FIXED elevated shelves (internal=true means GLB already renders it visually!)
     (t.shelves || []).forEach((s) => {
@@ -662,7 +1006,16 @@ export class ArcadeEngine {
       });
       this.world.addBody(sb);
       this.staticBodies.push(sb);
-      this.staticBoxes.push({ x: s.x, yTop: s.y, w: s.w, d: s.d });
+      this.staticBoxes.push({ x: s.x, yTop: s.y, z: s.z || 0, w: s.w, d: s.d });
+      this.staticColliders.push({
+        cx: s.x,
+        cy: s.y - sh / 2,
+        cz: s.z || 0,
+        hx: s.w / 2,
+        hy: sh / 2,
+        hz: s.d / 2,
+        kind: 'table',
+      });
 
       if (!s.internal) {
         const sg = new THREE.Group();
@@ -701,10 +1054,104 @@ export class ArcadeEngine {
           sg.add(leg);
         });
         g.add(sg);
+        this.staticPickMeshes.push(sg);
       }
     });
 
     return g;
+  }
+
+  _buildFulcrumMesh(a) {
+    const g = new THREE.Group();
+    const marbleMat = this._getMat('tbl_marble', () => new THREE.MeshStandardMaterial({ map: this.texMarble, roughness: 0.26, metalness: 0.04, envMapIntensity: 0.72 }));
+    const goldMat = this._getMat('tbl_gold', () => new THREE.MeshStandardMaterial({ color: 0xf2c144, metalness: 0.86, roughness: 0.22, envMapIntensity: 1.05 }));
+    const emMat = this._getMat('tbl_emerald', () => new THREE.MeshStandardMaterial({ color: 0x127858, roughness: 0.24, metalness: 0.14 }));
+
+    const baseW = a.w || 0.68;
+    const topW = a.topW || 0.36;
+    const h = a.h || 0.56;
+    const d = a.d || 0.64;
+
+    // Stepped trapezoidal Egyptian marble wedge with flat gold-trimmed pivot cap
+    const lower = new THREE.Mesh(new THREE.BoxGeometry(baseW, h * 0.36, d), marbleMat);
+    lower.position.y = -h * 0.32;
+    lower.castShadow = true;
+    lower.receiveShadow = true;
+    g.add(lower);
+
+    const mid = new THREE.Mesh(new THREE.BoxGeometry((baseW + topW) * 0.52, h * 0.34, d * 0.92), emMat);
+    mid.position.y = 0.02;
+    mid.castShadow = true;
+    mid.receiveShadow = true;
+    g.add(mid);
+
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(topW, h * 0.30, d * 0.88), goldMat);
+    cap.position.y = h * 0.35;
+    cap.castShadow = true;
+    cap.receiveShadow = true;
+    g.add(cap);
+
+    g.position.set(a.x, a.y, a.z || 0);
+    return g;
+  }
+
+  _buildPatrollingShield(s) {
+    const g = new THREE.Group();
+    const bronzeMat = this._getMat('ap_bronze', () => new THREE.MeshStandardMaterial({ color: 0x5d4930, metalness: 0.72, roughness: 0.28, envMapIntensity: 0.92 }));
+    const goldMat = this._getMat('tbl_gold', () => new THREE.MeshStandardMaterial({ color: 0xf5c43d, metalness: 0.88, roughness: 0.18, envMapIntensity: 1.15 }));
+    const lapisMat = this._getMat('tbl_lapis', () => new THREE.MeshStandardMaterial({ color: 0x1852d8, roughness: 0.22, metalness: 0.20, envMapIntensity: 0.75 }));
+    const gemMat = this._getMat('shield_gem', () => new THREE.MeshStandardMaterial({ color: 0x3ef0ff, emissive: 0x0b6aa8, roughness: 0.10, metalness: 0.25 }));
+
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(s.w, s.h, s.d), bronzeMat);
+    plate.castShadow = true;
+    plate.receiveShadow = true;
+    g.add(plate);
+
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(s.w + 0.06, s.h + 0.06, s.d * 0.56), goldMat);
+    frame.castShadow = true;
+    g.add(frame);
+
+    const inlay = new THREE.Mesh(new THREE.BoxGeometry(s.w * 0.74, s.h * 0.74, s.d + 0.03), lapisMat);
+    g.add(inlay);
+
+    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(Math.min(s.w, s.h) * 0.22, 0), gemMat);
+    gem.position.z = s.d * 0.5 + 0.03;
+    g.add(gem);
+
+    g.position.set(s.x, s.y, s.z || 0.78);
+    this.stageGroup.add(g);
+    this.staticPickMeshes.push(g);
+
+    const sb = new CANNON.Body({
+      mass: 0,
+      type: CANNON.Body.KINEMATIC,
+      material: this.matDefault,
+      shape: new CANNON.Box(new CANNON.Vec3(s.w / 2, s.h / 2, s.d / 2)),
+      position: new CANNON.Vec3(s.x, s.y, s.z || 0.78),
+    });
+    sb.userData = { type: 'shield' };
+    this.world.addBody(sb);
+    this.staticBodies.push(sb);
+
+    const colliderEntry = {
+      cx: s.x,
+      cy: s.y,
+      cz: s.z || 0.78,
+      hx: s.w / 2,
+      hy: s.h / 2,
+      hz: s.d / 2,
+      kind: 'shield',
+    };
+    this.staticColliders.push(colliderEntry);
+    this.movingShields.push({
+      mesh: g,
+      body: sb,
+      collider: colliderEntry,
+      cfg: s,
+      baseX: s.x,
+      baseY: s.y,
+      baseZ: s.z || 0.78,
+    });
   }
 
   _buildRippleRings(tables) {
@@ -712,6 +1159,7 @@ export class ArcadeEngine {
     this.rippleRings = [];
     if (!this.levelCfg || (this.levelCfg.env !== 'lagoon' && this.levelCfg.env !== 'waterfall')) return;
     tables.forEach((t, ti) => {
+      if (t.move) return; // Moving rafts glide above water cleanly
       for (let r = 0; r < 2; r++) {
         const ringMat = new THREE.MeshBasicMaterial({ color: 0xe6ffff, transparent: true, opacity: 0.52, depthWrite: false });
         const ring = new THREE.Mesh(new THREE.RingGeometry(0.45, 0.54, 32), ringMat);
@@ -730,6 +1178,10 @@ export class ArcadeEngine {
     this.staticBodies.forEach((b) => this.world.removeBody(b));
     this.staticBodies = [];
     this.staticBoxes = [];
+    this.staticColliders = [];
+    this.staticPickMeshes = [];
+    this.movingTables = [];
+    this.movingShields = [];
     this.projectiles.forEach((p) => {
       this.scene.remove(p.mesh);
       this.world.removeBody(p.body);
@@ -737,12 +1189,21 @@ export class ArcadeEngine {
     this.projectiles = [];
     this.particles.forEach((pt) => this.scene.remove(pt.mesh));
     this.particles = [];
+    this.shockwaves.forEach((sw) => this.scene.remove(sw.mesh));
+    this.shockwaves = [];
+    this._chainBlasts = [];
     this.outcome = null;
     this.fireCooldown = 0;
     this.lastShotTime = -1;
     this._firstTapDone = false;
     this._pendingEvents = [];
     this._supportCheckTimer = 0;
+    this._simTime = 0;
+    this.skillBonusCoins = 0;
+    this.shakeIntensity = 0;
+    this._lastTrajInfo = null;
+    this.camera.position.copy(BASE_CAM_POS);
+    this.camera.lookAt(BASE_CAM_LOOK);
   }
 
   loadLevel(levelNum) {
@@ -774,12 +1235,38 @@ export class ArcadeEngine {
       sMat.color.setHex(0x526b8c);
     }
 
-    // 1. Build STATIC tables & elevated shelves
+    // 1. Build STATIC & KINEMATIC tables, floating islands, rafts & elevated shelves
     cfg.tables.forEach((t) => this.stageGroup.add(this._buildTableAndShelves(t)));
     this._buildRippleRings(cfg.tables);
 
-    // 2. Build STATIC indestructible dark-bronze Egyptian anchor pillars (L4, Hard/Super Hard vaults!)
+    // 2. Build STATIC anchor pillars & seesaw fulcrums
     (cfg.anchors || []).forEach((a) => {
+      if (a.kind === 'fulcrum') {
+        const fm = this._buildFulcrumMesh(a);
+        this.stageGroup.add(fm);
+        this.staticPickMeshes.push(fm);
+        const topW = a.topW || 0.36;
+        const fb = new CANNON.Body({
+          mass: 0,
+          material: this.matDefault,
+          shape: new CANNON.Box(new CANNON.Vec3(topW / 2, a.h / 2, (a.d || 0.64) / 2)),
+          position: new CANNON.Vec3(a.x, a.y, a.z || 0),
+        });
+        this.world.addBody(fb);
+        this.staticBodies.push(fb);
+        this.staticBoxes.push({ x: a.x, yTop: a.y + a.h / 2, z: a.z || 0, w: topW, d: a.d || 0.64 });
+        this.staticColliders.push({
+          cx: a.x,
+          cy: a.y,
+          cz: a.z || 0,
+          hx: topW / 2,
+          hy: a.h / 2,
+          hz: (a.d || 0.64) / 2,
+          kind: 'anchor',
+        });
+        return;
+      }
+
       const m = this.assets.anchorPillar.clone(true);
       const bMat = this._getMat('ap_bronze', () => new THREE.MeshStandardMaterial({ color: 0x6b5838, metalness: 0.65, roughness: 0.34, envMapIntensity: 0.85 }));
       const gMat = this._getMat('ap_gold', () => new THREE.MeshStandardMaterial({ color: 0xf2c144, metalness: 0.86, roughness: 0.20, envMapIntensity: 1.05 }));
@@ -795,6 +1282,7 @@ export class ArcadeEngine {
       m.position.set(a.x, a.y, a.z || 0);
       m.scale.set(a.w, a.h, a.d);
       this.stageGroup.add(m);
+      this.staticPickMeshes.push(m);
 
       const ab = new CANNON.Body({
         mass: 0,
@@ -804,10 +1292,22 @@ export class ArcadeEngine {
       });
       this.world.addBody(ab);
       this.staticBodies.push(ab);
-      this.staticBoxes.push({ x: a.x, yTop: a.y + a.h / 2, w: a.w, d: a.d });
+      this.staticBoxes.push({ x: a.x, yTop: a.y + a.h / 2, z: a.z || 0, w: a.w, d: a.d });
+      this.staticColliders.push({
+        cx: a.x,
+        cy: a.y,
+        cz: a.z || 0,
+        hx: a.w / 2,
+        hy: a.h / 2,
+        hz: a.d / 2,
+        kind: 'anchor',
+      });
     });
 
-    // 3. Build ALL dynamic destructible pieces with engineered multi-HP physics!
+    // 2b. Build KINEMATIC patrolling bronze-gold shield barriers
+    (cfg.shields || []).forEach((s) => this._buildPatrollingShield(s));
+
+    // 3. Build ALL dynamic destructible pieces (including Explosive TNT Barrels & Golden Relics!)
     cfg.pieces.forEach((p, idx) => {
       const obj = this._createPieceMesh(p);
       obj.position.set(p.x, p.y, p.z);
@@ -819,15 +1319,17 @@ export class ArcadeEngine {
       const isWood = p.kind === 'woodBox' || p.kind === 'woodBeam';
       const isCan = p.kind === 'can' || p.kind === 'coneCan';
       const isStone = p.kind === 'waveBlock';
+      const isTnt = p.kind === 'tntBarrel';
+      const isGold = p.kind === 'goldTarget';
 
       const physMat = isGlass ? this.matGlass : isWood || isStone ? this.matWood : isCan ? this.matCan : this.matBlock;
       const body = new CANNON.Body({
-        mass: p.mass || (isGlass ? 1.2 : isWood ? 2.0 : isStone ? 2.3 : isCan ? 0.78 : 1.25),
+        mass: p.mass || (isTnt ? 1.4 : isGold ? 1.65 : isGlass ? 1.2 : isWood ? 2.0 : isStone ? 2.3 : isCan ? 0.78 : 1.25),
         material: physMat,
         shape: new CANNON.Box(new CANNON.Vec3(p.w / 2, p.h / 2, p.d / 2)),
         position: new CANNON.Vec3(p.x, p.y, p.z),
-        linearDamping: isGlass ? 0.14 : isWood || isStone ? 0.16 : 0.11,
-        angularDamping: isGlass ? 0.24 : isWood || isStone ? 0.28 : 0.20,
+        linearDamping: isGlass ? 0.14 : isWood || isStone ? 0.15 : 0.11,
+        angularDamping: p.isSeesaw ? 0.14 : isGlass ? 0.24 : isWood || isStone ? 0.26 : 0.20,
       });
       if (p.rotX) body.quaternion.setFromEuler(p.rotX, 0, p.rotZ || 0);
       else if (p.rotZ) body.quaternion.setFromEuler(0, 0, p.rotZ);
@@ -838,8 +1340,8 @@ export class ArcadeEngine {
         cfg: p,
         mesh: obj,
         body,
-        hp: p.hp || 1,
-        maxHp: p.hp || 1,
+        hp: p.hp || (isGold ? 2 : 1),
+        maxHp: p.hp || (isGold ? 2 : 1),
         cleared: false,
         shattered: false,
         _shatterQueued: false,
@@ -850,6 +1352,7 @@ export class ArcadeEngine {
         splashed: false,
         fadeAlpha: 1.0,
         removed: false,
+        disturbed: false,
       };
       body.userData = { type: 'item', item };
 
@@ -858,10 +1361,23 @@ export class ArcadeEngine {
         const relSpeed = Math.abs(ev.contact.getImpactVelocityAlongNormal());
         const other = ev.body.userData;
         const isBall = Boolean(other && other.type === 'ball');
+        if (isBall) item.disturbed = true;
+
+        if (isTnt) {
+          const isSeesawCrush = Boolean(other && other.type === 'item' && other.item && other.item.cfg.isSeesaw);
+          const threshold = isBall ? 3.4 : isSeesawCrush ? 1.45 : 4.2;
+          if (relSpeed >= threshold) {
+            item._shatterQueued = true;
+            this._pendingEvents.push({ type: 'break', item, relSpeed, mode: 'tnt' });
+          } else if (relSpeed >= 1.6 && this.callbacks.onSound) {
+            this.callbacks.onSound('wood', Math.min(0.8, relSpeed / 8));
+          }
+          return;
+        }
 
         if (isGlass) {
           // Crisp shattering on cannonball hit or hard drop; gentle clink when rocking!
-          const threshold = isBall ? 4.4 : 6.8;
+          const threshold = isBall ? 4.2 : 6.4;
           if (relSpeed >= threshold) {
             item._shatterQueued = true;
             this._pendingEvents.push({ type: 'break', item, relSpeed, mode: 'glass' });
@@ -871,17 +1387,21 @@ export class ArcadeEngine {
           return;
         }
 
-        if (isBall && relSpeed >= 5.0 && item.hitCooldown <= 0) {
+        if (isBall && relSpeed >= 4.8 && item.hitCooldown <= 0) {
           const powerMult = this.loadout?.powerMult || 1.0;
-          const breakThreshold = Math.max(7.2, 11.5 / Math.sqrt(powerMult));
+          const breakThreshold = Math.max(7.2, 11.2 / Math.sqrt(powerMult));
           const hpDamage = powerMult >= 1.45 && relSpeed >= 10.2 ? 2 : 1;
+          const matMode = isGold ? 'gold' : isWood ? 'wood' : isStone ? 'stone' : 'block';
           if (item.maxHp >= 2 && item.hp > hpDamage) {
             item.hp = Math.max(1, item.hp - hpDamage);
             item.hitCooldown = 0.20;
-            this._pendingEvents.push({ type: 'chip', item, relSpeed, mode: isWood ? 'wood' : isStone ? 'stone' : 'block' });
+            this._pendingEvents.push({ type: 'chip', item, relSpeed, mode: matMode });
+          } else if (isGold) {
+            item._shatterQueued = true;
+            this._pendingEvents.push({ type: 'break', item, relSpeed, mode: 'gold' });
           } else if ((isWood || isStone) && relSpeed >= breakThreshold) {
             item._shatterQueued = true;
-            this._pendingEvents.push({ type: 'break', item, relSpeed, mode: isWood ? 'wood' : 'stone' });
+            this._pendingEvents.push({ type: 'break', item, relSpeed, mode: matMode });
           } else if (!isWood && !isStone && item.maxHp >= 2) {
             item._shatterQueued = true;
             this._pendingEvents.push({ type: 'break', item, relSpeed, mode: 'block' });
@@ -1074,6 +1594,71 @@ export class ArcadeEngine {
       return m;
     }
 
+    // Explosive Egyptian TNT Powder Keg (crimson staves + gold metal hoops + lit pulsing fuse!)
+    if (p.kind === 'tntBarrel') {
+      const g = new THREE.Group();
+      const rad = Math.min(p.w, p.d) * 0.48;
+      const bodyMat = this._getMat('tnt_body', () => new THREE.MeshStandardMaterial({ map: this.tntBarrelTex, roughness: 0.34, metalness: 0.08, envMapIntensity: 0.55 }));
+      const capMat = this._getMat('tnt_cap', () => new THREE.MeshStandardMaterial({ color: 0x3b1f18, roughness: 0.55, metalness: 0.12 }));
+      const goldMat = this._getMat('tnt_hoop', () => new THREE.MeshStandardMaterial({ color: 0xf4c438, metalness: 0.86, roughness: 0.22, envMapIntensity: 1.05 }));
+      const fuseMat = this._getMat('tnt_fuse', () => new THREE.MeshStandardMaterial({ color: 0xdfd3b4, roughness: 0.8 }));
+      const sparkMat = this._getMat('tnt_spark', () => new THREE.MeshBasicMaterial({ color: 0xffd23a }));
+
+      const cyl = new THREE.Mesh(new THREE.CylinderGeometry(rad * 0.94, rad * 0.94, p.h * 0.94, 20), [bodyMat, capMat, capMat]);
+      cyl.rotation.y = Math.PI * 0.5;
+      cyl.castShadow = true;
+      cyl.receiveShadow = true;
+      g.add(cyl);
+
+      // Two gleaming gold containment bands
+      [-0.30, 0.30].forEach((yf) => {
+        const hoop = new THREE.Mesh(new THREE.TorusGeometry(rad * 0.95, 0.028, 10, 22), goldMat);
+        hoop.rotation.x = Math.PI / 2;
+        hoop.position.y = p.h * yf;
+        g.add(hoop);
+      });
+
+      // Top short fuse & animated glowing ember spark
+      const fuse = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.024, 0.12, 8), fuseMat);
+      fuse.position.y = p.h * 0.50;
+      g.add(fuse);
+
+      const spark = new THREE.Mesh(new THREE.OctahedronGeometry(0.068, 0), sparkMat);
+      spark.position.y = p.h * 0.57;
+      g.add(spark);
+      g.userData.sparkMesh = spark;
+      return g;
+    }
+
+    // 24K Golden Pharaoh Treasure Relic (carved gold cube + lapis corner straps + glowing turquoise jewel!)
+    if (p.kind === 'goldTarget') {
+      const g = new THREE.Group();
+      const faceMat = this._getMat('gold_relic_face', () => new THREE.MeshStandardMaterial({ map: this.goldRelicTex, metalness: 0.82, roughness: 0.18, envMapIntensity: 1.18 }));
+      const goldMat = this._getMat('tbl_gold', () => new THREE.MeshStandardMaterial({ color: 0xf7c942, metalness: 0.90, roughness: 0.16, envMapIntensity: 1.25 }));
+      const gemMat = this._getMat('relic_gem', () => new THREE.MeshStandardMaterial({ color: 0x26f0e6, emissive: 0x0b7a80, roughness: 0.08, metalness: 0.20, envMapIntensity: 1.3 }));
+
+      const core = new THREE.Mesh(new THREE.BoxGeometry(p.w * 0.94, p.h * 0.94, p.d * 0.94), faceMat);
+      core.castShadow = true;
+      core.receiveShadow = true;
+      g.add(core);
+
+      // Raised gold chest lid rim & corner brackets
+      const lidRim = new THREE.Mesh(new THREE.BoxGeometry(p.w, p.h * 0.16, p.d), goldMat);
+      lidRim.position.y = p.h * 0.34;
+      lidRim.castShadow = true;
+      g.add(lidRim);
+
+      const baseRim = new THREE.Mesh(new THREE.BoxGeometry(p.w, p.h * 0.14, p.d), goldMat);
+      baseRim.position.y = -p.h * 0.38;
+      g.add(baseRim);
+
+      const jewel = new THREE.Mesh(new THREE.OctahedronGeometry(Math.min(p.w, p.h) * 0.16, 0), gemMat);
+      jewel.position.z = p.d * 0.49;
+      g.add(jewel);
+      g.userData.jewelMesh = jewel;
+      return g;
+    }
+
     // J1 FULL 4-JAR CANDY GLASS FAMILY: vivid jewel-saturated opaque core + ultra-clear specular glass shell + diagonal striped lid!
     const assetKey = p.kind === 'jarTall' ? 'jarTall' : p.kind === 'jarWide' ? 'jarWide' : p.kind === 'jarRound' ? 'jarRound' : 'jamJar';
     const nativeDims = {
@@ -1133,15 +1718,18 @@ export class ArcadeEngine {
 
   _spawnChips(worldPos, mode, count = 8, colorHex = 0xd98a36) {
     const isGlass = mode === 'glass';
-    const geo = isGlass ? this.shardGeo : this.woodChipGeo;
-    const mat = isGlass
-      ? this._getMat(`shd_${colorHex}`, () => new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.06, metalness: 0.16, transparent: true, opacity: 0.92, envMapIntensity: 1.25 }))
-      : mode === 'stone'
-        ? this._getMat('chip_stone', () => new THREE.MeshStandardMaterial({ color: 0x4ca6e6, roughness: 0.35, metalness: 0.05 }))
-        : this._getMat('chip_wood', () => new THREE.MeshStandardMaterial({ color: 0xd9822b, roughness: 0.48, metalness: 0.02 }));
+    const isGold = mode === 'gold';
+    const geo = isGlass || isGold ? this.shardGeo : this.woodChipGeo;
+    const mat = isGold
+      ? this._getMat('chip_gold', () => new THREE.MeshStandardMaterial({ color: 0xffd53b, emissive: 0x6b4500, roughness: 0.16, metalness: 0.88, envMapIntensity: 1.2 }))
+      : isGlass
+        ? this._getMat(`shd_${colorHex}`, () => new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.06, metalness: 0.16, transparent: true, opacity: 0.92, envMapIntensity: 1.25 }))
+        : mode === 'stone'
+          ? this._getMat('chip_stone', () => new THREE.MeshStandardMaterial({ color: 0x4ca6e6, roughness: 0.35, metalness: 0.05 }))
+          : this._getMat('chip_wood', () => new THREE.MeshStandardMaterial({ color: 0xd9822b, roughness: 0.48, metalness: 0.02 }));
     const whiteMat = this._getMat('shd_white', () => new THREE.MeshBasicMaterial({ color: 0xf4fbff, transparent: true, opacity: 0.92 }));
     for (let i = 0; i < count; i++) {
-      const m = new THREE.Mesh(geo, isGlass && i % 4 === 0 ? whiteMat : mat);
+      const m = new THREE.Mesh(geo, (isGlass || isGold) && i % 4 === 0 ? whiteMat : mat);
       const sc = 0.55 + Math.random() * 0.9;
       m.scale.set(sc * (isGlass ? 0.65 : 1.1), sc * (isGlass ? 1.4 : 0.75), sc * 0.55);
       m.position.copy(worldPos).add(new THREE.Vector3((Math.random() - 0.5) * 0.38, (Math.random() - 0.5) * 0.38, (Math.random() - 0.5) * 0.28));
@@ -1167,16 +1755,32 @@ export class ArcadeEngine {
     if (type === 'chip') {
       item.hitFlash = 0.16;
       this._spawnChips(wp, mode, 6, colHex);
-      if (this.callbacks.onSound) this.callbacks.onSound(mode === 'wood' ? 'wood' : 'block', Math.min(1, relSpeed / 10));
+      if (this.callbacks.onSound) this.callbacks.onSound(mode === 'wood' ? 'wood' : mode === 'gold' ? 'gold' : 'block', Math.min(1, relSpeed / 10));
       return;
     }
 
-    // Full break / shatter!
+    // Full break / shatter / TNT detonation!
     item.shattered = true;
     item.cleared = true;
     item.removed = true;
     this.stageGroup.remove(item.mesh);
     this.world.removeBody(item.body);
+
+    if (mode === 'tnt' || item.cfg.kind === 'tntBarrel') {
+      this._triggerExplosion(wp, item.cfg.blastRadius || 2.15, { isTnt: true });
+      return;
+    }
+
+    if (mode === 'gold' || item.cfg.kind === 'goldTarget') {
+      this.skillBonusCoins += item.cfg.bonusCoins || 15;
+      this._wakeNearby(wp, 1.65);
+      this._wakeUnsupportedBodies();
+      this._spawnChips(wp, 'gold', 16, 0xffd53b);
+      if (this.callbacks.onSound) this.callbacks.onSound('gold', 1.0);
+      if (this.callbacks.onHaptic) this.callbacks.onHaptic('glass');
+      return;
+    }
+
     this._wakeNearby(wp, 1.55);
     this._wakeUnsupportedBodies();
     this._spawnChips(wp, mode, mode === 'glass' ? 18 : 12, colHex);
@@ -1209,6 +1813,7 @@ export class ArcadeEngine {
   }
 
   _wakeNearby(pos, radius = 1.65) {
+    const wokenSeesaws = [];
     for (let i = 0; i < this.items.length; i++) {
       const it = this.items[i];
       if (it.removed) continue;
@@ -1216,8 +1821,30 @@ export class ArcadeEngine {
       const dx = Math.abs(bp.x - pos.x);
       const dz = Math.abs(bp.z - pos.z);
       const dy = bp.y - pos.y;
-      if (Math.hypot(dx, dy, dz) <= radius || (dx < 1.35 && dz < 1.35 && dy > -0.25)) {
+      const hitSeesawSpan = Boolean(
+        it.cfg.isSeesaw && dx <= it.cfg.w * 0.56 && dz <= it.cfg.d * 0.5 + 0.8 && pos.y >= bp.y - 0.35
+      );
+      if (hitSeesawSpan || Math.hypot(dx, dy, dz) <= radius || (dx < 1.35 && dz < 1.35 && dy > -0.25)) {
+        it.disturbed = true;
         it.body.wakeUp();
+        if (it.cfg.isSeesaw) wokenSeesaws.push(it);
+      }
+    }
+    if (wokenSeesaws.length) {
+      for (let s = 0; s < wokenSeesaws.length; s++) {
+        const beam = wokenSeesaws[s];
+        const sp = beam.body.position;
+        const halfW = beam.cfg.w * 0.56;
+        const halfD = beam.cfg.d * 0.5 + 0.6;
+        for (let i = 0; i < this.items.length; i++) {
+          const it = this.items[i];
+          if (it.removed || it === beam) continue;
+          const bp = it.body.position;
+          if (Math.abs(bp.x - sp.x) <= halfW && Math.abs(bp.z - sp.z) <= halfD && bp.y >= sp.y - 0.12) {
+            it.disturbed = true;
+            it.body.wakeUp();
+          }
+        }
       }
     }
   }
@@ -1231,10 +1858,10 @@ export class ArcadeEngine {
       const myHalfW = it.cfg.w * 0.5;
       const myHalfD = it.cfg.d * 0.5;
       let supported = false;
-      // Check ALL static support surfaces (tables, upper shelves, STATIC anchor pillars!)
+      // Check ALL static/kinematic support surfaces (tables, upper shelves, fulcrums, STATIC anchor pillars!)
       for (let ti = 0; ti < this.staticBoxes.length; ti++) {
         const s = this.staticBoxes[ti];
-        if (Math.abs(bp.x - s.x) <= s.w * 0.5 + myHalfW * 0.6 && Math.abs(bp.z) <= s.d * 0.5 + myHalfD * 0.6) {
+        if (Math.abs(bp.x - s.x) <= s.w * 0.5 + myHalfW * 0.6 && Math.abs(bp.z - (s.z || 0)) <= s.d * 0.5 + myHalfD * 0.6) {
           if (Math.abs(myBot - s.yTop) <= 0.16) { supported = true; break; }
         }
       }
@@ -1251,7 +1878,10 @@ export class ArcadeEngine {
           break;
         }
       }
-      if (!supported) it.body.wakeUp();
+      if (!supported) {
+        it.disturbed = true;
+        it.body.wakeUp();
+      }
     }
   }
 
@@ -1263,8 +1893,8 @@ export class ArcadeEngine {
 
   _getActiveLaunchSpeed(boosterType = null) {
     const base = this.loadout?.speed || BALL_SPEED;
-    if (boosterType === 'star') return Math.min(34.5, base * 1.24);
-    if (boosterType === 'mega') return Math.max(21.5, base * 0.94);
+    if (boosterType === 'star') return Math.min(35.0, base * 1.18);
+    if (boosterType === 'mega') return Math.max(24.0, base * 0.94);
     return base;
   }
 
@@ -1274,17 +1904,35 @@ export class ArcadeEngine {
     const ndcX = ((clientX - rect.left) / rect.width) * 2 - 1;
     const ndcY = -((clientY - rect.top) / rect.height) * 2 + 1;
     this.raycaster.setFromCamera(new THREE.Vector2(ndcX, ndcY), this.camera);
-    const pickMeshes = this.items.filter((it) => !it.removed).map((it) => it.mesh);
+
+    const pickItemMeshes = this.items.filter((it) => !it.removed && !it.cleared).map((it) => it.mesh);
+    const itemHits = pickItemMeshes.length ? this.raycaster.intersectObjects(pickItemMeshes, true) : [];
+    const staticHits = this.staticPickMeshes.length ? this.raycaster.intersectObjects(this.staticPickMeshes, true) : [];
+
+    const firstItem = itemHits[0] || null;
+    const firstStatic = staticHits[0] || null;
     const target = new THREE.Vector3(0, 1.2, 0);
-    const hits = this.raycaster.intersectObjects(pickMeshes, true);
-    if (hits.length > 0) target.copy(hits[0].point);
-    else if (!this.raycaster.ray.intersectPlane(this.targetPlane, target)) return null;
+
+    if (firstItem && (!firstStatic || firstItem.distance <= firstStatic.distance + 0.02)) {
+      target.copy(firstItem.point).addScaledVector(this.raycaster.ray.direction, 0.03);
+    } else if (firstStatic) {
+      target.copy(firstStatic.point);
+    } else if (!this.raycaster.ray.intersectPlane(this.targetPlane, target)) {
+      return null;
+    }
+
     target.x = THREE.MathUtils.clamp(target.x, -4.4, 4.4);
-    target.y = THREE.MathUtils.clamp(target.y, -0.4, 6.2);
-    target.z = THREE.MathUtils.clamp(target.z, -1.6, 1.2);
+    target.y = THREE.MathUtils.clamp(target.y, -0.55, 6.2);
+    target.z = THREE.MathUtils.clamp(target.z, -1.6, 1.35);
+
+    // 3-iteration fixed-point convergence between cannon muzzle position and exact discrete-Euler velocity
     const launchSpeed = this._getActiveLaunchSpeed(this.armedBooster);
     let sol = solveVelocity(CANNON_POS, target, launchSpeed, GRAVITY);
-    const muzzle = this._computeMuzzlePos(sol.yaw, sol.pitch);
+    let muzzle = this._computeMuzzlePos(sol.yaw, sol.pitch);
+    for (let iter = 0; iter < 3; iter++) {
+      sol = solveVelocity(muzzle, target, launchSpeed, GRAVITY);
+      muzzle = this._computeMuzzlePos(sol.yaw, sol.pitch);
+    }
     sol = solveVelocity(muzzle, target, launchSpeed, GRAVITY);
     return { target, muzzle, sol };
   }
@@ -1302,7 +1950,20 @@ export class ArcadeEngine {
   }
 
   showAimPreviewAtClient(clientX, clientY) {
+    this._lastAimClient = { x: clientX, y: clientY };
     return this.aimAtClientPoint(clientX, clientY, true);
+  }
+
+  getTrajectoryDebug(clientX, clientY) {
+    const res = this._solveClientAim(clientX, clientY);
+    if (!res) return null;
+    const info = this._updateTrajectoryPreview(res.muzzle, res.sol, res.target);
+    return {
+      target: { x: res.target.x, y: res.target.y, z: res.target.z },
+      muzzle: { x: res.muzzle.x, y: res.muzzle.y, z: res.muzzle.z },
+      sol: { vx: res.sol.vx, vy: res.sol.vy, vz: res.sol.vz, steps: res.sol.steps, flightTime: res.sol.flightTime },
+      ...(info || {}),
+    };
   }
 
   applyLoadout(opts = {}) {
@@ -1371,7 +2032,7 @@ export class ArcadeEngine {
     const count = Math.min(10, Math.max(4, 130 - this.particles.length));
     for (let i = 0; i < count; i++) {
       const m = new THREE.Mesh(this.dropGeo, matSpark);
-      m.scale.setScalar(0.62 + Math.random() * 0.65);
+      m.scale.setScalar(0.58 + Math.random() * 0.60);
       m.position.copy(wp);
       this.scene.add(m);
       const a = (i / Math.max(1, count)) * Math.PI * 2;
@@ -1394,6 +2055,7 @@ export class ArcadeEngine {
       const dz = bp.z - wp.z;
       const dist = Math.hypot(dx, dy, dz);
       if (dist > 0.01 && dist <= radius) {
+        it.disturbed = true;
         it.body.wakeUp();
         const falloff = Math.max(0.25, 1 - dist / radius);
         const inv = 1 / dist;
@@ -1403,27 +2065,49 @@ export class ArcadeEngine {
     this._wakeNearby(wp, radius + 0.6);
   }
 
-  _triggerExplosion(worldPos, radius = 2.75) {
+  _spawnShockwave(worldPos, maxRadius = 2.1, colorHex = 0xffae2b) {
+    const mat = new THREE.MeshBasicMaterial({
+      color: colorHex,
+      transparent: true,
+      opacity: 0.85,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const mesh = new THREE.Mesh(new THREE.RingGeometry(0.18, 0.34, 28), mat);
+    mesh.position.copy(worldPos);
+    mesh.position.z += 0.15;
+    mesh.lookAt(this.camera.position);
+    this.scene.add(mesh);
+    this.shockwaves.push({ mesh, mat, age: 0, life: 0.28, maxScale: maxRadius * 2.2 });
+  }
+
+  _triggerExplosion(worldPos, radius = 1.62, { isTnt = false } = {}) {
     const wp = new THREE.Vector3(worldPos.x, worldPos.y, worldPos.z);
-    // Fiery blast burst particles
+    // Controlled damped camera shake + fiery blast ring
+    this.shakeIntensity = Math.max(this.shakeIntensity, isTnt ? 0.24 : 0.18);
+    this._spawnShockwave(wp, radius, isTnt ? 0xff9224 : 0xff5a1f);
+
     const matFire = this._getMat('exp_fire', () => new THREE.MeshBasicMaterial({ color: 0xff8c1a, transparent: true, opacity: 0.95 }));
     const matCore = this._getMat('exp_core', () => new THREE.MeshBasicMaterial({ color: 0xfff5a8, transparent: true, opacity: 0.95 }));
-    for (let i = 0; i < 22; i++) {
-      const m = new THREE.Mesh(this.dropGeo, i % 3 === 0 ? matCore : matFire);
-      const sc = 0.9 + Math.random() * 1.4;
+    const matSmoke = this._getMat('exp_smoke', () => new THREE.MeshBasicMaterial({ color: 0x3b2c26, transparent: true, opacity: 0.72 }));
+    for (let i = 0; i < 24; i++) {
+      const m = new THREE.Mesh(this.dropGeo, i % 5 === 0 ? matSmoke : i % 3 === 0 ? matCore : matFire);
+      const sc = 0.95 + Math.random() * 1.45;
       m.scale.setScalar(sc);
       m.position.copy(wp);
       this.scene.add(m);
       this.particles.push({
         mesh: m,
-        vel: new THREE.Vector3((Math.random() - 0.5) * 11, 2.5 + Math.random() * 7.5, (Math.random() - 0.5) * 7),
+        vel: new THREE.Vector3((Math.random() - 0.5) * 11.5, 2.6 + Math.random() * 7.8, (Math.random() - 0.5) * 7.2),
         rotVel: new THREE.Vector3(0, 0, 0),
-        life: 0.45 + Math.random() * 0.25,
+        life: 0.45 + Math.random() * 0.26,
         age: 0,
         gravity: -9,
       });
     }
-    // Apply radial damage & physics impulse to every dynamic piece inside blast radius
+
+    // Apply radial damage, physics launch & staggered 110ms TNT chain reactions!
+    const chainRadius = Math.max(1.85, radius * 1.22);
     for (let i = 0; i < this.items.length; i++) {
       const it = this.items[i];
       if (it.removed || it.cleared) continue;
@@ -1432,24 +2116,36 @@ export class ArcadeEngine {
       const dy = bp.y - wp.y;
       const dz = bp.z - wp.z;
       const dist = Math.hypot(dx, dy, dz);
-      if (dist <= radius) {
+      if (dist <= chainRadius && it.cfg.kind === 'tntBarrel' && !it._shatterQueued && !it._chainQueued) {
+        it._chainQueued = true;
+        it.disturbed = true;
         it.body.wakeUp();
-        const isGlass = it.cfg.kind === 'jamJar' || it.cfg.kind === 'jarTall' || it.cfg.kind === 'jarWide' || it.cfg.kind === 'jarRound';
-        const falloff = Math.max(0.25, 1 - dist / radius);
-        if (isGlass || dist < radius * 0.68 || it.hp <= 2) {
+        this._chainBlasts.push({ item: it, timer: 0.11 + Math.min(0.10, dist * 0.04) });
+        continue;
+      }
+      if (dist <= radius) {
+        it.disturbed = true;
+        it.body.wakeUp();
+        const kind = it.cfg.kind;
+        const isGlass = kind === 'jamJar' || kind === 'jarTall' || kind === 'jarWide' || kind === 'jarRound';
+        const isGold = kind === 'goldTarget';
+        const falloff = Math.max(0.28, 1 - dist / radius);
+        if (isGlass || dist < radius * 0.72 || it.hp <= 1) {
           it._shatterQueued = true;
-          this._pendingEvents.push({ type: 'break', item: it, relSpeed: 12, mode: isGlass ? 'glass' : it.cfg.kind === 'woodBox' || it.cfg.kind === 'woodBeam' ? 'wood' : 'block' });
+          const mode = isGlass ? 'glass' : isGold ? 'gold' : kind === 'woodBox' || kind === 'woodBeam' ? 'wood' : 'block';
+          this._pendingEvents.push({ type: 'break', item: it, relSpeed: 12, mode });
         } else {
-          it.hp = Math.max(1, it.hp - 2);
+          it.hp = Math.max(1, it.hp - 1);
           it.hitFlash = 0.16;
           const inv = dist > 0.01 ? 1 / dist : 1;
-          it.body.applyImpulse(new CANNON.Vec3(dx * inv * 14 * falloff, (dy * inv + 0.6) * 12 * falloff, dz * inv * 10 * falloff));
+          it.body.applyImpulse(new CANNON.Vec3(dx * inv * 13.5 * falloff, (dy * inv + 0.62) * 11.5 * falloff, dz * inv * 9 * falloff));
         }
       }
     }
-    this._wakeNearby(wp, radius + 1.2);
+    this._wakeNearby(wp, radius + 0.9);
     this._wakeUnsupportedBodies();
-    if (this.callbacks.onSound) this.callbacks.onSound('shoot', 1.0);
+    if (isTnt && this.callbacks.onTntDetonated) this.callbacks.onTntDetonated();
+    if (this.callbacks.onSound) this.callbacks.onSound('boom', 1.0);
     if (this.callbacks.onHaptic) this.callbacks.onHaptic('blast');
   }
 
@@ -1460,12 +2156,12 @@ export class ArcadeEngine {
     const lo = this.loadout || resolveArcadeBallLoadout();
     const geo = isMega ? this.megaBallGeo : isRocket ? this.rocketBallGeo : isStar ? this.starBallGeo : this.ballGeo;
     const mat = isMega ? this.megaBallMat : isRocket ? this.rocketBallMat : isStar ? this.starBallMat : this.ballMat;
-    const radius = isMega ? 0.36 : isRocket ? 0.24 : isStar ? 0.22 : lo.radius;
-    const mass = isMega ? 8.6 * Math.min(1.25, lo.powerMult) : isRocket ? 2.6 : isStar ? 4.2 * Math.min(1.25, lo.powerMult) : lo.mass;
+    const radius = isMega ? 0.265 : isRocket ? 0.174 : isStar ? 0.162 : lo.radius;
+    const mass = isMega ? 7.8 * Math.min(1.25, lo.powerMult) : isRocket ? 2.6 : isStar ? 4.0 * Math.min(1.25, lo.powerMult) : lo.mass;
 
     const mesh = new THREE.Mesh(geo, mat);
     if (!isMega && !isRocket && !isStar) {
-      mesh.scale.setScalar(radius / 0.195);
+      mesh.scale.setScalar(radius / BASE_BALL_RADIUS);
     }
     mesh.position.copy(muzzle);
     mesh.castShadow = true;
@@ -1477,7 +2173,8 @@ export class ArcadeEngine {
       material: physMat,
       shape: new CANNON.Sphere(radius),
       position: new CANNON.Vec3(muzzle.x, muzzle.y, muzzle.z),
-      linearDamping: 0.01,
+      // linearDamping: 0 guarantees exact sub-millimeter match with solveArcadeVelocity discrete semi-implicit Euler!
+      linearDamping: 0,
       angularDamping: 0.05,
     });
     body.velocity.set(vel.x, vel.y, vel.z);
@@ -1489,22 +2186,33 @@ export class ArcadeEngine {
       const ud = ev.body.userData;
       if (isRocket && !exploded) {
         exploded = true;
-        this._triggerExplosion(body.position, 1.85);
+        this._triggerExplosion(body.position, 1.95);
         body.userData._expire = true;
         return;
       }
+      if (ud && ud.type === 'shield' && this.callbacks.onSound) {
+        this.callbacks.onSound('can', 0.9);
+      }
       if (ud && ud.type === 'item' && ud.item && !ud.item.removed) {
+        ud.item.disturbed = true;
         this._wakeNearby(body.position, isMega || isStar ? 2.2 : 1.55);
         if (!boosterType && !pulseUsed && lo.impactRadius > 0 && lo.impactImpulse > 0) {
           pulseUsed = true;
           this._triggerBallPulse(body.position, lo.impactRadius, lo.impactImpulse, lo.trailHex);
         }
+        if (isMega) {
+          this.shakeIntensity = Math.max(this.shakeIntensity, 0.14);
+        }
         if ((isMega || isStar) && !ud.item._shatterQueued) {
-          if (ud.item.hp <= 2 || isMega) {
+          if (ud.item.cfg.kind === 'tntBarrel') {
+            ud.item._shatterQueued = true;
+            this._pendingEvents.push({ type: 'break', item: ud.item, relSpeed: 12, mode: 'tnt' });
+          } else if (ud.item.hp <= 2 || isMega) {
             ud.item._shatterQueued = true;
             const kind = ud.item.cfg.kind;
             const isG = kind === 'jamJar' || kind === 'jarTall' || kind === 'jarWide' || kind === 'jarRound';
-            this._pendingEvents.push({ type: 'break', item: ud.item, relSpeed: 12, mode: isG ? 'glass' : kind === 'woodBox' || kind === 'woodBeam' ? 'wood' : 'block' });
+            const mode = isG ? 'glass' : kind === 'goldTarget' ? 'gold' : kind === 'woodBox' || kind === 'woodBeam' ? 'wood' : 'block';
+            this._pendingEvents.push({ type: 'break', item: ud.item, relSpeed: 12, mode });
           } else {
             ud.item.hp = Math.max(1, ud.item.hp - 1);
             ud.item.hitFlash = 0.16;
@@ -1540,7 +2248,7 @@ export class ArcadeEngine {
     this.muzzleFlashTimer = booster ? 0.12 : 0.085;
 
     if (booster === 'triple' || booster === 'infinity') {
-      [-0.125, 0, 0.125].forEach((ang) => {
+      [-0.115, 0, 0.115].forEach((ang) => {
         const rv = sol.v.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), ang);
         this._spawnProjectile(muzzle, rv, null, sol.yaw + ang);
       });
@@ -1582,27 +2290,45 @@ export class ArcadeEngine {
     this._onPointerDown = (e) => {
       if (e.button !== undefined && e.button !== 0) return;
       this._pointerDown = true;
+      this._lastAimClient = { x: e.clientX, y: e.clientY };
       if (this.canvas.setPointerCapture) {
         try { this.canvas.setPointerCapture(e.pointerId); } catch { /* ignore */ }
       }
       this.aimAtClientPoint(e.clientX, e.clientY, true);
     };
-    this._onPointerMove = (e) => this.aimAtClientPoint(e.clientX, e.clientY, this._pointerDown);
+    this._onPointerMove = (e) => {
+      const showLive = this._pointerDown || e.pointerType === 'mouse';
+      if (showLive) this._lastAimClient = { x: e.clientX, y: e.clientY };
+      this.aimAtClientPoint(e.clientX, e.clientY, showLive);
+    };
     this._onPointerUp = (e) => {
       if (!this._pointerDown) return;
       this._pointerDown = false;
       this._hideTrajectoryPreview();
-      this.fireAtClientPoint(e.clientX, e.clientY);
+      // Stabilize tiny <8px finger-lift jitter on touchscreens while honoring exact taps 1:1
+      let fx = e.clientX;
+      let fy = e.clientY;
+      if (this._lastAimClient && Math.hypot(fx - this._lastAimClient.x, fy - this._lastAimClient.y) <= 8) {
+        fx = this._lastAimClient.x;
+        fy = this._lastAimClient.y;
+      }
+      this.fireAtClientPoint(fx, fy);
     };
     this._onPointerCancel = () => {
       this._pointerDown = false;
       this._hideTrajectoryPreview();
+    };
+    this._onPointerLeave = (e) => {
+      if (!this._pointerDown && e.pointerType === 'mouse') {
+        this._hideTrajectoryPreview();
+      }
     };
     this._onResize = () => this.handleResize();
     this.canvas.addEventListener('pointerdown', this._onPointerDown);
     this.canvas.addEventListener('pointermove', this._onPointerMove);
     this.canvas.addEventListener('pointerup', this._onPointerUp);
     this.canvas.addEventListener('pointercancel', this._onPointerCancel);
+    this.canvas.addEventListener('pointerleave', this._onPointerLeave);
     window.addEventListener('resize', this._onResize);
   }
 
@@ -1632,6 +2358,73 @@ export class ArcadeEngine {
     }
   }
 
+  _stepKinematics(fixedDt) {
+    this._simTime += fixedDt;
+    const t = this._simTime;
+
+    // 1. Oscillating kinematic islands / rafts (smoothly carrying undisturbed towers riding on top!)
+    for (let i = 0; i < this.movingTables.length; i++) {
+      const mt = this.movingTables[i];
+      const mv = mt.cfg.move;
+      const ang = t * (mv.speed || 1.15) + (mv.phase || 0);
+      const off = Math.sin(ang) * (mv.amp || 0.9);
+      const vel = Math.cos(ang) * (mv.amp || 0.9) * (mv.speed || 1.15);
+
+      const nextX = mv.axis === 'y' ? mt.baseX : mt.baseX + off;
+      const nextY = mv.axis === 'y' ? mt.baseY + off : mt.baseY;
+      const dx = nextX - mt.curX;
+      const dy = nextY - mt.curY;
+      const prevX = mt.curX;
+      const prevY = mt.curY;
+
+      mt.curX = nextX;
+      mt.curY = nextY;
+
+      mt.group.position.set(nextX - mt.baseX, nextY - mt.baseY, 0);
+      mt.body.position.set(nextX, nextY - mt.deckH / 2, mt.baseZ);
+      mt.body.velocity.set(mv.axis === 'y' ? 0 : vel, mv.axis === 'y' ? vel : 0, 0);
+
+      mt.staticBox.x = nextX;
+      mt.staticBox.yTop = nextY;
+      mt.collider.cx = nextX;
+      mt.collider.cy = nextY - mt.deckH / 2;
+
+      // Carry intact stacks riding cleanly above this moving platform so they glide without drifting off!
+      const halfW = mt.cfg.w * 0.5 + 0.14;
+      const halfD = mt.cfg.d * 0.5 + 0.14;
+      for (let j = 0; j < this.items.length; j++) {
+        const it = this.items[j];
+        if (it.removed || it.cleared || it.disturbed) continue;
+        const bp = it.body.position;
+        if (
+          Math.abs(bp.x - prevX) <= halfW &&
+          Math.abs(bp.z - mt.baseZ) <= halfD &&
+          bp.y >= prevY - 0.08
+        ) {
+          bp.x += dx;
+          bp.y += dy;
+          it.mesh.position.set(bp.x, bp.y, bp.z);
+        }
+      }
+    }
+
+    // 2. Patrolling kinematic Egyptian bronze-gold shield gates
+    for (let i = 0; i < this.movingShields.length; i++) {
+      const ms = this.movingShields[i];
+      const sc = ms.cfg;
+      const ang = t * (sc.speed || 1.55) + (sc.phase || 0);
+      const off = Math.sin(ang) * (sc.amp || 1.2);
+      const vel = Math.cos(ang) * (sc.amp || 1.2) * (sc.speed || 1.55);
+      const nx = sc.axis === 'y' ? ms.baseX : ms.baseX + off;
+      const ny = sc.axis === 'y' ? ms.baseY + off : ms.baseY;
+      ms.body.position.set(nx, ny, ms.baseZ);
+      ms.body.velocity.set(sc.axis === 'y' ? 0 : vel, sc.axis === 'y' ? vel : 0, 0);
+      ms.mesh.position.set(nx, ny, ms.baseZ);
+      ms.collider.cx = nx;
+      ms.collider.cy = ny;
+    }
+  }
+
   _loop = (now) => {
     if (this.active === false) {
       this.rafId = 0;
@@ -1644,7 +2437,7 @@ export class ArcadeEngine {
 
     if (this.fireCooldown > 0) this.fireCooldown = Math.max(0, this.fireCooldown - dt);
 
-    const aimLerp = 1 - Math.exp(-22 * dt);
+    const aimLerp = 1 - Math.exp(-26 * dt);
     if (this.cannonYaw) this.cannonYaw.rotation.y += (this.aimTargetYaw - this.cannonYaw.rotation.y) * aimLerp;
     if (this.cannonPitch) this.cannonPitch.rotation.x += (-this.aimTargetPitch - this.cannonPitch.rotation.x) * aimLerp;
 
@@ -1660,6 +2453,21 @@ export class ArcadeEngine {
       this.muzzleFlash.scale.setScalar(0.65 + (this.muzzleFlashTimer / 0.085) * 0.7);
     }
 
+    // Controlled damped camera impact shake (TNT / Rocket / Mega)
+    if (this.shakeIntensity > 0.002) {
+      this.shakeIntensity *= Math.exp(-14 * dt);
+      this.camera.position.set(
+        BASE_CAM_POS.x + (Math.random() - 0.5) * this.shakeIntensity,
+        BASE_CAM_POS.y + (Math.random() - 0.5) * this.shakeIntensity * 0.85,
+        BASE_CAM_POS.z
+      );
+      this.camera.lookAt(BASE_CAM_LOOK);
+    } else if (this.shakeIntensity > 0) {
+      this.shakeIntensity = 0;
+      this.camera.position.copy(BASE_CAM_POS);
+      this.camera.lookAt(BASE_CAM_LOOK);
+    }
+
     this.rippleRings.forEach(({ ring, mat, phase }) => {
       const u = (this.elapsed * 0.42 + phase) % 1;
       ring.scale.set(0.9 + u * 2.6, 0.9 + u * 2.6, 1);
@@ -1668,12 +2476,34 @@ export class ArcadeEngine {
 
     if (!this.paused && this.levelCfg) {
       this._accumulator += dt;
-      const fixedDt = 1 / 60;
       let steps = 0;
-      while (this._accumulator >= fixedDt && steps < 3) {
-        this.world.step(fixedDt);
-        this._accumulator -= fixedDt;
+      while (this._accumulator >= FIXED_DT && steps < 3) {
+        this._stepKinematics(FIXED_DT);
+        this.world.step(FIXED_DT);
+        this._accumulator -= FIXED_DT;
         steps += 1;
+      }
+
+      // Live-update trajectory preview if holding aim on a moving-platform / patrolling-shield stage!
+      if ((this._pointerDown || (this.trajGroup && this.trajGroup.visible)) && this._lastAimClient && !this.outcome) {
+        if (this.movingTables.length > 0 || this.movingShields.length > 0 || this._pointerDown) {
+          this.aimAtClientPoint(this._lastAimClient.x, this._lastAimClient.y, true);
+        }
+      }
+
+      // Process staggered TNT chain-reaction blasts cleanly inside the engine loop
+      if (this._chainBlasts.length > 0) {
+        for (let i = this._chainBlasts.length - 1; i >= 0; i--) {
+          const cb = this._chainBlasts[i];
+          cb.timer -= dt;
+          if (cb.timer <= 0) {
+            this._chainBlasts.splice(i, 1);
+            if (!cb.item.removed && !cb.item.cleared && !cb.item._shatterQueued) {
+              cb.item._shatterQueued = true;
+              this._pendingEvents.push({ type: 'break', item: cb.item, relSpeed: 14, mode: 'tnt' });
+            }
+          }
+        }
       }
 
       const isWater = this.levelCfg.env === 'lagoon' || this.levelCfg.env === 'waterfall';
@@ -1701,7 +2531,16 @@ export class ArcadeEngine {
         it.mesh.position.set(bp.x, bp.y, bp.z);
         it.mesh.quaternion.set(bq.x, bq.y, bq.z, bq.w);
 
-        // Tactile hit-punch animation for multi-HP oak/maple/stone blocks
+        // Animated TNT fuse ember flicker & Golden Relic jewel shimmer
+        if (it.mesh.userData.sparkMesh) {
+          const s = 0.8 + Math.sin(this.elapsed * 22 + it.idx) * 0.35;
+          it.mesh.userData.sparkMesh.scale.setScalar(s);
+          it.mesh.userData.sparkMesh.rotation.y += dt * 7;
+        } else if (it.mesh.userData.jewelMesh) {
+          it.mesh.userData.jewelMesh.rotation.y += dt * 2.2;
+        }
+
+        // Tactile hit-punch animation for multi-HP oak/maple/stone/gold blocks
         if (it.hitFlash > 0) {
           it.hitFlash = Math.max(0, it.hitFlash - dt);
           const punch = 1.0 - Math.sin((it.hitFlash / 0.16) * Math.PI) * 0.08;
@@ -1754,19 +2593,19 @@ export class ArcadeEngine {
         pr.mesh.quaternion.set(pr.body.quaternion.x, pr.body.quaternion.y, pr.body.quaternion.z, pr.body.quaternion.w);
         if (pr.age < 1.6 && pr.groundTime === 0 && this.particles.length < 130) {
           pr.trailAcc = (pr.trailAcc || 0) + dt;
-          if (pr.trailAcc >= 0.032) {
+          if (pr.trailAcc >= 0.028) {
             pr.trailAcc = 0;
             const tHex = pr.trailHex || 0x3da8ff;
             const tMat = this._getMat(`trail_${tHex}`, () => new THREE.MeshBasicMaterial({ color: tHex, transparent: true, opacity: 0.78, depthWrite: false }));
             const tm = new THREE.Mesh(this.dropGeo, tMat);
-            tm.scale.setScalar(0.55);
+            tm.scale.setScalar(0.42);
             tm.position.set(bp.x, bp.y, bp.z);
             this.scene.add(tm);
             this.particles.push({
               mesh: tm,
-              vel: new THREE.Vector3((Math.random() - 0.5) * 0.4, 0.2, (Math.random() - 0.5) * 0.4),
+              vel: new THREE.Vector3((Math.random() - 0.5) * 0.35, 0.15, (Math.random() - 0.5) * 0.35),
               rotVel: new THREE.Vector3(0, 0, 0),
-              life: 0.24,
+              life: 0.22,
               age: 0,
               gravity: -1.5,
             });
@@ -1781,6 +2620,20 @@ export class ArcadeEngine {
           this.scene.remove(pr.mesh);
           this.world.removeBody(pr.body);
           this.projectiles.splice(i, 1);
+        }
+      }
+
+      for (let i = this.shockwaves.length - 1; i >= 0; i--) {
+        const sw = this.shockwaves[i];
+        sw.age += dt;
+        const u = Math.min(1, sw.age / sw.life);
+        sw.mesh.scale.setScalar(0.6 + u * sw.maxScale);
+        sw.mat.opacity = (1 - u) * 0.85;
+        if (sw.age >= sw.life) {
+          this.scene.remove(sw.mesh);
+          sw.mesh.geometry.dispose();
+          sw.mat.dispose();
+          this.shockwaves.splice(i, 1);
         }
       }
 
@@ -1812,10 +2665,17 @@ export class ArcadeEngine {
               totalBalls: this.totalBalls || this.levelCfg.balls || 20,
               level: this.levelCfg.id,
               piecesSmashed: clearedCount,
+              skillBonusCoins: this.skillBonusCoins,
               isSuperHard: this.levelCfg.difficulty === 'super_hard',
             });
           }
-        } else if (this.ballsLeft === 0 && !this.armedBooster && this.projectiles.length === 0 && this.elapsed - this.lastShotTime > 1.35) {
+        } else if (
+          this.ballsLeft === 0 &&
+          !this.armedBooster &&
+          this.projectiles.length === 0 &&
+          this._chainBlasts.length === 0 &&
+          this.elapsed - this.lastShotTime > 1.35
+        ) {
           const anyMoving = this.items.some((it) => !it.cleared && it.body.velocity.lengthSquared() > 0.25);
           if (!anyMoving) {
             this.outcome = 'lost';
@@ -1837,6 +2697,7 @@ export class ArcadeEngine {
     this.canvas.removeEventListener('pointermove', this._onPointerMove);
     this.canvas.removeEventListener('pointerup', this._onPointerUp);
     this.canvas.removeEventListener('pointercancel', this._onPointerCancel);
+    this.canvas.removeEventListener('pointerleave', this._onPointerLeave);
     window.removeEventListener('resize', this._onResize);
     this.renderer.dispose();
   }

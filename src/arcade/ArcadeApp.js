@@ -210,6 +210,47 @@ class ArcadeSFX {
       n.connect(filter).connect(gain).connect(ctx.destination);
       n.start(now);
       n.stop(now + 0.27);
+    } else if (kind === 'boom') {
+      // Deep punchy TNT / Rocket explosion sub-boom + crisp crackle burst
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(118, now);
+      osc.frequency.exponentialRampToValueAtTime(28, now + 0.34);
+      g.gain.setValueAtTime(0.36 * v, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+      const lp0 = ctx.createBiquadFilter();
+      lp0.type = 'lowpass';
+      lp0.frequency.setValueAtTime(340, now);
+      osc.connect(lp0).connect(g).connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.39);
+
+      const n = ctx.createBufferSource();
+      n.buffer = this._noiseBuf;
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(1650, now);
+      lp.frequency.exponentialRampToValueAtTime(180, now + 0.32);
+      const ng = ctx.createGain();
+      ng.gain.setValueAtTime(0.32 * v, now);
+      ng.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+      n.connect(lp).connect(ng).connect(ctx.destination);
+      n.start(now);
+      n.stop(now + 0.35);
+    } else if (kind === 'gold') {
+      // Shimmering 24K golden treasure chime
+      [1046.5, 1318.5, 1567.98, 2093.0].forEach((f, i) => {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(f, now + i * 0.032);
+        g.gain.setValueAtTime(0.095 * v, now + i * 0.032);
+        g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.032 + 0.24);
+        osc.connect(g).connect(ctx.destination);
+        osc.start(now + i * 0.032);
+        osc.stop(now + i * 0.032 + 0.25);
+      });
     } else if (kind === 'win') {
       [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
         const osc = ctx.createOscillator();
@@ -847,7 +888,8 @@ function ensureArcadeController(initialCallbacks = {}) {
     },
     onSound: (kind, intensity) => sfx.play(kind, intensity),
     onHaptic: (kind) => triggerHaptic(kind),
-    onWin: ({ level, ballsLeft, totalBalls, piecesSmashed, isSuperHard }) => {
+    onTntDetonated: () => store.incrementMission('tnt', 1),
+    onWin: ({ level, ballsLeft, totalBalls, piecesSmashed, skillBonusCoins = 0, isSuperHard }) => {
       if (!isOpen) return;
       sfx.play('win', 1.0);
       const cfg = getArcadeLevel(level);
@@ -857,6 +899,7 @@ function ensureArcadeController(initialCallbacks = {}) {
         levelNum: level,
         piecesSmashed,
         ballsLeft,
+        skillBonusCoins,
         isSuperHard,
         stars,
         runId: activeRunId,
@@ -1121,6 +1164,7 @@ function ensureArcadeController(initialCallbacks = {}) {
     armBooster: (b) => engine.armBooster(b),
     applyEquippedLoadout,
     showAimPreview: (x, y) => engine.showAimPreviewAtClient(x, y),
+    getTrajectoryDebug: (x, y) => engine.getTrajectoryDebug(x, y),
     setLang: (l) => {
       store.state.lang = l;
       store.save();
@@ -1167,6 +1211,9 @@ function ensureArcadeController(initialCallbacks = {}) {
       activeBalls: engine.projectiles.length,
       remaining: engine.items.filter((i) => !i.cleared).length,
       total: engine.items.length,
+      skillBonusCoins: engine.skillBonusCoins || 0,
+      movingTables: engine.movingTables.length,
+      movingShields: engine.movingShields.length,
       armedBooster: engine.armedBooster,
       coins: store.state.coins,
       diamonds: store.state.diamonds,

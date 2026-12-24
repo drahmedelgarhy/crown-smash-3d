@@ -9,7 +9,7 @@
 //  - Deterministic seeded PRNG (mulberry32) scaling cleanly from Level 1 to Level 1,000,000!
 
 export const MAX_ARCADE_LEVEL = 1000000;
-export const TOTAL_ARCADE_LEVELS = 16; // Quick-jump showcase grid in Settings
+export const TOTAL_ARCADE_LEVELS = 24; // Quick-jump showcase grid in Settings
 
 export const ARCADE_UNLOCK_META = Object.freeze({
   colorBox: {
@@ -56,6 +56,22 @@ export const ARCADE_CHARACTER_CARDS = Object.freeze({
     quoteEn: 'Two crystal tiers! Break the supports!',
     quoteAr: 'طابقان من الكريستال! اسقط الدعامات أولاً!',
     bgGrad: 'linear-gradient(180deg, #32b6f0 0%, #0b6bc2 100%)',
+  },
+  15: {
+    img: './assets/arcade/hero_queen.jpg',
+    nameEn: 'NEFERTITI',
+    nameAr: 'نفرتيتي',
+    quoteEn: 'Time your shot past the royal shield!',
+    quoteAr: 'انتظر فتح الدرع الملكي وصوّب نحو البرميل المتفجر!',
+    bgGrad: 'linear-gradient(180deg, #1fb8d4 0%, #0d4fa8 100%)',
+  },
+  24: {
+    img: './assets/arcade/hero_builder.jpg',
+    nameEn: 'BETO',
+    nameAr: 'بيتو البناء',
+    quoteEn: 'Pharaoh Boss Fortress! Trigger the TNT chain!',
+    quoteAr: 'قلعة الفرعون الكبرى! فجّر سلسلة البراميل!',
+    bgGrad: 'linear-gradient(180deg, #f29a2e 0%, #b52424 100%)',
   },
 });
 
@@ -152,7 +168,7 @@ function addWoodBox(list, x, yBot, z = 0, size = 0.54, variant = 'w1', hp = null
   });
 }
 
-function addWoodBeam(list, x, yBot, z = 0, lenX = 1.64, hY = 0.44, dZ = 0.52, variant = 'w1', hp = null) {
+function addWoodBeam(list, x, yBot, z = 0, lenX = 1.64, hY = 0.44, dZ = 0.52, variant = 'w1', hp = null, opts = {}) {
   const realHp = hp ?? (variant === 'w3' ? 3 : 2);
   list.push({
     kind: 'woodBeam',
@@ -164,8 +180,9 @@ function addWoodBeam(list, x, yBot, z = 0, lenX = 1.64, hY = 0.44, dZ = 0.52, va
     h: hY,
     d: dZ,
     color: 'wood',
-    mass: Math.max(1.8, lenX * (variant === 'w3' ? 1.55 : 1.25)),
+    mass: opts.mass ?? Math.max(1.8, lenX * (variant === 'w3' ? 1.55 : 1.25)),
     hp: realHp,
+    isSeesaw: Boolean(opts.isSeesaw),
   });
 }
 
@@ -181,6 +198,40 @@ function addColorBeam(list, x, yBot, z = 0, lenX = 1.64, hY = 0.44, dZ = 0.52, c
     color,
     mass: Math.max(1.4, lenX * 1.05),
     hp,
+  });
+}
+
+// Explosive Egyptian TNT Powder Keg — detonates on impact & chains nearby barrels!
+function addTntBarrel(list, x, yBot, z = 0, w = 0.50, h = 0.56, blastRadius = 1.58) {
+  list.push({
+    kind: 'tntBarrel',
+    x,
+    y: yBot + h / 2 + EPS,
+    z,
+    w,
+    h,
+    d: w,
+    color: 'red',
+    mass: 1.4,
+    hp: 1,
+    blastRadius,
+  });
+}
+
+// 24K Golden Pharaoh Treasure Relic — rewards +15 bonus gold & golden sparks when smashed!
+function addGoldTarget(list, x, yBot, z = 0, size = 0.52, hp = 2, bonusCoins = 15) {
+  list.push({
+    kind: 'goldTarget',
+    x,
+    y: yBot + size / 2 + EPS,
+    z,
+    w: size,
+    h: size,
+    d: size,
+    color: 'yellow',
+    mass: 1.65,
+    hp,
+    bonusCoins,
   });
 }
 
@@ -216,7 +267,7 @@ function addJar(list, shape = 'classic', x = 0, yBot = 0, z = 0, color = 'purple
   });
 }
 
-// Indestructible STATIC carved dark-bronze Egyptian anchor pillar (prevents air/wind/cheap 1-shot collapses!)
+// Indestructible STATIC carved dark-bronze Egyptian anchor pillar
 function addAnchorPillar(list, x, yBot, z = 0, w = 0.46, h = 1.90, d = 0.62) {
   list.push({
     kind: 'anchorPillar',
@@ -231,19 +282,36 @@ function addAnchorPillar(list, x, yBot, z = 0, w = 0.46, h = 1.90, d = 0.62) {
   });
 }
 
+// Indestructible STATIC marble-gold seesaw fulcrum wedge (0.22m pivot pad so knocking 1 side tips the lever dramatically!)
+function addFulcrum(list, x, yBot, z = 0, w = 0.68, h = 0.56, d = 0.64, topW = 0.22) {
+  list.push({
+    kind: 'fulcrum',
+    x,
+    y: yBot + h / 2,
+    z,
+    w,
+    topW,
+    h,
+    d,
+    isStatic: true,
+    color: 'gold',
+  });
+}
+
 // Engineered ball budget guaranteeing fun strategic play (never unwinnable, never trivial 2-shot wins!)
 function computeBallBudget(pieces, difficulty = 'normal', levelId = 1) {
   let effectiveHp = 0;
   let count = 0;
+  let tntCount = 0;
   for (const p of pieces) {
     if (p.isStatic) continue;
     count += 1;
     effectiveHp += p.hp || 1;
+    if (p.kind === 'tntBarrel') tntCount += 1;
   }
   const tier = Math.min(5, Math.floor((levelId - 1) / 25) + 1);
-  // Higher tiers give slightly less padding so aiming at weak points matters more
   const avgClearsPerBall = difficulty === 'super_hard' ? 1.55 : difficulty === 'hard' ? 1.75 : 1.95;
-  const optimalShots = Math.max(4, Math.ceil(effectiveHp / avgClearsPerBall));
+  const optimalShots = Math.max(4, Math.ceil((effectiveHp - tntCount * 1.4) / avgClearsPerBall));
   const margin = difficulty === 'super_hard' ? 5 : difficulty === 'hard' ? 6 : 8;
   const floorByCount = Math.min(18, Math.max(10, Math.ceil(count * 0.45)));
   const raw = Math.max(floorByCount, optimalShots + margin - Math.floor(tier * 0.4));
@@ -258,12 +326,14 @@ function finalizeLevel(id, env, difficulty, tables, pieces, opts = {}) {
     id,
     env,
     difficulty,
+    archetype: opts.archetype || `handcrafted_${id}`,
     balls,
     tutorial: Boolean(opts.tutorial),
     unlockItem: opts.unlockItem || null,
     progressStep: opts.progressStep ?? (((id - 1) % 3) + 1),
     tables,
     anchors: staticAnchors,
+    shields: opts.shields || [],
     pieces: dynamicPieces,
   };
 }
@@ -529,62 +599,65 @@ function buildLevel10() {
     pieces, { balls: 20, progressStep: 1 });
 }
 
-// Lv 11: Stepped T6 Pyramid 3-Tier Multi-Height Fortress!
+// Lv 11: TWIN FLOATING ISLANDS & TIMBER SKYBRIDGE (open turquoise water chasm + center TNT!)
 function buildLevel11() {
   const pieces = [];
-  const centerY = 0.68; // matches tbl_t6_pyramid_3tier.glb exact center deck!
-  // Left & Right low decks (y = 0)
-  [-1.42, 1.42].forEach((sideX, idx) => {
-    addWoodBox(pieces, sideX, 0, 0, 0.56, 'w3', 3);
-    addJar(pieces, 'wide', sideX, 0.56 + EPS, 0, idx === 0 ? 'yellow' : 'orange', 0.54, 0.72);
-    addJar(pieces, 'round', sideX, 1.10 + EPS * 2, 0, idx === 0 ? 'sky' : 'pink', 0.56, 0.58);
+  // Two separate floating islands at x = -1.42 and x = +1.42 (gap from -0.64 to +0.64!)
+  const tables = [
+    { x: -1.42, y: 0, z: 0, w: 1.56, d: 1.48, model: 'island' },
+    { x: 1.42, y: 0, z: 0, w: 1.56, d: 1.48, model: 'island' },
+  ];
+  // Outer island towers (cleanly outside bridge ends x = ±0.98)
+  [-1.62, 1.62].forEach((sx, si) => {
+    addWoodBox(pieces, sx, 0, 0, 0.52, 'w1', 2);
+    addJar(pieces, 'wide', sx, 0.52 + EPS, 0, si === 0 ? 'yellow' : 'orange', 0.52, 0.64);
+    addJar(pieces, 'tall', sx, 1.04 + EPS * 2, 0, si === 0 ? 'sky' : 'pink', 1.02, 0.42);
   });
-  // Center raised deck (y = 0.68)
-  addWoodBeam(pieces, 0, centerY, 0, 1.44, 0.36, 0.54, 'w1', 2);
-  addJar(pieces, 'tall', -0.44, centerY + 0.36 + EPS, 0, 'purple', 1.05, 0.42);
-  addColorBox(pieces, 0, centerY + 0.36 + EPS, 0, 'red', 0.46, 2);
-  addJar(pieces, 'tall', 0.44, centerY + 0.36 + EPS, 0, 'blue', 1.05, 0.42);
-  addColorBox(pieces, 0, centerY + 0.82 + EPS * 2, 0, 'yellow', 0.46, 1);
+  // Fragile breakable timber bridge spanning the open water chasm!
+  addWoodBeam(pieces, 0, 0, 0, 1.98, 0.28, 0.52, 'w1', 2);
+  const yB = 0.28 + EPS;
+  addJar(pieces, 'classic', -0.64, yB, 0, 'purple', 0.56, 0.46);
+  addTntBarrel(pieces, 0, yB, 0, 0.50, 0.56, 1.48);
+  addJar(pieces, 'classic', 0.64, yB, 0, 'green', 0.56, 0.46);
+  addGoldTarget(pieces, 0, yB + 0.56 + EPS, 0, 0.50, 2, 15);
 
-  return finalizeLevel(11, 'oasis', 'normal',
-    [{
-      x: 0, y: 0, z: 0, w: 4.15, d: 1.6, model: 't6',
-      shelves: [{ x: 0, y: centerY, w: 1.68, d: 1.56, internal: true }],
-    }],
-    pieces, { balls: 22, progressStep: 2 });
+  return finalizeLevel(11, 'lagoon', 'normal', tables, pieces, {
+    archetype: 'twin_islands',
+    balls: 20,
+    progressStep: 2,
+  });
 }
 
-// Lv 12: T3 Stepped Emerald Two-Tier Oasis Display Castle!
+// Lv 12: SEESAW BALANCE LEVER! Hit either side to tip the giant plank onto the TNT keg below!
 function buildLevel12() {
   const pieces = [];
-  const upY = 0.95; // matches tbl_t3_oasis_tier2.glb exact upper shelf!
-  // Lower side wing stacks (cleanly outside T3 upper shelf gold rim!)
-  [-1.66, 1.66].forEach((x, idx) => {
-    addJar(pieces, 'wide', x, 0, 0, idx === 0 ? 'green' : 'yellow', 0.56, 0.62);
-    addJar(pieces, 'tall', x, 0.56 + EPS, 0, idx === 0 ? 'blue' : 'pink', 1.02, 0.42);
-  });
-  // Lower center under upper shelf (fun bank-shot targets!)
-  addJar(pieces, 'round', -0.42, 0, 0, 'purple', 0.54, 0.54);
-  addJar(pieces, 'round', 0.42, 0, 0, 'red', 0.54, 0.54);
-  // Upper emerald shelf (y = 0.95)
-  addWoodBox(pieces, -0.78, upY, 0, 0.50, 'w1', 2);
-  addColorBox(pieces, -0.26, upY, 0, 'orange', 0.50, 2);
-  addColorBox(pieces, 0.26, upY, 0, 'blue', 0.50, 2);
-  addWoodBox(pieces, 0.78, upY, 0, 0.50, 'w1', 2);
-  addWoodBeam(pieces, 0, upY + 0.50 + EPS, 0, 1.98, 0.32, 0.52, 'w3', 3);
-  addJar(pieces, 'classic', -0.52, upY + 0.82 + EPS * 2, 0, 'pink', 0.54, 0.46);
-  addConeCan(pieces, 0, upY + 0.82 + EPS * 2, 0, 0.72);
-  addJar(pieces, 'classic', 0.52, upY + 0.82 + EPS * 2, 0, 'sky', 0.54, 0.46);
+  // Central static marble-emerald-gold fulcrum wedge (top at y = 0.56, 0.22m pivot pad!)
+  addFulcrum(pieces, 0, 0, 0, 0.68, 0.56, 0.64, 0.22);
+  // Tucked cleanly underneath the right & left arms (h = 0.48 < 0.56 = 8cm clearance!)
+  addTntBarrel(pieces, -1.22, 0, 0, 0.46, 0.48, 1.65);
+  addTntBarrel(pieces, 1.22, 0, 0, 0.46, 0.48, 1.65);
 
-  return finalizeLevel(12, 'lagoon', 'hard',
-    [{
-      x: 0, y: 0, z: 0, w: 4.15, d: 1.6, model: 't3',
-      shelves: [{ x: 0, y: upY, w: 2.48, d: 1.08, internal: true }],
-    }],
-    pieces, { balls: 25, progressStep: 3 });
+  // Perfectly balanced 3.16m dynamic oak seesaw plank resting on the fulcrum
+  const yBeam = 0.56 + EPS;
+  addWoodBeam(pieces, 0, yBeam, 0, 3.16, 0.24, 0.54, 'w3', 3, { isSeesaw: true, mass: 3.4 });
+  const y2 = yBeam + 0.24 + EPS;
+
+  // Symmetric twin towers on left & right arms (zero net torque at rest!)
+  [-1.24, 1.24].forEach((sx, si) => {
+    addWoodBox(pieces, sx, y2, 0, 0.48, 'w1', 2);
+    addJar(pieces, 'tall', sx, y2 + 0.48 + EPS, 0, si === 0 ? 'pink' : 'purple', 0.98, 0.42);
+  });
+  addColorBox(pieces, -0.62, y2, 0, 'blue', 0.46, 1);
+  addGoldTarget(pieces, 0, y2, 0, 0.48, 2, 15);
+  addColorBox(pieces, 0.62, y2, 0, 'green', 0.46, 1);
+  addJar(pieces, 'round', 0, y2 + 0.48 + EPS, 0, 'yellow', 0.52, 0.52);
+
+  return finalizeLevel(12, 'beach', 'hard',
+    [{ x: 0, y: 0, z: 0, w: 4.25, d: 1.56, model: 't4' }],
+    pieces, { archetype: 'seesaw_lever', balls: 20, progressStep: 3 });
 }
 
-// Lv 13: Sinai Alpine Glass Palace (tall + pillar + wave blocks!)
+// Lv 13: Sinai Alpine Crystal Glass Cathedral (flat ice table + Golden Relic spire!)
 function buildLevel13() {
   const pieces = [];
   const stepX = 0.56;
@@ -597,83 +670,338 @@ function buildLevel13() {
     }
   }
   const y1 = 1.12 + EPS * 2;
-  addWoodBeam(pieces, 0, y1, 0, 3.74, 0.32, 0.52, 'w1', 2);
-  const y2 = y1 + 0.32 + EPS;
+  addWoodBeam(pieces, 0, y1, 0, 3.74, 0.30, 0.52, 'w1', 2);
+  const y2 = y1 + 0.30 + EPS;
   for (let c = 0; c < 5; c++) {
     const x = (c - 2) * 0.62;
-    if (c % 2 === 1) addJar(pieces, 'round', x, y2, 0, 'sky', 0.62, 0.58);
-    else addColorBox(pieces, x, y2, 0, c === 2 ? 'purple' : 'sky', 0.56, 2);
+    if (c === 2) addGoldTarget(pieces, x, y2, 0, 0.54, 2, 15);
+    else if (c % 2 === 1) addJar(pieces, 'round', x, y2, 0, 'sky', 0.58, 0.56);
+    else addColorBox(pieces, x, y2, 0, 'blue', 0.54, 2);
   }
   return finalizeLevel(13, 'alpine', 'normal',
     [{ x: 0, y: 0, z: 0, w: 4.2, d: 1.54, model: 't5' }],
-    pieces, { balls: 24, progressStep: 1 });
+    pieces, { archetype: 'alpine_cathedral', balls: 22, progressStep: 1 });
 }
 
-// Lv 14: Dual-Anchor Waterfall Vault (reinforced W3 gate + inner candy jars!)
+// Lv 14: MOVING LAGOON RAFT ISLAND! Gliding wooden pontoon raft carrying TNT + Gold Relic!
 function buildLevel14() {
   const pieces = [];
-  addAnchorPillar(pieces, -1.68, 0, 0, 0.42, 2.25, 0.62);
-  addAnchorPillar(pieces, 1.68, 0, 0, 0.42, 2.25, 0.62);
-  [-1.02, -0.34, 0.34, 1.02].forEach((x, i) => addJar(pieces, 'round', x, 0, 0, ['red', 'yellow', 'sky', 'purple'][i], 0.58, 0.58));
-  addWoodBeam(pieces, 0, 0.58 + EPS, 0, 2.74, 0.34, 0.54, 'w3', 3);
-  [-0.96, 0, 0.96].forEach((x) => addWoodBox(pieces, x, 0.92 + EPS * 2, 0, 0.54, 'w1', 2));
-  addWoodBeam(pieces, 0, 1.46 + EPS * 3, 0, 2.66, 0.32, 0.54, 'w1', 2);
-  [-0.86, 0, 0.86].forEach((x, i) => addJar(pieces, 'tall', x, 1.78 + EPS * 4, 0, ['green', 'pink', 'blue'][i], 1.08, 0.44));
-  return finalizeLevel(14, 'waterfall', 'hard',
-    [{ x: 0, y: 0, z: 0, w: 4.15, d: 1.56, model: 't2' }],
-    pieces, { balls: 24, progressStep: 2 });
+  const y0 = 0.06;
+  const tables = [{
+    x: 0, y: y0, z: 0, w: 2.38, d: 1.48, model: 'raft',
+    move: { axis: 'x', amp: 0.90, speed: 1.12, phase: 0 },
+  }];
+  // Compact balanced tower riding smoothly on the gliding raft
+  addWoodBox(pieces, -0.68, y0, 0, 0.52, 'w1', 2);
+  addTntBarrel(pieces, 0, y0, 0, 0.50, 0.52, 2.2);
+  addWoodBox(pieces, 0.68, y0, 0, 0.52, 'w1', 2);
+  const y1 = y0 + 0.52 + EPS;
+  addWoodBeam(pieces, 0, y1, 0, 2.02, 0.28, 0.50, 'w1', 2);
+  const y2 = y1 + 0.28 + EPS;
+  addJar(pieces, 'tall', -0.62, y2, 0, 'sky', 1.02, 0.42);
+  addGoldTarget(pieces, 0, y2, 0, 0.52, 2, 15);
+  addJar(pieces, 'tall', 0.62, y2, 0, 'pink', 1.02, 0.42);
+  addJar(pieces, 'round', 0, y2 + 0.52 + EPS, 0, 'yellow', 0.52, 0.52);
+
+  return finalizeLevel(14, 'lagoon', 'hard', tables, pieces, {
+    archetype: 'moving_raft',
+    balls: 20,
+    progressStep: 2,
+  });
 }
 
-// Lv 15 (HARD): Beach Twin-Tower Siege on T3!
+// Lv 15 (HARD): PATROLLING SHIELD TREASURE VAULT! Time your shot past the royal sliding shield!
 function buildLevel15() {
   const pieces = [];
-  const upY = 0.95;
-  [-1.66, 1.66].forEach((x) => {
-    addWaveBlock(pieces, x, 0, 0, 0.56, 2);
-    addJar(pieces, 'wide', x, 0.56 + EPS, 0, 'yellow', 0.54, 0.62);
-    addJar(pieces, 'tall', x, 1.10 + EPS * 2, 0, 'pink', 1.06, 0.42);
+  addAnchorPillar(pieces, -1.72, 0, 0, 0.40, 2.15, 0.60);
+  addAnchorPillar(pieces, 1.72, 0, 0, 0.40, 2.15, 0.60);
+
+  // Lower bay: 2 TNT kegs flanking a gleaming Gold Relic + color boxes
+  addColorBox(pieces, -1.16, 0, 0, 'blue', 0.52, 2);
+  addTntBarrel(pieces, -0.56, 0, 0, 0.50, 0.56, 2.15);
+  addGoldTarget(pieces, 0, 0, 0, 0.54, 2, 15);
+  addTntBarrel(pieces, 0.56, 0, 0, 0.50, 0.56, 2.15);
+  addColorBox(pieces, 1.16, 0, 0, 'green', 0.52, 2);
+
+  const y1 = 0.56 + EPS;
+  addWoodBeam(pieces, 0, y1, 0, 2.86, 0.30, 0.52, 'w3', 3);
+  const y2 = y1 + 0.30 + EPS;
+  [-1.02, -0.34, 0.34, 1.02].forEach((x, i) => {
+    addJar(pieces, i % 2 === 0 ? 'tall' : 'round', x, y2, 0, ['purple', 'yellow', 'pink', 'sky'][i], i % 2 === 0 ? 1.02 : 0.56, i % 2 === 0 ? 0.42 : 0.54);
   });
-  addJar(pieces, 'classic', -0.45, 0, 0, 'blue', 0.56, 0.48);
-  addJar(pieces, 'classic', 0.45, 0, 0, 'green', 0.56, 0.48);
-  [-0.68, 0, 0.68].forEach((x, i) => addWoodBox(pieces, x, upY, 0, 0.54, 'w3', 3));
-  addWoodBeam(pieces, 0, upY + 0.54 + EPS, 0, 1.98, 0.32, 0.52, 'w1', 2);
-  addColorBox(pieces, -0.25, upY + 0.86 + EPS * 2, 0, 'red', 0.48, 2);
-  addColorBox(pieces, 0.25, upY + 0.86 + EPS * 2, 0, 'purple', 0.48, 2);
-  addJar(pieces, 'round', 0, upY + 1.34 + EPS * 3, 0, 'sky', 0.56, 0.56);
-  return finalizeLevel(15, 'beach', 'hard',
-    [{
-      x: 0, y: 0, z: 0, w: 4.15, d: 1.6, model: 't3',
-      shelves: [{ x: 0, y: upY, w: 2.48, d: 1.08, internal: true }],
-    }],
-    pieces, { balls: 26, progressStep: 3 });
+
+  const shields = [
+    { x: 0, y: 0.96, z: 0.80, w: 1.12, h: 0.88, d: 0.16, axis: 'x', amp: 1.16, speed: 1.48, phase: 0 },
+  ];
+
+  return finalizeLevel(15, 'waterfall', 'hard',
+    [{ x: 0, y: 0, z: 0, w: 4.25, d: 1.56, model: 't2' }],
+    pieces, { archetype: 'shield_vault', shields, balls: 22, progressStep: 3 });
 }
 
-// Lv 16 (SUPER HARD): Grand Pharaoh 3-Tier Citadel on T6!
+// Lv 16 (SUPER HARD): 3-ISLAND STAGGERED ARCHIPELAGO OVER KARNAK FALLS! (ZERO stacked table-on-table!)
 function buildLevel16() {
   const pieces = [];
-  const centerY = 0.68;
-  [-1.44, 1.44].forEach((sx, si) => {
-    addAnchorPillar(pieces, sx + (si === 0 ? -0.44 : 0.44), 0, 0, 0.34, 1.72, 0.58);
-    addWoodBox(pieces, sx, 0, 0, 0.52, 'w3', 3);
-    addColorBox(pieces, sx, 0.52 + EPS, 0, si === 0 ? 'blue' : 'green', 0.50, 2);
-    addJar(pieces, 'tall', sx, 1.02 + EPS * 2, 0, si === 0 ? 'pink' : 'purple', 1.08, 0.44);
+  const tables = [
+    { x: -1.62, y: -0.06, z: 0, w: 1.24, d: 1.42, model: 'island' },
+    { x: 0, y: 0.56, z: 0, w: 1.48, d: 1.46, model: 'island', theme: 'crystal' },
+    { x: 1.62, y: 0.16, z: 0, w: 1.24, d: 1.42, model: 'island' },
+  ];
+
+  // Left low marble island
+  const yL = -0.06;
+  addWoodBox(pieces, -1.62, yL, 0, 0.54, 'w3', 3);
+  addColorBox(pieces, -1.62, yL + 0.54 + EPS, 0, 'blue', 0.50, 2);
+  addJar(pieces, 'tall', -1.62, yL + 1.04 + EPS * 2, 0, 'pink', 1.06, 0.44);
+
+  // Center high crystal crown island w/ TNT + Golden Relic!
+  const yC = 0.56;
+  addTntBarrel(pieces, -0.34, yC, 0, 0.48, 0.54, 2.2);
+  addGoldTarget(pieces, 0.34, yC, 0, 0.52, 2, 15);
+  addWoodBeam(pieces, 0, yC + 0.54 + EPS, 0, 1.28, 0.26, 0.50, 'w1', 2);
+  addJar(pieces, 'round', -0.30, yC + 0.80 + EPS * 2, 0, 'yellow', 0.54, 0.52);
+  addJar(pieces, 'round', 0.30, yC + 0.80 + EPS * 2, 0, 'purple', 0.54, 0.52);
+
+  // Right mid island
+  const yR = 0.16;
+  addWaveBlock(pieces, 1.62, yR, 0, 0.54, 2);
+  addColorBox(pieces, 1.62, yR + 0.54 + EPS, 0, 'green', 0.50, 2);
+  addJar(pieces, 'tall', 1.62, yR + 1.04 + EPS * 2, 0, 'sky', 1.06, 0.44);
+
+  const shields = [
+    { x: 0, y: 1.15, z: 0.82, w: 0.96, h: 0.72, d: 0.15, axis: 'x', amp: 1.38, speed: 1.35, phase: 0.8 },
+  ];
+
+  return finalizeLevel(16, 'waterfall', 'super_hard', tables, pieces, {
+    archetype: 'three_islands',
+    shields,
+    balls: 22,
+    progressStep: 1,
   });
-  addWoodBeam(pieces, 0, centerY, 0, 1.48, 0.34, 0.54, 'w3', 3);
-  addWaveBlock(pieces, -0.46, centerY + 0.34 + EPS, 0, 0.50, 2);
-  addWaveBlock(pieces, 0.46, centerY + 0.34 + EPS, 0, 0.50, 2);
-  addWoodBeam(pieces, 0, centerY + 0.84 + EPS * 2, 0, 1.48, 0.30, 0.52, 'w1', 2);
-  addJar(pieces, 'round', -0.34, centerY + 1.14 + EPS * 3, 0, 'yellow', 0.56, 0.56);
-  addJar(pieces, 'round', 0.34, centerY + 1.14 + EPS * 3, 0, 'red', 0.56, 0.56);
-  addColorBox(pieces, 0, centerY + 1.70 + EPS * 4, 0, 'purple', 0.46, 2);
-  return finalizeLevel(16, 'waterfall', 'super_hard',
-    [{
-      x: 0, y: 0, z: 0, w: 4.35, d: 1.6, model: 't6',
-      shelves: [{ x: 0, y: centerY, w: 1.72, d: 1.56, internal: true }],
-    }],
-    pieces, { balls: 25, progressStep: 1 });
 }
 
-// ==================== DETERMINISTIC 1,000,000-LEVEL PROCEDURAL GENERATOR ====================
+// Lv 17: TNT CHAIN-REACTION DOMINO ALLEY! One surgical shot detonates all 3 powder kegs in sequence!
+function buildLevel17() {
+  const pieces = [];
+  // 3 spaced TNT barrels alternating with vibrant jar stacks & color blocks (distance = 1.32m < 2.15m chain radius!)
+  addTntBarrel(pieces, -1.32, 0, 0, 0.50, 0.56, 2.15);
+  addColorBox(pieces, -0.66, 0, 0, 'orange', 0.52, 2);
+  addTntBarrel(pieces, 0, 0, 0, 0.50, 0.56, 2.15);
+  addColorBox(pieces, 0.66, 0, 0, 'blue', 0.52, 2);
+  addTntBarrel(pieces, 1.32, 0, 0, 0.50, 0.56, 2.15);
+
+  const y1 = 0.56 + EPS;
+  [-1.32, 0, 1.32].forEach((x, i) => {
+    addJar(pieces, 'tall', x, y1, 0, ['red', 'purple', 'green'][i], 1.04, 0.42);
+  });
+  [-0.66, 0.66].forEach((x, i) => {
+    addGoldTarget(pieces, x, 0.52 + EPS, 0, 0.50, 2, 15);
+    addJar(pieces, 'round', x, 1.02 + EPS * 2, 0, i === 0 ? 'yellow' : 'pink', 0.54, 0.52);
+  });
+
+  return finalizeLevel(17, 'oasis', 'normal',
+    [{ x: 0, y: 0, z: 0, w: 4.15, d: 1.54, model: 't1' }],
+    pieces, { archetype: 'tnt_domino', balls: 18, progressStep: 2 });
+}
+
+// Lv 18: BEACH FERRY CROSSING! Two coastal islands flanking a vertically bobbing pontoon ferry!
+function buildLevel18() {
+  const pieces = [];
+  const tables = [
+    { x: -1.62, y: 0, z: 0, w: 1.26, d: 1.44, model: 'island' },
+    { x: 0, y: 0.25, z: 0, w: 1.46, d: 1.42, model: 'raft', move: { axis: 'y', amp: 0.36, speed: 1.40, phase: 0 } },
+    { x: 1.62, y: 0, z: 0, w: 1.26, d: 1.44, model: 'island' },
+  ];
+  // Flanking island towers
+  [-1.62, 1.62].forEach((sx, si) => {
+    addWoodBox(pieces, sx, 0, 0, 0.54, 'w1', 2);
+    addJar(pieces, 'wide', sx, 0.54 + EPS, 0, si === 0 ? 'yellow' : 'orange', 0.52, 0.64);
+    addColorBox(pieces, sx, 1.06 + EPS * 2, 0, si === 0 ? 'red' : 'purple', 0.48, 2);
+    addJar(pieces, 'classic', sx, 1.54 + EPS * 3, 0, si === 0 ? 'sky' : 'pink', 0.54, 0.46);
+  });
+  // Bobbing center ferry carrying TNT + Golden Relic!
+  const yF = 0.25;
+  addTntBarrel(pieces, -0.34, yF, 0, 0.48, 0.54, 2.2);
+  addGoldTarget(pieces, 0.34, yF, 0, 0.50, 2, 15);
+  addJar(pieces, 'round', 0, yF + 0.54 + EPS, 0, 'green', 0.54, 0.54);
+
+  return finalizeLevel(18, 'beach', 'hard', tables, pieces, {
+    archetype: 'ferry_crossing',
+    balls: 20,
+    progressStep: 3,
+  });
+}
+
+// Lv 19: SUSPENDED CRYSTAL SKYBRIDGE! Wide open chasm underneath a reinforced double-tier bridge!
+function buildLevel19() {
+  const pieces = [];
+  // Two static anchor piers supporting a high suspended skybridge (yTop = 1.12)
+  addAnchorPillar(pieces, -1.48, 0, 0, 0.44, 1.12, 0.60);
+  addAnchorPillar(pieces, 1.48, 0, 0, 0.44, 1.12, 0.60);
+
+  // Under-bridge targets sitting in the open archway (plenty of clearance under y = 1.12!)
+  addJar(pieces, 'round', -0.68, 0, 0, 'sky', 0.56, 0.54);
+  addTntBarrel(pieces, 0, 0, 0, 0.52, 0.56, 2.25);
+  addJar(pieces, 'round', 0.68, 0, 0, 'pink', 0.56, 0.54);
+
+  // Suspended timber skybridge resting squarely on the two static piers!
+  const yBr = 1.12 + EPS;
+  addWoodBeam(pieces, 0, yBr, 0, 3.38, 0.28, 0.54, 'w3', 3);
+  const y2 = yBr + 0.28 + EPS;
+  [-1.08, -0.54, 0, 0.54, 1.08].forEach((x, i) => {
+    if (i === 2) addGoldTarget(pieces, x, y2, 0, 0.50, 2, 15);
+    else addColorBox(pieces, x, y2, 0, ['blue', 'purple', 'yellow', 'green'][i > 2 ? i - 1 : i], 0.48, 2);
+  });
+  const y3 = y2 + 0.50 + EPS;
+  [-0.54, 0.54].forEach((x, i) => addJar(pieces, 'tall', x, y3, 0, i === 0 ? 'red' : 'sky', 0.96, 0.42));
+
+  return finalizeLevel(19, 'alpine', 'normal',
+    [{ x: 0, y: 0, z: 0, w: 4.25, d: 1.56, model: 't5' }],
+    pieces, { archetype: 'skybridge', balls: 22, progressStep: 1 });
+}
+
+// Lv 20 (SUPER HARD): ASYMMETRIC 5-STEP STAIRCASE CITADEL! Dramatic rising skyline on 1 sleek flat deck!
+function buildLevel20() {
+  const pieces = [];
+  const s = 0.50;
+  const stepX = 0.62;
+  const cols = ['sky', 'green', 'yellow', 'orange', 'purple'];
+  // 5 columns rising 1 -> 2 -> 3 -> 4 -> 5 stories tall!
+  for (let c = 0; c < 5; c++) {
+    const x = (c - 2) * stepX;
+    const rows = c + 1;
+    for (let r = 0; r < rows; r++) {
+      const yBot = r * (s + EPS);
+      if (c === 3 && r === 0) addTntBarrel(pieces, x, yBot, 0, 0.48, s, 2.25);
+      else if (c === 4 && r === 4) addGoldTarget(pieces, x, yBot, 0, s, 2, 20);
+      else if (r === 0 && c >= 2) addWoodBox(pieces, x, yBot, 0, s, 'w3', 3);
+      else if (r === rows - 1) addJar(pieces, c % 2 === 0 ? 'round' : 'classic', x, yBot, 0, cols[c], s, 0.48);
+      else addColorBox(pieces, x, yBot, 0, cols[(c + r) % cols.length], s, r <= 1 ? 2 : 1);
+    }
+  }
+  const shields = [
+    { x: 0.4, y: 1.25, z: 0.78, w: 0.98, h: 0.84, d: 0.16, axis: 'y', amp: 0.65, speed: 1.6, phase: 0 },
+  ];
+  return finalizeLevel(20, 'oasis', 'super_hard',
+    [{ x: 0, y: 0, z: 0, w: 4.15, d: 1.54, model: 't1' }],
+    pieces, { archetype: 'staircase', shields, balls: 22, progressStep: 2 });
+}
+
+// Lv 21: HOURGLASS / NARROW-WAIST TOWER! Snipe the slim central waist to collapse the huge crown!
+function buildLevel21() {
+  const pieces = [];
+  // Wide sturdy base (4 crates)
+  [-1.02, -0.34, 0.34, 1.02].forEach((x, i) => addWoodBox(pieces, x, 0, 0, 0.52, i === 0 || i === 3 ? 'w3' : 'w1', 2));
+  addWoodBeam(pieces, 0, 0.52 + EPS, 0, 2.68, 0.26, 0.52, 'w1', 2);
+
+  // Narrow fragile waist (ONLY 2 central pieces holding the entire upper palace!)
+  const yW = 0.78 + EPS * 2;
+  addTntBarrel(pieces, -0.34, yW, 0, 0.48, 0.58, 2.25);
+  addJar(pieces, 'classic', 0.34, yW, 0, 'pink', 0.58, 0.48);
+
+  // Huge expanded upper gallery balanced over the narrow waist!
+  const yUp = yW + 0.58 + EPS;
+  addWoodBeam(pieces, 0, yUp, 0, 2.94, 0.26, 0.52, 'w3', 3);
+  const yCrown = yUp + 0.26 + EPS;
+  [-1.12, -0.56, 0, 0.56, 1.12].forEach((x, i) => {
+    if (i === 2) addGoldTarget(pieces, x, yCrown, 0, 0.52, 2, 15);
+    else addJar(pieces, i % 2 === 0 ? 'wide' : 'round', x, yCrown, 0, ['yellow', 'sky', 'purple', 'green'][i > 2 ? i - 1 : i], 0.54, 0.50);
+  });
+  addJar(pieces, 'tall', -0.56, yCrown + 0.54 + EPS, 0, 'red', 0.94, 0.40);
+  addJar(pieces, 'tall', 0.56, yCrown + 0.54 + EPS, 0, 'blue', 0.94, 0.40);
+
+  return finalizeLevel(21, 'lagoon', 'hard',
+    [{ x: 0, y: 0, z: 0, w: 4.10, d: 1.54, model: 't4' }],
+    pieces, { archetype: 'hourglass', balls: 18, progressStep: 3 });
+}
+
+// Lv 22: TWIN COLONNADE TEMPLE w/ COURTYARD SEESAW!
+function buildLevel22() {
+  const pieces = [];
+  // Two tall classical flanking stone-and-jar temple pillars
+  [-1.68, 1.68].forEach((sx, si) => {
+    addWaveBlock(pieces, sx, 0, 0, 0.56, 2);
+    addJar(pieces, 'tall', sx, 0.56 + EPS, 0, si === 0 ? 'blue' : 'purple', 1.06, 0.44);
+    addColorBox(pieces, sx, 1.62 + EPS * 2, 0, si === 0 ? 'yellow' : 'orange', 0.50, 2);
+    addJar(pieces, 'round', sx, 2.12 + EPS * 3, 0, si === 0 ? 'pink' : 'sky', 0.54, 0.52);
+  });
+  // Central courtyard seesaw lever flanked by TNT!
+  addFulcrum(pieces, 0, 0, 0, 0.62, 0.52, 0.60, 0.22);
+  const yB = 0.52 + EPS;
+  addWoodBeam(pieces, 0, yB, 0, 2.16, 0.24, 0.52, 'w1', 2, { isSeesaw: true, mass: 2.6 });
+  const y2 = yB + 0.24 + EPS;
+  addTntBarrel(pieces, -0.76, y2, 0, 0.48, 0.54, 1.60);
+  addGoldTarget(pieces, 0, y2, 0, 0.50, 2, 15);
+  addTntBarrel(pieces, 0.76, y2, 0, 0.48, 0.54, 1.60);
+
+  return finalizeLevel(22, 'waterfall', 'hard',
+    [{ x: 0, y: 0, z: 0, w: 4.35, d: 1.56, model: 't2' }],
+    pieces, { archetype: 'twin_colonnade', balls: 20, progressStep: 1 });
+}
+
+// Lv 23: DUAL COUNTER-MOVING FLOATING ICE ISLANDS! Left rises as Right descends!
+function buildLevel23() {
+  const pieces = [];
+  const tables = [
+    { x: -1.26, y: 0.28, z: 0, w: 1.56, d: 1.44, model: 'island', theme: 'crystal', move: { axis: 'y', amp: 0.42, speed: 1.32, phase: 0 } },
+    { x: 1.26, y: 0.28, z: 0, w: 1.56, d: 1.44, model: 'island', theme: 'crystal', move: { axis: 'y', amp: 0.42, speed: 1.32, phase: Math.PI } },
+  ];
+  [-1.26, 1.26].forEach((cx, ci) => {
+    const y0 = 0.28;
+    addWoodBox(pieces, cx - 0.34, y0, 0, 0.50, 'w1', 2);
+    addTntBarrel(pieces, cx + 0.34, y0, 0, 0.48, 0.50, 1.55);
+    const y1 = y0 + 0.50 + EPS;
+    addWoodBeam(pieces, cx, y1, 0, 1.32, 0.24, 0.50, 'w1', 2);
+    const y2 = y1 + 0.24 + EPS;
+    addJar(pieces, 'tall', cx - 0.32, y2, 0, ci === 0 ? 'pink' : 'sky', 0.98, 0.42);
+    addGoldTarget(pieces, cx + 0.32, y2, 0, 0.50, 2, 15);
+    addJar(pieces, 'round', cx + 0.32, y2 + 0.50 + EPS, 0, ci === 0 ? 'yellow' : 'purple', 0.48, 0.48);
+  });
+
+  return finalizeLevel(23, 'alpine', 'hard', tables, pieces, {
+    archetype: 'counter_islands',
+    balls: 22,
+    progressStep: 2,
+  });
+}
+
+// Lv 24 (SUPER HARD BOSS): PHARAOH GRAND FORTRESS! Dual shields + 3 TNT cores + 2 Golden Relics!
+function buildLevel24() {
+  const pieces = [];
+  addAnchorPillar(pieces, -1.78, 0, 0, 0.38, 2.30, 0.60);
+  addAnchorPillar(pieces, 1.78, 0, 0, 0.38, 2.30, 0.60);
+
+  // Ground vault: heavy stone + 3 nested TNT cores
+  addWaveBlock(pieces, -1.24, 0, 0, 0.54, 3);
+  addTntBarrel(pieces, -0.62, 0, 0, 0.50, 0.54, 1.65);
+  addGoldTarget(pieces, 0, 0, 0, 0.54, 2, 20);
+  addTntBarrel(pieces, 0.62, 0, 0, 0.50, 0.54, 1.65);
+  addWaveBlock(pieces, 1.24, 0, 0, 0.54, 3);
+
+  const y1 = 0.54 + EPS;
+  addWoodBeam(pieces, 0, y1, 0, 3.04, 0.28, 0.52, 'w3', 3);
+  const y2 = y1 + 0.28 + EPS;
+  addColorBox(pieces, -1.04, y2, 0, 'red', 0.50, 2);
+  addJar(pieces, 'tall', -0.48, y2, 0, 'purple', 1.02, 0.42);
+  addTntBarrel(pieces, 0, y2, 0, 0.48, 0.52, 1.65);
+  addJar(pieces, 'tall', 0.48, y2, 0, 'sky', 1.02, 0.42);
+  addColorBox(pieces, 1.04, y2, 0, 'green', 0.50, 2);
+
+  addGoldTarget(pieces, 0, y2 + 0.52 + EPS, 0, 0.50, 2, 20);
+  addJar(pieces, 'round', -1.04, y2 + 0.50 + EPS, 0, 'yellow', 0.52, 0.50);
+  addJar(pieces, 'round', 1.04, y2 + 0.50 + EPS, 0, 'pink', 0.52, 0.50);
+
+  const shields = [
+    { x: -0.5, y: 0.72, z: 0.80, w: 0.92, h: 0.74, d: 0.16, axis: 'x', amp: 0.95, speed: 1.50, phase: 0 },
+    { x: 0.5, y: 1.62, z: 0.84, w: 0.92, h: 0.72, d: 0.16, axis: 'x', amp: 0.95, speed: 1.50, phase: Math.PI },
+  ];
+
+  return finalizeLevel(24, 'waterfall', 'super_hard',
+    [{ x: 0, y: 0, z: 0, w: 4.35, d: 1.56, model: 't4' }],
+    pieces, { archetype: 'boss_fortress', shields, balls: 24, progressStep: 3 });
+}
+
+// ==================== DETERMINISTIC 1,000,000-LEVEL 12-ARCHETYPE GENERATOR ====================
 const BIOMES = ['oasis', 'lagoon', 'beach', 'alpine', 'waterfall'];
 const PALETTES = [
   ['purple', 'pink', 'sky', 'yellow'],
@@ -686,7 +1014,8 @@ const J1_SHAPES = ['classic', 'wide', 'round', 'tall'];
 function generateProceduralLevel(lv) {
   const rng = mulberry32((lv * 2654435761) >>> 0);
   const pick = (arr) => arr[Math.floor(rng() * arr.length)];
-  const difficulty = lv % 10 === 0 ? 'super_hard' : lv % 5 === 0 ? 'hard' : 'normal';
+  const isBoss = lv % 10 === 0;
+  const difficulty = isBoss ? 'super_hard' : lv % 5 === 0 ? 'hard' : 'normal';
   const tier = Math.min(5, Math.floor((lv - 1) / 30) + 1);
   const env = BIOMES[(lv + Math.floor(rng() * 2)) % BIOMES.length];
   const pal = PALETTES[lv % PALETTES.length];
@@ -694,101 +1023,246 @@ function generateProceduralLevel(lv) {
   const crateHp = difficulty === 'super_hard' ? 3 : difficulty === 'hard' ? 2 : (rng() > 0.5 ? 2 : 1);
   const cboxHp = difficulty === 'super_hard' ? 2 : 1;
 
-  const archetype = (lv - 17) % 6;
+  // 12 genuinely different architectural archetypes (multi-tier T3/T6 limited to ONLY 1/12 = 8.3%!)
+  const archetype = isBoss ? 11 : ((lv - 25) % 11);
   const pieces = [];
   let tables = [];
+  const shields = [];
+  let archetypeName = 'twin_islands';
 
   if (archetype === 0) {
-    // PILLAR_VAULT: Static side anchor pillars + reinforced crates + timber lintels + inner candy jars!
-    const tblModel = env === 'alpine' ? 't5' : env === 'waterfall' ? 't4' : 't2';
-    tables = [{ x: 0, y: 0, z: 0, w: 4.18, d: 1.56, model: tblModel }];
-    addAnchorPillar(pieces, -1.62, 0, 0, 0.40, 2.0 + tier * 0.1, 0.62);
-    addAnchorPillar(pieces, 1.62, 0, 0, 0.40, 2.0 + tier * 0.1, 0.62);
-    for (let i = 0; i < 4; i++) addWoodBox(pieces, -0.96 + i * 0.64, 0, 0, 0.56, wVar, crateHp + 1);
-    addWoodBeam(pieces, 0, 0.56 + EPS, 0, 2.66, 0.34, 0.52, wVar, crateHp + 1);
-    const y1 = 0.90 + EPS * 2;
-    for (let i = 0; i < 5; i++) addJar(pieces, pick(['classic', 'wide', 'round']), -1.04 + i * 0.52, y1, 0, pick(pal), 0.54, 0.48);
-    if (difficulty !== 'normal' || rng() > 0.35) {
-      addWoodBeam(pieces, 0, y1 + 0.54 + EPS, 0, 2.52, 0.30, 0.52, 'w1', 2);
-      const y2 = y1 + 0.84 + EPS * 2;
-      [-0.58, 0, 0.58].forEach((x, i) => addJar(pieces, 'tall', x, y2, 0, pal[i % pal.length], 1.04, 0.42));
-    }
+    // 0. TWIN_ISLANDS_BRIDGE: 2 separate floating islands + open water chasm + breakable skybridge + TNT!
+    archetypeName = 'twin_islands';
+    const theme = env === 'alpine' ? 'crystal' : 'marble';
+    tables = [
+      { x: -1.42, y: 0, z: 0, w: 1.54, d: 1.46, model: 'island', theme },
+      { x: 1.42, y: 0, z: 0, w: 1.54, d: 1.46, model: 'island', theme },
+    ];
+    [-1.62, 1.62].forEach((sx, si) => {
+      addWoodBox(pieces, sx, 0, 0, 0.52, wVar, crateHp + 1);
+      addJar(pieces, pick(['wide', 'round']), sx, 0.52 + EPS, 0, pal[si % pal.length], 0.54, 0.58);
+      addJar(pieces, 'tall', sx, 1.06 + EPS * 2, 0, pal[(si + 2) % pal.length], 0.98, 0.42);
+    });
+    addWoodBeam(pieces, 0, 0, 0, 1.98, 0.28, 0.52, wVar, crateHp + 1);
+    const yB = 0.28 + EPS;
+    addJar(pieces, 'classic', -0.64, yB, 0, pal[0], 0.54, 0.46);
+    addTntBarrel(pieces, 0, yB, 0, 0.50, 0.54, 1.48);
+    addJar(pieces, 'classic', 0.64, yB, 0, pal[1], 0.54, 0.46);
+    addGoldTarget(pieces, 0, yB + 0.54 + EPS, 0, 0.50, 2, 15);
   } else if (archetype === 1) {
-    // STEPPED_PYRAMID on T6
-    const centerY = 0.68;
-    tables = [{ x: 0, y: 0, z: 0, w: 4.25, d: 1.6, model: 't6', shelves: [{ x: 0, y: centerY, w: 1.7, d: 1.56, internal: true }] }];
-    [-1.44, 1.44].forEach((sx, si) => {
-      if (difficulty === 'super_hard') addWaveBlock(pieces, sx, 0, 0, 0.54, 2);
-      else addWoodBox(pieces, sx, 0, 0, 0.54, wVar, crateHp + 1);
-      addJar(pieces, pick(['wide', 'round']), sx, 0.54 + EPS, 0, pal[si % pal.length], 0.54, 0.62);
-      addJar(pieces, 'tall', sx, 1.08 + EPS * 2, 0, pal[(si + 1) % pal.length], 0.96, 0.42);
+    // 1. SEESAW_LEVER: Central marble fulcrum + dynamic balanced oak lever + tucked TNT below!
+    archetypeName = 'seesaw_lever';
+    tables = [{ x: 0, y: 0, z: 0, w: 4.25, d: 1.54, model: pick(['t4', 't1', 't2']) }];
+    addFulcrum(pieces, 0, 0, 0, 0.68, 0.56, 0.64, 0.22);
+    addTntBarrel(pieces, -1.20, 0, 0, 0.46, 0.48, 1.65);
+    addTntBarrel(pieces, 1.20, 0, 0, 0.46, 0.48, 1.65);
+    const yB = 0.56 + EPS;
+    addWoodBeam(pieces, 0, yB, 0, 3.16, 0.24, 0.54, 'w3', 3, { isSeesaw: true, mass: 3.3 });
+    const y2 = yB + 0.24 + EPS;
+    [-1.22, 1.22].forEach((sx, si) => {
+      addWoodBox(pieces, sx, y2, 0, 0.48, 'w1', 2);
+      addJar(pieces, 'tall', sx, y2 + 0.48 + EPS, 0, pal[si % pal.length], 0.98, 0.42);
     });
-    addWoodBeam(pieces, 0, centerY, 0, 1.48, 0.32, 0.54, wVar, crateHp + 1);
-    const yc = centerY + 0.32 + EPS;
-    [-0.44, 0, 0.44].forEach((x, i) => addColorBox(pieces, x, yc, 0, pal[i % pal.length], 0.44, cboxHp));
-    addJar(pieces, 'round', -0.28, yc + 0.44 + EPS, 0, pal[2], 0.52, 0.52);
-    addJar(pieces, 'round', 0.28, yc + 0.44 + EPS, 0, pal[3], 0.52, 0.52);
+    addColorBox(pieces, -0.60, y2, 0, pal[2], 0.46, cboxHp);
+    addGoldTarget(pieces, 0, y2, 0, 0.48, 2, 15);
+    addColorBox(pieces, 0.60, y2, 0, pal[3], 0.46, cboxHp);
   } else if (archetype === 2) {
-    // TWIN_TIER_OASIS on T3
-    const upY = 0.95;
-    tables = [{ x: 0, y: 0, z: 0, w: 4.2, d: 1.6, model: 't3', shelves: [{ x: 0, y: upY, w: 2.5, d: 1.08, internal: true }] }];
-    [-1.66, 1.66].forEach((x, idx) => {
-      addJar(pieces, 'wide', x, 0, 0, pal[idx % pal.length], 0.54, 0.62);
-      addJar(pieces, 'tall', x, 0.54 + EPS, 0, pal[(idx + 2) % pal.length], 1.02, 0.42);
+    // 2. THREE_ISLAND_ARCHIPELAGO: 3 separate staggered floating islands at 3 heights!
+    archetypeName = 'three_islands';
+    const yL = rng() > 0.5 ? -0.05 : 0.22;
+    const yC = 0.56;
+    const yR = yL < 0.05 ? 0.22 : -0.05;
+    tables = [
+      { x: -1.62, y: yL, z: 0, w: 1.24, d: 1.42, model: 'island' },
+      { x: 0, y: yC, z: 0, w: 1.48, d: 1.46, model: 'island', theme: env === 'alpine' || env === 'lagoon' ? 'crystal' : 'marble' },
+      { x: 1.62, y: yR, z: 0, w: 1.24, d: 1.42, model: 'island' },
+    ];
+    [[ -1.62, yL, 0 ], [ 1.62, yR, 1 ]].forEach(([sx, sy, idx]) => {
+      addWoodBox(pieces, sx, sy, 0, 0.52, wVar, crateHp + 1);
+      addColorBox(pieces, sx, sy + 0.52 + EPS, 0, pal[idx % pal.length], 0.48, cboxHp);
+      addJar(pieces, 'tall', sx, sy + 1.00 + EPS * 2, 0, pal[(idx + 2) % pal.length], 1.02, 0.42);
     });
-    [-0.44, 0.44].forEach((x, i) => addJar(pieces, 'round', x, 0, 0, pal[i], 0.54, 0.54));
-    for (let i = 0; i < 4; i++) addColorBox(pieces, -0.78 + i * 0.52, upY, 0, pal[i % pal.length], 0.48, cboxHp);
-    addWoodBeam(pieces, 0, upY + 0.48 + EPS, 0, 2.02, 0.30, 0.52, wVar, crateHp + 1);
-    [-0.48, 0.48].forEach((x, i) => addJar(pieces, pick(['classic', 'round']), x, upY + 0.78 + EPS * 2, 0, pal[i], 0.52, 0.50));
+    addTntBarrel(pieces, -0.34, yC, 0, 0.48, 0.52, 2.2);
+    addGoldTarget(pieces, 0.34, yC, 0, 0.50, 2, 15);
+    addWoodBeam(pieces, 0, yC + 0.52 + EPS, 0, 1.28, 0.26, 0.50, 'w1', 2);
+    addJar(pieces, 'round', -0.28, yC + 0.78 + EPS * 2, 0, pal[2], 0.52, 0.50);
+    addJar(pieces, 'round', 0.28, yC + 0.78 + EPS * 2, 0, pal[3], 0.52, 0.50);
   } else if (archetype === 3) {
-    // ARCH_SANCTUARY on T5 or T2
-    const tblModel = env === 'alpine' || env === 'lagoon' ? 't5' : 't2';
-    const upY = 1.24;
-    tables = [{ x: 0, y: 0, z: 0, w: 4.2, d: 1.56, model: tblModel, shelves: [{ x: 0, y: upY, w: 2.2, d: 1.15, theme: tblModel === 't5' ? 'crystal' : 'sand_em' }] }];
-    addJar(pieces, 'tall', -1.52, 0, 0, pal[0], 1.10, 0.46);
-    addJar(pieces, 'tall', 1.52, 0, 0, pal[1], 1.10, 0.46);
-    addWaveBlock(pieces, -0.78, 0, 0, 0.58, 2);
-    addWaveBlock(pieces, 0.78, 0, 0, 0.58, 2);
-    addAnchorPillar(pieces, -0.78, 0.58, 0, 0.36, 0.66, 0.56);
-    addAnchorPillar(pieces, 0.78, 0.58, 0, 0.36, 0.66, 0.56);
-    [-0.56, 0, 0.56].forEach((x, i) => addColorBox(pieces, x, upY, 0, pal[i % pal.length], 0.52, cboxHp));
-    [-0.32, 0.32].forEach((x, i) => addJar(pieces, 'round', x, upY + 0.52 + EPS, 0, pal[(i + 2) % pal.length], 0.56, 0.56));
-  } else if (archetype === 4) {
-    // FORTRESS_MOSAIC (rainbow B1 wall framed by W1/W3 shutters!)
-    tables = [{ x: 0, y: 0, z: 0, w: 4.35, d: 1.55, model: pick(['t1', 't2', 't4']) }];
-    const s = 0.48;
-    const rows = difficulty === 'super_hard' ? 5 : 4;
-    for (let r = 0; r < rows; r++) {
-      for (let c = 0; c < 6; c++) {
-        const x = (c - 2.5) * 0.51;
-        if ((c === 0 || c === 5) && r % 2 === 0) addWoodBox(pieces, x, r * (s + EPS), 0, s, wVar, crateHp + 1);
-        else addColorBox(pieces, x, r * (s + EPS), 0, pal[(r + c) % pal.length], s, r === 0 ? cboxHp + 1 : cboxHp);
-      }
-    }
-    const yTop = rows * (s + EPS);
-    [-1.02, 0, 1.02].forEach((x, i) => addJar(pieces, pick(J1_SHAPES), x, yTop, 0, pal[i % pal.length], 0.56, 0.50));
-  } else {
-    // CASCADE_TOWERS (paired asymmetric tall/wide J1 towers!)
-    tables = [{ x: 0, y: 0, z: 0, w: 4.35, d: 1.55, model: pick(['t1', 't4', 't5']) }];
-    [-1.42, 0, 1.42].forEach((cx, ci) => {
-      const towerH = ci === 1 ? 3 : (difficulty === 'super_hard' ? 3 : 2);
-      let y = 0;
-      addWoodBox(pieces, cx, y, 0, 0.54, ci === 1 ? 'w3' : 'w1', crateHp + 1);
-      y += 0.54 + EPS;
-      for (let r = 0; r < towerH; r++) {
-        const sh = r === 0 ? 'wide' : r === 1 ? 'round' : 'classic';
-        const jh = 0.54;
-        addJar(pieces, sh, cx, y, 0, pal[(ci + r) % pal.length], jh, sh === 'wide' ? 0.68 : 0.52);
-        y += jh + EPS;
-      }
+    // 3. TNT_CHAIN_DOMINO: 3 spaced TNT powder kegs + alternating jar/block columns!
+    archetypeName = 'tnt_domino';
+    tables = [{ x: 0, y: 0, z: 0, w: 4.18, d: 1.54, model: pick(['t1', 't4', 't5']) }];
+    [-1.32, 0, 1.32].forEach((x, i) => {
+      addTntBarrel(pieces, x, 0, 0, 0.50, 0.56, 2.2);
+      addJar(pieces, 'tall', x, 0.56 + EPS, 0, pal[i % pal.length], 1.02, 0.42);
     });
-    if (difficulty !== 'normal') {
-      addWoodBeam(pieces, -0.71, 0, 0, 0.78, 0.36, 0.48, 'w1', 2);
-      addWoodBeam(pieces, 0.71, 0, 0, 0.78, 0.36, 0.48, 'w1', 2);
+    [-0.66, 0.66].forEach((x, i) => {
+      addColorBox(pieces, x, 0, 0, pal[(i + 1) % pal.length], 0.52, cboxHp + 1);
+      if (i === 0) addGoldTarget(pieces, x, 0.52 + EPS, 0, 0.50, 2, 15);
+      else addWoodBox(pieces, x, 0.52 + EPS, 0, 0.50, wVar, crateHp + 1);
+      addJar(pieces, 'round', x, 1.02 + EPS * 2, 0, pal[(i + 2) % pal.length], 0.54, 0.52);
+    });
+  } else if (archetype === 4) {
+    // 4. MOVING_LAGOON_RAFT: Oscillating wooden pontoon raft gliding smoothly with a stacked tower!
+    archetypeName = 'moving_raft';
+    const isVert = rng() > 0.65;
+    const y0 = isVert ? 0.24 : 0.06;
+    tables = [{
+      x: 0, y: y0, z: 0, w: 2.40, d: 1.48, model: 'raft',
+      move: isVert
+        ? { axis: 'y', amp: 0.36, speed: 1.30, phase: rng() * Math.PI }
+        : { axis: 'x', amp: 0.88, speed: 1.15 + tier * 0.05, phase: rng() * Math.PI },
+    }];
+    addWoodBox(pieces, -0.68, y0, 0, 0.52, wVar, crateHp + 1);
+    addTntBarrel(pieces, 0, y0, 0, 0.50, 0.52, 2.2);
+    addWoodBox(pieces, 0.68, y0, 0, 0.52, wVar, crateHp + 1);
+    const y1 = y0 + 0.52 + EPS;
+    addWoodBeam(pieces, 0, y1, 0, 2.02, 0.28, 0.50, 'w1', 2);
+    const y2 = y1 + 0.28 + EPS;
+    addJar(pieces, 'tall', -0.62, y2, 0, pal[0], 1.02, 0.42);
+    addGoldTarget(pieces, 0, y2, 0, 0.52, 2, 15);
+    addJar(pieces, 'tall', 0.62, y2, 0, pal[1], 1.02, 0.42);
+    addJar(pieces, 'round', 0, y2 + 0.52 + EPS, 0, pal[2], 0.52, 0.52);
+  } else if (archetype === 5) {
+    // 5. SHIELD_TREASURE_VAULT: Flat temple court guarded by a sliding bronze-gold shield!
+    archetypeName = 'shield_vault';
+    tables = [{ x: 0, y: 0, z: 0, w: 4.25, d: 1.56, model: pick(['t2', 't4', 't5']) }];
+    addAnchorPillar(pieces, -1.72, 0, 0, 0.40, 2.10, 0.60);
+    addAnchorPillar(pieces, 1.72, 0, 0, 0.40, 2.10, 0.60);
+    addColorBox(pieces, -1.14, 0, 0, pal[0], 0.52, cboxHp + 1);
+    addTntBarrel(pieces, -0.56, 0, 0, 0.48, 0.54, 2.2);
+    addGoldTarget(pieces, 0, 0, 0, 0.52, 2, 15);
+    addTntBarrel(pieces, 0.56, 0, 0, 0.48, 0.54, 2.2);
+    addColorBox(pieces, 1.14, 0, 0, pal[1], 0.52, cboxHp + 1);
+    const y1 = 0.54 + EPS;
+    addWoodBeam(pieces, 0, y1, 0, 2.86, 0.30, 0.52, wVar, crateHp + 1);
+    const y2 = y1 + 0.30 + EPS;
+    [-1.02, -0.34, 0.34, 1.02].forEach((x, i) => {
+      addJar(pieces, i % 2 === 0 ? 'tall' : 'round', x, y2, 0, pal[i % pal.length], i % 2 === 0 ? 1.00 : 0.54, i % 2 === 0 ? 0.42 : 0.52);
+    });
+    shields.push({ x: 0, y: 0.96, z: 0.80, w: 1.08, h: 0.86, d: 0.16, axis: 'x', amp: 1.15, speed: 1.45 + tier * 0.06, phase: rng() * Math.PI });
+  } else if (archetype === 6) {
+    // 6. SUSPENDED_SKYBRIDGE: High timber bridge over an open courtyard with TNT underneath!
+    archetypeName = 'skybridge';
+    tables = [{ x: 0, y: 0, z: 0, w: 4.25, d: 1.56, model: pick(['t5', 't2', 't1']) }];
+    addAnchorPillar(pieces, -1.48, 0, 0, 0.44, 1.12, 0.60);
+    addAnchorPillar(pieces, 1.48, 0, 0, 0.44, 1.12, 0.60);
+    addJar(pieces, 'round', -0.68, 0, 0, pal[0], 0.56, 0.54);
+    addTntBarrel(pieces, 0, 0, 0, 0.50, 0.56, 2.25);
+    addJar(pieces, 'round', 0.68, 0, 0, pal[1], 0.56, 0.54);
+    const yBr = 1.12 + EPS;
+    addWoodBeam(pieces, 0, yBr, 0, 3.38, 0.28, 0.54, 'w3', 3);
+    const y2 = yBr + 0.28 + EPS;
+    [-1.06, -0.53, 0, 0.53, 1.06].forEach((x, i) => {
+      if (i === 2) addGoldTarget(pieces, x, y2, 0, 0.50, 2, 15);
+      else addColorBox(pieces, x, y2, 0, pal[i % pal.length], 0.48, cboxHp);
+    });
+    const y3 = y2 + 0.50 + EPS;
+    [-0.53, 0.53].forEach((x, i) => addJar(pieces, 'tall', x, y3, 0, pal[(i + 2) % pal.length], 0.94, 0.42));
+  } else if (archetype === 7) {
+    // 7. ASYMMETRIC_STAIRCASE: Single flat deck with rising 5-step architectural skyline!
+    archetypeName = 'staircase';
+    const flip = rng() > 0.5 ? -1 : 1;
+    tables = [{ x: 0, y: 0, z: 0, w: 4.18, d: 1.54, model: pick(['t1', 't4', 't5']) }];
+    const s = 0.50;
+    for (let c = 0; c < 5; c++) {
+      const x = flip * (c - 2) * 0.62;
+      const rows = c + 1;
+      for (let r = 0; r < rows; r++) {
+        const yBot = r * (s + EPS);
+        if (c === 3 && r === 0) addTntBarrel(pieces, x, yBot, 0, 0.48, s, 2.2);
+        else if (c === 4 && r === 4) addGoldTarget(pieces, x, yBot, 0, s, 2, 15);
+        else if (r === 0 && c >= 2) addWoodBox(pieces, x, yBot, 0, s, wVar, crateHp + 1);
+        else if (r === rows - 1) addJar(pieces, pick(['round', 'classic']), x, yBot, 0, pal[c % pal.length], s, 0.48);
+        else addColorBox(pieces, x, yBot, 0, pal[(c + r) % pal.length], s, cboxHp);
+      }
     }
+  } else if (archetype === 8) {
+    // 8. HOURGLASS_WAIST: Wide sturdy base -> narrow fragile TNT/glass waist -> wide upper crown!
+    archetypeName = 'hourglass';
+    tables = [{ x: 0, y: 0, z: 0, w: 4.10, d: 1.54, model: pick(['t4', 't1', 't2']) }];
+    [-1.02, -0.34, 0.34, 1.02].forEach((x, i) => addWoodBox(pieces, x, 0, 0, 0.52, i === 0 || i === 3 ? 'w3' : 'w1', crateHp + 1));
+    addWoodBeam(pieces, 0, 0.52 + EPS, 0, 2.68, 0.26, 0.52, 'w1', 2);
+    const yW = 0.78 + EPS * 2;
+    addTntBarrel(pieces, -0.34, yW, 0, 0.48, 0.58, 2.25);
+    addJar(pieces, 'classic', 0.34, yW, 0, pal[0], 0.58, 0.48);
+    const yUp = yW + 0.58 + EPS;
+    addWoodBeam(pieces, 0, yUp, 0, 2.94, 0.26, 0.52, wVar, crateHp + 1);
+    const yCr = yUp + 0.26 + EPS;
+    [-1.10, -0.55, 0, 0.55, 1.10].forEach((x, i) => {
+      if (i === 2) addGoldTarget(pieces, x, yCr, 0, 0.52, 2, 15);
+      else addJar(pieces, pick(['wide', 'round']), x, yCr, 0, pal[i % pal.length], 0.54, 0.50);
+    });
+  } else if (archetype === 9) {
+    // 9. TWIN_COLONNADE: Towering flanking stone-and-jar temples + central courtyard!
+    archetypeName = 'twin_colonnade';
+    tables = [{ x: 0, y: 0, z: 0, w: 4.35, d: 1.56, model: pick(['t2', 't1', 't5']) }];
+    [-1.66, 1.66].forEach((sx, si) => {
+      addWaveBlock(pieces, sx, 0, 0, 0.56, 2);
+      addJar(pieces, 'tall', sx, 0.56 + EPS, 0, pal[si % pal.length], 1.04, 0.44);
+      addColorBox(pieces, sx, 1.60 + EPS * 2, 0, pal[(si + 2) % pal.length], 0.50, cboxHp + 1);
+      addJar(pieces, 'round', sx, 2.10 + EPS * 3, 0, pal[(si + 1) % pal.length], 0.54, 0.52);
+    });
+    addFulcrum(pieces, 0, 0, 0, 0.60, 0.52, 0.60, 0.34);
+    const yB = 0.52 + EPS;
+    addWoodBeam(pieces, 0, yB, 0, 2.14, 0.24, 0.52, 'w1', 2, { isSeesaw: true, mass: 2.5 });
+    const y2 = yB + 0.24 + EPS;
+    addTntBarrel(pieces, -0.74, y2, 0, 0.48, 0.54, 2.15);
+    addGoldTarget(pieces, 0, y2, 0, 0.50, 2, 15);
+    addTntBarrel(pieces, 0.74, y2, 0, 0.48, 0.54, 2.15);
+  } else if (archetype === 10) {
+    // 10. CLASSIC_MULTI_TIER (ONLY 1/12 = 8.3% of procedural levels, alternating T3 Oasis & T6 Pyramid!)
+    archetypeName = 'classic_tier';
+    if (lv % 2 === 0) {
+      const upY = 0.95;
+      tables = [{ x: 0, y: 0, z: 0, w: 4.2, d: 1.6, model: 't3', shelves: [{ x: 0, y: upY, w: 2.5, d: 1.08, internal: true }] }];
+      [-1.66, 1.66].forEach((x, idx) => {
+        addJar(pieces, 'wide', x, 0, 0, pal[idx % pal.length], 0.54, 0.62);
+        addJar(pieces, 'tall', x, 0.54 + EPS, 0, pal[(idx + 2) % pal.length], 1.02, 0.42);
+      });
+      addTntBarrel(pieces, 0, 0, 0, 0.50, 0.54, 2.2);
+      for (let i = 0; i < 4; i++) addColorBox(pieces, -0.78 + i * 0.52, upY, 0, pal[i % pal.length], 0.48, cboxHp);
+      addWoodBeam(pieces, 0, upY + 0.48 + EPS, 0, 2.02, 0.28, 0.52, wVar, crateHp + 1);
+      addGoldTarget(pieces, 0, upY + 0.76 + EPS * 2, 0, 0.50, 2, 15);
+    } else {
+      const centerY = 0.68;
+      tables = [{ x: 0, y: 0, z: 0, w: 4.25, d: 1.6, model: 't6', shelves: [{ x: 0, y: centerY, w: 1.7, d: 1.56, internal: true }] }];
+      [-1.44, 1.44].forEach((sx, si) => {
+        addWoodBox(pieces, sx, 0, 0, 0.54, wVar, crateHp + 1);
+        addJar(pieces, pick(J1_SHAPES.slice(0, 3)), sx, 0.54 + EPS, 0, pal[si % pal.length], 0.54, 0.60);
+        addJar(pieces, 'tall', sx, 1.08 + EPS * 2, 0, pal[(si + 1) % pal.length], 0.96, 0.42);
+      });
+      addTntBarrel(pieces, -0.36, centerY, 0, 0.48, 0.54, 2.2);
+      addGoldTarget(pieces, 0.36, centerY, 0, 0.50, 2, 15);
+      addWoodBeam(pieces, 0, centerY + 0.54 + EPS, 0, 1.48, 0.28, 0.52, 'w1', 2);
+      addJar(pieces, 'round', 0, centerY + 0.82 + EPS * 2, 0, pal[2], 0.54, 0.52);
+    }
+  } else {
+    // 11. GRAND_BOSS_FORTRESS (Every 10th milestone! Dual patrolling shields + 3 TNT cores + 2 Golden Relics!)
+    archetypeName = 'boss_fortress';
+    tables = [{ x: 0, y: 0, z: 0, w: 4.35, d: 1.56, model: pick(['t4', 't2', 't5']) }];
+    addAnchorPillar(pieces, -1.78, 0, 0, 0.38, 2.28, 0.60);
+    addAnchorPillar(pieces, 1.78, 0, 0, 0.38, 2.28, 0.60);
+    addWaveBlock(pieces, -1.24, 0, 0, 0.54, 3);
+    addTntBarrel(pieces, -0.62, 0, 0, 0.50, 0.54, 2.25);
+    addGoldTarget(pieces, 0, 0, 0, 0.54, 2, 20);
+    addTntBarrel(pieces, 0.62, 0, 0, 0.50, 0.54, 2.25);
+    addWaveBlock(pieces, 1.24, 0, 0, 0.54, 3);
+    const y1 = 0.54 + EPS;
+    addWoodBeam(pieces, 0, y1, 0, 3.04, 0.28, 0.52, 'w3', 3);
+    const y2 = y1 + 0.28 + EPS;
+    addColorBox(pieces, -1.04, y2, 0, pal[0], 0.50, 2);
+    addJar(pieces, 'tall', -0.48, y2, 0, pal[1], 1.02, 0.42);
+    addTntBarrel(pieces, 0, y2, 0, 0.48, 0.52, 2.25);
+    addJar(pieces, 'tall', 0.48, y2, 0, pal[2], 1.02, 0.42);
+    addColorBox(pieces, 1.04, y2, 0, pal[3], 0.50, 2);
+    addGoldTarget(pieces, 0, y2 + 0.52 + EPS, 0, 0.50, 2, 20);
+    shields.push(
+      { x: -0.4, y: 0.76, z: 0.80, w: 0.92, h: 0.72, d: 0.16, axis: 'x', amp: 0.96, speed: 1.52, phase: 0 },
+      { x: 0.4, y: 1.62, z: 0.84, w: 0.92, h: 0.70, d: 0.16, axis: 'x', amp: 0.96, speed: 1.52, phase: Math.PI }
+    );
   }
 
-  return finalizeLevel(lv, env, difficulty, tables, pieces);
+  return finalizeLevel(lv, env, difficulty, tables, pieces, { archetype: archetypeName, shields });
 }
 
 export function getArcadeLevel(num) {
@@ -810,6 +1284,14 @@ export function getArcadeLevel(num) {
     case 14: return buildLevel14();
     case 15: return buildLevel15();
     case 16: return buildLevel16();
+    case 17: return buildLevel17();
+    case 18: return buildLevel18();
+    case 19: return buildLevel19();
+    case 20: return buildLevel20();
+    case 21: return buildLevel21();
+    case 22: return buildLevel22();
+    case 23: return buildLevel23();
+    case 24: return buildLevel24();
     default: return generateProceduralLevel(lv);
   }
 }
