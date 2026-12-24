@@ -21,9 +21,14 @@ import {
   ARCADE_BALL_SPEED,
   ARCADE_BALL_MASS,
   ARCADE_BASE_BALL_RADIUS,
+  ArcadeTargetRegistry,
+  classifyArcadePieceRole,
   solveArcadeVelocity,
   simulateDiscreteTrajectory,
   resolveArcadeBallLoadout,
+  sweepSphereColliders,
+  segmentIntersectsObb,
+  resolveSweptCollisionImpulse,
 } from './ArcadePhysics.js';
 
 const GRAVITY = ARCADE_GRAVITY;
@@ -422,25 +427,32 @@ export class ArcadeEngine {
     this.matCan = new CANNON.Material('can');
     this.matBlock = new CANNON.Material('block');
 
-    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matDefault, this.matGlass, { friction: 0.50, restitution: 0.02 }));
-    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matGlass, this.matGlass, { friction: 0.48, restitution: 0.02 }));
-    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matBall, this.matGlass, { friction: 0.22, restitution: 0.03 }));
-    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matDefault, this.matWood, { friction: 0.68, restitution: 0.06 }));
-    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matWood, this.matWood, { friction: 0.70, restitution: 0.06 }));
-    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matBall, this.matWood, { friction: 0.34, restitution: 0.16 }));
-    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matDefault, this.matCan, { friction: 0.52, restitution: 0.12 }));
-    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matCan, this.matCan, { friction: 0.54, restitution: 0.12 }));
-    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matBall, this.matCan, { friction: 0.25, restitution: 0.24 }));
-    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matDefault, this.matBlock, { friction: 0.60, restitution: 0.10 }));
-    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matBlock, this.matBlock, { friction: 0.62, restitution: 0.08 }));
-    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matBall, this.matBlock, { friction: 0.30, restitution: 0.20 }));
-    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matWood, this.matBlock, { friction: 0.64, restitution: 0.08 }));
-    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matBall, this.matDefault, { friction: 0.35, restitution: 0.36 }));
-    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matRicochetBall, this.matWood, { friction: 0.16, restitution: 0.76 }));
-    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matRicochetBall, this.matBlock, { friction: 0.16, restitution: 0.78 }));
-    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matRicochetBall, this.matDefault, { friction: 0.18, restitution: 0.74 }));
-    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matRicochetBall, this.matCan, { friction: 0.14, restitution: 0.74 }));
-    this.world.addContactMaterial(new CANNON.ContactMaterial(this.matRicochetBall, this.matGlass, { friction: 0.14, restitution: 0.45 }));
+    this.contactMatProps = new Map();
+    const addPairMat = (matA, matB, props) => {
+      this.world.addContactMaterial(new CANNON.ContactMaterial(matA, matB, props));
+      this.contactMatProps.set(`${matA.name}|${matB.name}`, props);
+      this.contactMatProps.set(`${matB.name}|${matA.name}`, props);
+    };
+
+    addPairMat(this.matDefault, this.matGlass, { friction: 0.50, restitution: 0.02 });
+    addPairMat(this.matGlass, this.matGlass, { friction: 0.48, restitution: 0.02 });
+    addPairMat(this.matBall, this.matGlass, { friction: 0.22, restitution: 0.03 });
+    addPairMat(this.matDefault, this.matWood, { friction: 0.68, restitution: 0.06 });
+    addPairMat(this.matWood, this.matWood, { friction: 0.70, restitution: 0.06 });
+    addPairMat(this.matBall, this.matWood, { friction: 0.34, restitution: 0.16 });
+    addPairMat(this.matDefault, this.matCan, { friction: 0.52, restitution: 0.12 });
+    addPairMat(this.matCan, this.matCan, { friction: 0.54, restitution: 0.12 });
+    addPairMat(this.matBall, this.matCan, { friction: 0.25, restitution: 0.24 });
+    addPairMat(this.matDefault, this.matBlock, { friction: 0.60, restitution: 0.10 });
+    addPairMat(this.matBlock, this.matBlock, { friction: 0.62, restitution: 0.08 });
+    addPairMat(this.matBall, this.matBlock, { friction: 0.30, restitution: 0.20 });
+    addPairMat(this.matWood, this.matBlock, { friction: 0.64, restitution: 0.08 });
+    addPairMat(this.matBall, this.matDefault, { friction: 0.35, restitution: 0.36 });
+    addPairMat(this.matRicochetBall, this.matWood, { friction: 0.16, restitution: 0.76 });
+    addPairMat(this.matRicochetBall, this.matBlock, { friction: 0.16, restitution: 0.78 });
+    addPairMat(this.matRicochetBall, this.matDefault, { friction: 0.18, restitution: 0.74 });
+    addPairMat(this.matRicochetBall, this.matCan, { friction: 0.14, restitution: 0.74 });
+    addPairMat(this.matRicochetBall, this.matGlass, { friction: 0.14, restitution: 0.45 });
 
     this.groundBody = new CANNON.Body({
       mass: 0,
@@ -570,6 +582,12 @@ export class ArcadeEngine {
     this._pointerDown = false;
     this._lastAimClient = null;
     this._lastTrajInfo = null;
+    this.targetRegistry = null;
+    this._physicsStepSeq = 0;
+    this._stepImpactDedup = new Set();
+    this._projectileSeq = 0;
+    this._runToken = '';
+    this._staticColliderSeq = 0;
 
     this._bindEvents();
     this.handleResize();
@@ -936,6 +954,54 @@ export class ArcadeEngine {
     return g;
   }
 
+  _addStaticBoxCollider({ cx, cy, cz = 0, w, h, d, kind = 'table', isMoving = false, id = null, addSupportBox = false, yTopOverride = null, material = null }) {
+    const colId = id || `obs_${kind}_${++this._staticColliderSeq}`;
+    const physMat = material || this.matDefault;
+    const body = new CANNON.Body({
+      mass: 0,
+      type: isMoving ? CANNON.Body.KINEMATIC : CANNON.Body.STATIC,
+      material: physMat,
+      shape: new CANNON.Box(new CANNON.Vec3(w / 2, h / 2, d / 2)),
+      position: new CANNON.Vec3(cx, cy, cz),
+    });
+    body.userData = { type: kind, id: colId };
+    this.world.addBody(body);
+    this.staticBodies.push(body);
+    const yTop = yTopOverride !== null ? yTopOverride : cy + h / 2;
+    let staticBoxEntry = null;
+    if (addSupportBox) {
+      staticBoxEntry = { x: cx, yTop, z: cz, w, d };
+      this.staticBoxes.push(staticBoxEntry);
+    }
+    const colliderEntry = {
+      id: colId,
+      cx,
+      cy,
+      cz,
+      prevCx: cx,
+      prevCy: cy,
+      prevCz: cz,
+      hx: w / 2,
+      hy: h / 2,
+      hz: d / 2,
+      vx: 0,
+      vy: 0,
+      vz: 0,
+      qx: 0,
+      qy: 0,
+      qz: 0,
+      qw: 1,
+      kind,
+      material: physMat,
+      body,
+    };
+    this.staticColliders.push(colliderEntry);
+    if (this.targetRegistry) {
+      this.targetRegistry.register({ id: colId, kind: 'table', isStatic: true });
+    }
+    return { body, staticBoxEntry, colliderEntry };
+  }
+
   _buildTableAndShelves(t) {
     const g = new THREE.Group();
     const isCustomPedestal = t.model === 'island' || t.model === 'raft';
@@ -957,38 +1023,89 @@ export class ArcadeEngine {
     // Primary table physics collider (KINEMATIC if `t.move` is set, STATIC otherwise; exact top surface at t.y)
     const deckH = 0.22;
     const isMoving = Boolean(t.move && t.move.amp);
-    const tb = new CANNON.Body({
-      mass: 0,
-      type: isMoving ? CANNON.Body.KINEMATIC : CANNON.Body.STATIC,
-      material: this.matDefault,
-      shape: new CANNON.Box(new CANNON.Vec3(t.w / 2, deckH / 2, t.d / 2)),
-      position: new CANNON.Vec3(t.x, t.y - deckH / 2, t.z),
-    });
-    this.world.addBody(tb);
-    this.staticBodies.push(tb);
-    const staticBoxEntry = { x: t.x, yTop: t.y, z: t.z || 0, w: t.w, d: t.d };
-    this.staticBoxes.push(staticBoxEntry);
-    const colliderEntry = {
+    const cz = t.z || 0;
+    const deck = this._addStaticBoxCollider({
       cx: t.x,
       cy: t.y - deckH / 2,
-      cz: t.z || 0,
-      hx: t.w / 2,
-      hy: deckH / 2,
-      hz: t.d / 2,
+      cz,
+      w: t.w,
+      h: deckH,
+      d: t.d,
       kind: 'table',
-    };
-    this.staticColliders.push(colliderEntry);
+      isMoving,
+      addSupportBox: true,
+      yTopOverride: t.y,
+    });
+    const extraParts = [];
+
+    // Add matching solid colliders for every visible table pedestal, twin column & pontoon hull!
+    const deckBot = t.y - deckH;
+    const pedH = Math.max(0.35, deckBot - GROUND_Y);
+    const pedCy = GROUND_Y + pedH * 0.5;
+    if (t.model === 'island') {
+      const basePart = this._addStaticBoxCollider({
+        cx: t.x,
+        cy: t.y - 0.66,
+        cz,
+        w: t.w * 0.86,
+        h: 0.90,
+        d: t.d * 0.80,
+        kind: 'pillar',
+        isMoving,
+      });
+      extraParts.push({ ...basePart, offX: 0, offY: -0.66, offZ: 0 });
+    } else if (t.model === 'raft') {
+      const hullPart = this._addStaticBoxCollider({
+        cx: t.x,
+        cy: t.y - 0.34,
+        cz,
+        w: t.w * 0.92,
+        h: 0.32,
+        d: t.d * 0.88,
+        kind: 'pillar',
+        isMoving,
+      });
+      extraParts.push({ ...hullPart, offX: 0, offY: -0.34, offZ: 0 });
+    } else if (t.model === 't2') {
+      const legOffX = t.w * 0.30;
+      [-legOffX, legOffX].forEach((ox) => {
+        const part = this._addStaticBoxCollider({
+          cx: t.x + ox,
+          cy: pedCy,
+          cz,
+          w: Math.min(0.76, t.w * 0.18),
+          h: pedH,
+          d: Math.min(0.84, t.d * 0.54),
+          kind: 'pillar',
+          isMoving,
+        });
+        extraParts.push({ ...part, offX: ox, offY: pedCy - t.y, offZ: 0 });
+      });
+    } else {
+      const colPart = this._addStaticBoxCollider({
+        cx: t.x,
+        cy: pedCy,
+        cz,
+        w: Math.min(1.22, t.w * 0.30),
+        h: pedH,
+        d: Math.min(0.96, t.d * 0.62),
+        kind: 'pillar',
+        isMoving,
+      });
+      extraParts.push({ ...colPart, offX: 0, offY: pedCy - t.y, offZ: 0 });
+    }
 
     if (isMoving) {
       this.movingTables.push({
         group: g,
-        body: tb,
-        staticBox: staticBoxEntry,
-        collider: colliderEntry,
+        body: deck.body,
+        staticBox: deck.staticBoxEntry,
+        collider: deck.colliderEntry,
+        extraParts,
         cfg: t,
         baseX: t.x,
         baseY: t.y,
-        baseZ: t.z || 0,
+        baseZ: cz,
         curX: t.x,
         curY: t.y,
         deckH,
@@ -998,26 +1115,46 @@ export class ArcadeEngine {
     // Multi-tier FIXED elevated shelves (internal=true means GLB already renders it visually!)
     (t.shelves || []).forEach((s) => {
       const sh = 0.14;
-      const sb = new CANNON.Body({
-        mass: 0,
-        material: this.matDefault,
-        shape: new CANNON.Box(new CANNON.Vec3(s.w / 2, sh / 2, s.d / 2)),
-        position: new CANNON.Vec3(s.x, s.y - sh / 2, s.z || 0),
-      });
-      this.world.addBody(sb);
-      this.staticBodies.push(sb);
-      this.staticBoxes.push({ x: s.x, yTop: s.y, z: s.z || 0, w: s.w, d: s.d });
-      this.staticColliders.push({
+      const sz = s.z || 0;
+      this._addStaticBoxCollider({
         cx: s.x,
         cy: s.y - sh / 2,
-        cz: s.z || 0,
-        hx: s.w / 2,
-        hy: sh / 2,
-        hz: s.d / 2,
+        cz: sz,
+        w: s.w,
+        h: sh,
+        d: s.d,
         kind: 'table',
+        addSupportBox: true,
+        yTopOverride: s.y,
       });
 
-      if (!s.internal) {
+      if (s.internal) {
+        // Match visible GLB supports inside T3 (twin columns) and T6 (central stepped podium)
+        const riseH = Math.max(0.18, s.y - sh - t.y);
+        if (t.model === 't6') {
+          this._addStaticBoxCollider({
+            cx: s.x,
+            cy: t.y + riseH * 0.5,
+            cz: sz,
+            w: Math.min(1.62, s.w * 0.94),
+            h: riseH,
+            d: Math.min(1.48, s.d * 0.95),
+            kind: 'pillar',
+          });
+        } else if (t.model === 't3') {
+          [-s.w * 0.42, s.w * 0.42].forEach((ox) => {
+            this._addStaticBoxCollider({
+              cx: s.x + ox,
+              cy: t.y + riseH * 0.5,
+              cz: sz - s.d * 0.24,
+              w: 0.26,
+              h: riseH,
+              d: 0.30,
+              kind: 'pillar',
+            });
+          });
+        }
+      } else {
         const sg = new THREE.Group();
         const isCrystal = s.theme === 'crystal';
         const topMat = isCrystal
@@ -1029,29 +1166,39 @@ export class ArcadeEngine {
         const goldMat = this._getMat('tbl_gold', () => new THREE.MeshStandardMaterial({ color: 0xf2c144, metalness: 0.86, roughness: 0.22, envMapIntensity: 1.05 }));
 
         const slab = new THREE.Mesh(new THREE.BoxGeometry(s.w, sh, s.d), topMat);
-        slab.position.set(s.x, s.y - sh / 2, s.z || 0);
+        slab.position.set(s.x, s.y - sh / 2, sz);
         slab.castShadow = true;
         slab.receiveShadow = true;
         sg.add(slab);
 
         const trim = new THREE.Mesh(new THREE.BoxGeometry(s.w + 0.10, sh * 0.72, s.d + 0.08), rimMat);
-        trim.position.set(s.x, s.y - sh * 0.68, s.z || 0);
+        trim.position.set(s.x, s.y - sh * 0.68, sz);
         sg.add(trim);
 
         const goldLip = new THREE.Mesh(new THREE.BoxGeometry(s.w + 0.14, 0.045, s.d + 0.12), goldMat);
-        goldLip.position.set(s.x, s.y - 0.035, s.z || 0);
+        goldLip.position.set(s.x, s.y - 0.035, sz);
         sg.add(goldLip);
 
-        // Sturdy decorative back-side support legs down to y = 0 so elevated shelf NEVER looks suspended mid-air!
+        // Sturdy physical + visual back-side support legs down to y = t.y (prevents tunneling through shelf legs!)
         const legH = Math.max(0.1, s.y - sh - t.y);
         const legMat = isCrystal ? rimMat : this._getMat('tbl_sand', () => new THREE.MeshStandardMaterial({ map: this.texSand, bumpMap: this.texSandBump, bumpScale: 0.028, roughness: 0.52, metalness: 0.02 }));
         [-1, 1].forEach((side) => {
           const lx = s.x + side * (s.w * 0.5 - 0.22);
+          const lz = sz - s.d * 0.34;
           const leg = new THREE.Mesh(new THREE.BoxGeometry(0.22, legH, 0.22), legMat);
-          leg.position.set(lx, t.y + legH / 2, (s.z || 0) - s.d * 0.34);
+          leg.position.set(lx, t.y + legH / 2, lz);
           leg.castShadow = true;
           leg.receiveShadow = true;
           sg.add(leg);
+          this._addStaticBoxCollider({
+            cx: lx,
+            cy: t.y + legH / 2,
+            cz: lz,
+            w: 0.22,
+            h: legH,
+            d: 0.22,
+            kind: 'pillar',
+          });
         });
         g.add(sg);
         this.staticPickMeshes.push(sg);
@@ -1118,39 +1265,30 @@ export class ArcadeEngine {
     gem.position.z = s.d * 0.5 + 0.03;
     g.add(gem);
 
-    g.position.set(s.x, s.y, s.z || 0.78);
+    const sz = s.z || 0.78;
+    g.position.set(s.x, s.y, sz);
     this.stageGroup.add(g);
     this.staticPickMeshes.push(g);
 
-    const sb = new CANNON.Body({
-      mass: 0,
-      type: CANNON.Body.KINEMATIC,
-      material: this.matDefault,
-      shape: new CANNON.Box(new CANNON.Vec3(s.w / 2, s.h / 2, s.d / 2)),
-      position: new CANNON.Vec3(s.x, s.y, s.z || 0.78),
-    });
-    sb.userData = { type: 'shield' };
-    this.world.addBody(sb);
-    this.staticBodies.push(sb);
-
-    const colliderEntry = {
+    const shPart = this._addStaticBoxCollider({
+      id: s.id || `shield_${++this._staticColliderSeq}`,
       cx: s.x,
       cy: s.y,
-      cz: s.z || 0.78,
-      hx: s.w / 2,
-      hy: s.h / 2,
-      hz: s.d / 2,
+      cz: sz,
+      w: s.w,
+      h: s.h,
+      d: s.d,
       kind: 'shield',
-    };
-    this.staticColliders.push(colliderEntry);
+      isMoving: true,
+    });
     this.movingShields.push({
       mesh: g,
-      body: sb,
-      collider: colliderEntry,
+      body: shPart.body,
+      collider: shPart.colliderEntry,
       cfg: s,
       baseX: s.x,
       baseY: s.y,
-      baseZ: s.z || 0.78,
+      baseZ: sz,
     });
   }
 
@@ -1192,6 +1330,10 @@ export class ArcadeEngine {
     this.shockwaves.forEach((sw) => this.scene.remove(sw.mesh));
     this.shockwaves = [];
     this._chainBlasts = [];
+    this.targetRegistry = null;
+    this._staticColliderSeq = 0;
+    this._physicsStepSeq = 0;
+    this._stepImpactDedup.clear();
     this.outcome = null;
     this.fireCooldown = 0;
     this.lastShotTime = -1;
@@ -1215,6 +1357,8 @@ export class ArcadeEngine {
     this._hideTrajectoryPreview();
     const cfg = getArcadeLevel(levelNum);
     this.levelCfg = cfg;
+    this._runToken = `run_${cfg.id}_${Date.now()}_${Math.floor(Math.random() * 9999)}`;
+    this.targetRegistry = new ArcadeTargetRegistry(cfg.id, this._runToken);
     const bonusBalls = this.loadout?.bonusBalls || 0;
     this.ballsLeft = cfg.balls + bonusBalls;
     this.totalBalls = this.ballsLeft;
@@ -1235,33 +1379,53 @@ export class ArcadeEngine {
       sMat.color.setHex(0x526b8c);
     }
 
-    // 1. Build STATIC & KINEMATIC tables, floating islands, rafts & elevated shelves
+    // 1. Build STATIC & KINEMATIC tables, pedestals, floating islands, rafts, shelves & shelf legs
     cfg.tables.forEach((t) => this.stageGroup.add(this._buildTableAndShelves(t)));
     this._buildRippleRings(cfg.tables);
 
-    // 2. Build STATIC anchor pillars & seesaw fulcrums
-    (cfg.anchors || []).forEach((a) => {
+    // 2. Build STATIC anchor pillars & multi-tier seesaw fulcrums (every visual tier solid!)
+    (cfg.anchors || []).forEach((a, ai) => {
       if (a.kind === 'fulcrum') {
         const fm = this._buildFulcrumMesh(a);
         this.stageGroup.add(fm);
         this.staticPickMeshes.push(fm);
-        const topW = a.topW || 0.36;
-        const fb = new CANNON.Body({
-          mass: 0,
-          material: this.matDefault,
-          shape: new CANNON.Box(new CANNON.Vec3(topW / 2, a.h / 2, (a.d || 0.64) / 2)),
-          position: new CANNON.Vec3(a.x, a.y, a.z || 0),
-        });
-        this.world.addBody(fb);
-        this.staticBodies.push(fb);
-        this.staticBoxes.push({ x: a.x, yTop: a.y + a.h / 2, z: a.z || 0, w: topW, d: a.d || 0.64 });
-        this.staticColliders.push({
+        const baseW = a.w || 0.68;
+        const topW = a.topW || 0.22;
+        const h = a.h || 0.56;
+        const d = a.d || 0.64;
+        const az = a.z || 0;
+        // Top pivot pad keeps exact narrow seesaw tipping geometry while supporting beams cleanly
+        this._addStaticBoxCollider({
+          id: `${a.id || `lv${cfg.id}_fulcrum_${ai}`}_top`,
           cx: a.x,
-          cy: a.y,
-          cz: a.z || 0,
-          hx: topW / 2,
-          hy: a.h / 2,
-          hz: (a.d || 0.64) / 2,
+          cy: a.y + h * 0.35,
+          cz: az,
+          w: topW,
+          h: h * 0.30,
+          d: d * 0.88,
+          kind: 'anchor',
+          addSupportBox: true,
+          yTopOverride: a.y + h * 0.5,
+        });
+        // Solid middle emerald & lower marble base tiers stop low shots from tunneling through the fulcrum!
+        this._addStaticBoxCollider({
+          id: `${a.id || `lv${cfg.id}_fulcrum_${ai}`}_mid`,
+          cx: a.x,
+          cy: a.y + 0.02,
+          cz: az,
+          w: (baseW + topW) * 0.52,
+          h: h * 0.34,
+          d: d * 0.92,
+          kind: 'anchor',
+        });
+        this._addStaticBoxCollider({
+          id: `${a.id || `lv${cfg.id}_fulcrum_${ai}`}_low`,
+          cx: a.x,
+          cy: a.y - h * 0.32,
+          cz: az,
+          w: baseW,
+          h: h * 0.36,
+          d,
           kind: 'anchor',
         });
         return;
@@ -1284,31 +1448,29 @@ export class ArcadeEngine {
       this.stageGroup.add(m);
       this.staticPickMeshes.push(m);
 
-      const ab = new CANNON.Body({
-        mass: 0,
-        material: this.matDefault,
-        shape: new CANNON.Box(new CANNON.Vec3(a.w / 2, a.h / 2, a.d / 2)),
-        position: new CANNON.Vec3(a.x, a.y, a.z || 0),
-      });
-      this.world.addBody(ab);
-      this.staticBodies.push(ab);
-      this.staticBoxes.push({ x: a.x, yTop: a.y + a.h / 2, z: a.z || 0, w: a.w, d: a.d });
-      this.staticColliders.push({
+      this._addStaticBoxCollider({
+        id: a.id || `lv${cfg.id}_anchor_${ai}`,
         cx: a.x,
         cy: a.y,
         cz: a.z || 0,
-        hx: a.w / 2,
-        hy: a.h / 2,
-        hz: a.d / 2,
+        w: a.w,
+        h: a.h,
+        d: a.d,
         kind: 'anchor',
+        addSupportBox: true,
+        yTopOverride: a.y + a.h / 2,
       });
     });
 
     // 2b. Build KINEMATIC patrolling bronze-gold shield barriers
     (cfg.shields || []).forEach((s) => this._buildPatrollingShield(s));
 
-    // 3. Build ALL dynamic destructible pieces (including Explosive TNT Barrels & Golden Relics!)
+    // 3. Build ALL dynamic destructible pieces & register each uniquely in targetRegistry!
     cfg.pieces.forEach((p, idx) => {
+      const entityId = p.id || `lv${cfg.id}_p${idx}`;
+      const cls = classifyArcadePieceRole(p);
+      this.targetRegistry.register({ ...p, id: entityId });
+
       const obj = this._createPieceMesh(p);
       obj.position.set(p.x, p.y, p.z);
       if (p.rotX) obj.rotation.x = p.rotX;
@@ -1336,10 +1498,14 @@ export class ArcadeEngine {
       body.sleep();
 
       const item = {
+        id: entityId,
         idx,
+        role: cls.role,
+        isTarget: cls.isTarget,
         cfg: p,
         mesh: obj,
         body,
+        initialY: p.y,
         hp: p.hp || (isGold ? 2 : 1),
         maxHp: p.hp || (isGold ? 2 : 1),
         cleared: false,
@@ -1361,14 +1527,19 @@ export class ArcadeEngine {
         const relSpeed = Math.abs(ev.contact.getImpactVelocityAlongNormal());
         const other = ev.body.userData;
         const isBall = Boolean(other && other.type === 'ball');
-        if (isBall) item.disturbed = true;
+        if (isBall) {
+          const dedupKey = `${other.projId || 'b'}:${item.id}:${this._physicsStepSeq}`;
+          if (this._stepImpactDedup.has(dedupKey)) return;
+          this._stepImpactDedup.add(dedupKey);
+          item.disturbed = true;
+        }
 
         if (isTnt) {
           const isSeesawCrush = Boolean(other && other.type === 'item' && other.item && other.item.cfg.isSeesaw);
           const threshold = isBall ? 3.4 : isSeesawCrush ? 1.45 : 4.2;
           if (relSpeed >= threshold) {
             item._shatterQueued = true;
-            this._pendingEvents.push({ type: 'break', item, relSpeed, mode: 'tnt' });
+            this._pendingEvents.push({ type: 'break', item, relSpeed, mode: 'tnt', reason: isBall ? 'ball_tnt' : 'crush_tnt' });
           } else if (relSpeed >= 1.6 && this.callbacks.onSound) {
             this.callbacks.onSound('wood', Math.min(0.8, relSpeed / 8));
           }
@@ -1380,7 +1551,7 @@ export class ArcadeEngine {
           const threshold = isBall ? 4.2 : 6.4;
           if (relSpeed >= threshold) {
             item._shatterQueued = true;
-            this._pendingEvents.push({ type: 'break', item, relSpeed, mode: 'glass' });
+            this._pendingEvents.push({ type: 'break', item, relSpeed, mode: 'glass', reason: isBall ? 'ball_glass' : 'impact_glass' });
           } else if (relSpeed >= 1.3 && this.callbacks.onSound) {
             this.callbacks.onSound('glassHit', Math.min(1, relSpeed / 6));
           }
@@ -1398,13 +1569,13 @@ export class ArcadeEngine {
             this._pendingEvents.push({ type: 'chip', item, relSpeed, mode: matMode });
           } else if (isGold) {
             item._shatterQueued = true;
-            this._pendingEvents.push({ type: 'break', item, relSpeed, mode: 'gold' });
+            this._pendingEvents.push({ type: 'break', item, relSpeed, mode: 'gold', reason: 'ball_gold' });
           } else if ((isWood || isStone) && relSpeed >= breakThreshold) {
             item._shatterQueued = true;
-            this._pendingEvents.push({ type: 'break', item, relSpeed, mode: matMode });
+            this._pendingEvents.push({ type: 'break', item, relSpeed, mode: matMode, reason: 'ball_break' });
           } else if (!isWood && !isStone && item.maxHp >= 2) {
             item._shatterQueued = true;
-            this._pendingEvents.push({ type: 'break', item, relSpeed, mode: 'block' });
+            this._pendingEvents.push({ type: 'break', item, relSpeed, mode: 'block', reason: 'ball_break' });
           }
         } else if (relSpeed >= 2.0 && this.callbacks.onSound) {
           this.callbacks.onSound(isWood ? 'wood' : isCan ? 'can' : 'block', Math.min(1, relSpeed / 10));
@@ -1745,8 +1916,17 @@ export class ArcadeEngine {
     }
   }
 
+  _markItemCleared(item, reason = 'cleared') {
+    if (!item || item.cleared) return false;
+    item.cleared = true;
+    if (this.targetRegistry && item.id) {
+      this.targetRegistry.markDestroyed(item.id, reason, this.elapsed);
+    }
+    return true;
+  }
+
   _processEvent(ev) {
-    const { type, item, relSpeed, mode } = ev;
+    const { type, item, relSpeed, mode, reason } = ev;
     if (item.removed || item.cleared) return;
     const pos = item.body.position;
     const wp = new THREE.Vector3(pos.x, pos.y, pos.z);
@@ -1759,21 +1939,21 @@ export class ArcadeEngine {
       return;
     }
 
-    // Full break / shatter / TNT detonation!
+    // Full break / shatter / TNT detonation routed through authoritative registry!
     item.shattered = true;
-    item.cleared = true;
     item.removed = true;
+    this._markItemCleared(item, reason || mode || 'break');
     this.stageGroup.remove(item.mesh);
     this.world.removeBody(item.body);
 
     if (mode === 'tnt' || item.cfg.kind === 'tntBarrel') {
-      this._triggerExplosion(wp, item.cfg.blastRadius || 2.15, { isTnt: true });
+      this._triggerExplosion(wp, item.cfg.blastRadius || 1.28, { isTnt: true });
       return;
     }
 
     if (mode === 'gold' || item.cfg.kind === 'goldTarget') {
       this.skillBonusCoins += item.cfg.bonusCoins || 15;
-      this._wakeNearby(wp, 1.65);
+      this._wakeNearby(wp, 1.35);
       this._wakeUnsupportedBodies();
       this._spawnChips(wp, 'gold', 16, 0xffd53b);
       if (this.callbacks.onSound) this.callbacks.onSound('gold', 1.0);
@@ -1781,7 +1961,7 @@ export class ArcadeEngine {
       return;
     }
 
-    this._wakeNearby(wp, 1.55);
+    this._wakeNearby(wp, 1.28);
     this._wakeUnsupportedBodies();
     this._spawnChips(wp, mode, mode === 'glass' ? 18 : 12, colHex);
     if (this.callbacks.onSound) {
@@ -1812,7 +1992,7 @@ export class ArcadeEngine {
     if (this.callbacks.onSound) this.callbacks.onSound('splash', 0.8);
   }
 
-  _wakeNearby(pos, radius = 1.65) {
+  _wakeNearby(pos, radius = 1.35) {
     const wokenSeesaws = [];
     for (let i = 0; i < this.items.length; i++) {
       const it = this.items[i];
@@ -1824,7 +2004,7 @@ export class ArcadeEngine {
       const hitSeesawSpan = Boolean(
         it.cfg.isSeesaw && dx <= it.cfg.w * 0.56 && dz <= it.cfg.d * 0.5 + 0.8 && pos.y >= bp.y - 0.35
       );
-      if (hitSeesawSpan || Math.hypot(dx, dy, dz) <= radius || (dx < 1.35 && dz < 1.35 && dy > -0.25)) {
+      if (hitSeesawSpan || Math.hypot(dx, dy, dz) <= radius || (dx < 0.72 && dz < 0.72 && dy > -0.25)) {
         it.disturbed = true;
         it.body.wakeUp();
         if (it.cfg.isSeesaw) wokenSeesaws.push(it);
@@ -2081,7 +2261,18 @@ export class ArcadeEngine {
     this.shockwaves.push({ mesh, mat, age: 0, life: 0.28, maxScale: maxRadius * 2.2 });
   }
 
-  _triggerExplosion(worldPos, radius = 1.62, { isTnt = false } = {}) {
+  _isBlastBlocked(origin, targetPos) {
+    for (let i = 0; i < this.staticColliders.length; i++) {
+      const c = this.staticColliders[i];
+      if (!c) continue;
+      if (segmentIntersectsObb(origin, targetPos, c, -0.02)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  _triggerExplosion(worldPos, radius = 1.28, { isTnt = false } = {}) {
     const wp = new THREE.Vector3(worldPos.x, worldPos.y, worldPos.z);
     // Controlled damped camera shake + fiery blast ring
     this.shakeIntensity = Math.max(this.shakeIntensity, isTnt ? 0.24 : 0.18);
@@ -2106,8 +2297,8 @@ export class ArcadeEngine {
       });
     }
 
-    // Apply radial damage, physics launch & staggered 110ms TNT chain reactions!
-    const chainRadius = Math.max(1.85, radius * 1.22);
+    // Apply line-of-sight occluded radial damage, realistic 1-HP core hits & staggered 110ms TNT chains!
+    const chainRadius = radius * 1.08;
     for (let i = 0; i < this.items.length; i++) {
       const it = this.items[i];
       if (it.removed || it.cleared) continue;
@@ -2116,6 +2307,22 @@ export class ArcadeEngine {
       const dy = bp.y - wp.y;
       const dz = bp.z - wp.z;
       const dist = Math.hypot(dx, dy, dz);
+      if (dist > Math.max(chainRadius, radius)) continue;
+
+      const blocked = this._isBlastBlocked(wp, bp);
+      const inv = dist > 0.01 ? 1 / dist : 1;
+      const falloff = Math.max(0.22, 1 - dist / Math.max(radius, 0.2));
+
+      if (blocked) {
+        // Solid shelves, stone decks, pillars & shields shield targets behind them (20% tremor only!)
+        if (dist <= radius) {
+          it.disturbed = true;
+          it.body.wakeUp();
+          it.body.applyImpulse(new CANNON.Vec3(dx * inv * 2.1 * falloff, (dy * inv + 0.35) * 1.8 * falloff, dz * inv * 1.5 * falloff));
+        }
+        continue;
+      }
+
       if (dist <= chainRadius && it.cfg.kind === 'tntBarrel' && !it._shatterQueued && !it._chainQueued) {
         it._chainQueued = true;
         it.disturbed = true;
@@ -2123,30 +2330,122 @@ export class ArcadeEngine {
         this._chainBlasts.push({ item: it, timer: 0.11 + Math.min(0.10, dist * 0.04) });
         continue;
       }
+
       if (dist <= radius) {
         it.disturbed = true;
         it.body.wakeUp();
         const kind = it.cfg.kind;
         const isGlass = kind === 'jamJar' || kind === 'jarTall' || kind === 'jarWide' || kind === 'jarRound';
         const isGold = kind === 'goldTarget';
-        const falloff = Math.max(0.28, 1 - dist / radius);
-        if (isGlass || dist < radius * 0.72 || it.hp <= 1) {
+        const isCore = dist <= radius * 0.58;
+        if (isGlass && dist <= radius * 0.80) {
+          it._shatterQueued = true;
+          this._pendingEvents.push({ type: 'break', item: it, relSpeed: 12, mode: 'glass', reason: 'tnt_blast' });
+        } else if (isCore && (it.hp || 1) <= 1) {
           it._shatterQueued = true;
           const mode = isGlass ? 'glass' : isGold ? 'gold' : kind === 'woodBox' || kind === 'woodBeam' ? 'wood' : 'block';
-          this._pendingEvents.push({ type: 'break', item: it, relSpeed: 12, mode });
-        } else {
+          this._pendingEvents.push({ type: 'break', item: it, relSpeed: 12, mode, reason: 'tnt_blast' });
+        } else if (isCore) {
+          // Multi-HP wood/stone/gold blocks take 1 real HP of blast damage + strong physical launch!
           it.hp = Math.max(1, it.hp - 1);
           it.hitFlash = 0.16;
-          const inv = dist > 0.01 ? 1 / dist : 1;
-          it.body.applyImpulse(new CANNON.Vec3(dx * inv * 13.5 * falloff, (dy * inv + 0.62) * 11.5 * falloff, dz * inv * 9 * falloff));
+          it.body.applyImpulse(new CANNON.Vec3(dx * inv * 10.5 * falloff, (dy * inv + 0.55) * 9.5 * falloff, dz * inv * 6.5 * falloff));
+        } else {
+          // Outer shock ring pushes physically without teleport-destroying intact blocks!
+          it.body.applyImpulse(new CANNON.Vec3(dx * inv * 9.0 * falloff, (dy * inv + 0.52) * 7.8 * falloff, dz * inv * 5.8 * falloff));
         }
       }
     }
-    this._wakeNearby(wp, radius + 0.9);
+    this._wakeNearby(wp, radius + 0.55);
     this._wakeUnsupportedBodies();
     if (isTnt && this.callbacks.onTntDetonated) this.callbacks.onTntDetonated();
     if (this.callbacks.onSound) this.callbacks.onSound('boom', 1.0);
     if (this.callbacks.onHaptic) this.callbacks.onHaptic('blast');
+  }
+
+  _handleBallItemImpact(pr, item, relSpeed) {
+    if (!pr || !item || item.removed || item.cleared || item._shatterQueued) return false;
+    const dedupKey = `${pr.id}:${item.id}:${this._physicsStepSeq}`;
+    if (this._stepImpactDedup.has(dedupKey)) return false;
+    this._stepImpactDedup.add(dedupKey);
+
+    item.disturbed = true;
+    const isMega = pr.booster === 'mega';
+    const isStar = pr.booster === 'star';
+    const lo = pr.loadoutSnapshot || this.loadout || resolveArcadeBallLoadout();
+    this._wakeNearby(pr.body.position, isMega || isStar ? 1.8 : 1.35);
+
+    if (!pr.booster && !pr.pulseUsed && lo.impactRadius > 0 && lo.impactImpulse > 0) {
+      pr.pulseUsed = true;
+      this._triggerBallPulse(pr.body.position, lo.impactRadius, lo.impactImpulse, lo.trailHex);
+    }
+    if (isMega) {
+      this.shakeIntensity = Math.max(this.shakeIntensity, 0.14);
+    }
+
+    const kind = item.cfg.kind;
+    const isGlass = kind === 'jamJar' || kind === 'jarTall' || kind === 'jarWide' || kind === 'jarRound';
+    const isWood = kind === 'woodBox' || kind === 'woodBeam';
+    const isCan = kind === 'can' || kind === 'coneCan';
+    const isStone = kind === 'waveBlock';
+    const isTnt = kind === 'tntBarrel';
+    const isGold = kind === 'goldTarget';
+
+    if (isTnt) {
+      if (relSpeed >= 3.4) {
+        item._shatterQueued = true;
+        this._pendingEvents.push({ type: 'break', item, relSpeed, mode: 'tnt', reason: 'ball_tnt' });
+      } else if (relSpeed >= 1.4 && this.callbacks.onSound) {
+        this.callbacks.onSound('wood', Math.min(0.8, relSpeed / 8));
+      }
+      return true;
+    }
+
+    if (isMega || isStar) {
+      if (item.hp <= 2 || isMega) {
+        item._shatterQueued = true;
+        const mode = isGlass ? 'glass' : isGold ? 'gold' : isWood ? 'wood' : 'block';
+        this._pendingEvents.push({ type: 'break', item, relSpeed: Math.max(12, relSpeed), mode, reason: isMega ? 'mega_break' : 'star_break' });
+      } else {
+        item.hp = Math.max(1, item.hp - 1);
+        item.hitFlash = 0.16;
+      }
+      return true;
+    }
+
+    if (isGlass) {
+      if (relSpeed >= 4.2) {
+        item._shatterQueued = true;
+        this._pendingEvents.push({ type: 'break', item, relSpeed, mode: 'glass', reason: 'ball_glass' });
+      } else if (relSpeed >= 1.2 && this.callbacks.onSound) {
+        this.callbacks.onSound('glassHit', Math.min(1, relSpeed / 6));
+      }
+      return true;
+    }
+
+    if (relSpeed >= 4.8 && item.hitCooldown <= 0) {
+      const powerMult = lo.powerMult || 1.0;
+      const breakThreshold = Math.max(7.2, 11.2 / Math.sqrt(powerMult));
+      const hpDamage = powerMult >= 1.45 && relSpeed >= 10.2 ? 2 : 1;
+      const matMode = isGold ? 'gold' : isWood ? 'wood' : isStone ? 'stone' : 'block';
+      if (item.maxHp >= 2 && item.hp > hpDamage) {
+        item.hp = Math.max(1, item.hp - hpDamage);
+        item.hitCooldown = 0.20;
+        this._pendingEvents.push({ type: 'chip', item, relSpeed, mode: matMode });
+      } else if (isGold) {
+        item._shatterQueued = true;
+        this._pendingEvents.push({ type: 'break', item, relSpeed, mode: 'gold', reason: 'ball_gold' });
+      } else if ((isWood || isStone) && relSpeed >= breakThreshold) {
+        item._shatterQueued = true;
+        this._pendingEvents.push({ type: 'break', item, relSpeed, mode: matMode, reason: 'ball_break' });
+      } else if (!isWood && !isStone && item.maxHp >= 2) {
+        item._shatterQueued = true;
+        this._pendingEvents.push({ type: 'break', item, relSpeed, mode: 'block', reason: 'ball_break' });
+      }
+    } else if (relSpeed >= 1.8 && this.callbacks.onSound) {
+      this.callbacks.onSound(isWood ? 'wood' : isCan ? 'can' : 'block', Math.min(1, relSpeed / 10));
+    }
+    return true;
   }
 
   _spawnProjectile(muzzle, vel, boosterType = null, yaw = 0) {
@@ -2168,6 +2467,7 @@ export class ArcadeEngine {
     this.scene.add(mesh);
 
     const physMat = !boosterType && lo.specialEffect === 'ricochet' ? this.matRicochetBall : this.matBall;
+    const projId = `proj_${++this._projectileSeq}`;
     const body = new CANNON.Body({
       mass,
       material: physMat,
@@ -2179,59 +2479,49 @@ export class ArcadeEngine {
     });
     body.velocity.set(vel.x, vel.y, vel.z);
     body.angularVelocity.set(-14, -yaw * 6, 0);
-    body.userData = { type: 'ball', booster: boosterType, ballId: lo.ballId };
-    let exploded = false;
-    let pulseUsed = false;
+    body.userData = { type: 'ball', projId, booster: boosterType, ballId: lo.ballId };
+    const projEntry = {
+      id: projId,
+      mesh,
+      body,
+      radius,
+      mass,
+      physMat,
+      booster: boosterType,
+      loadoutSnapshot: { ...lo },
+      exploded: false,
+      pulseUsed: false,
+      age: 0,
+      groundTime: 0,
+      splashed: false,
+      trailAcc: 0,
+      trailHex: isRocket ? 0xff5a1f : isMega ? 0xffd238 : isStar ? 0x4bf0ff : (lo.trailHex || 0x3da8ff),
+    };
+
+    // Native cannon-es collision listener remains active for slow rolling contacts (deduplicated against CCD!)
     body.addEventListener('collide', (ev) => {
       const ud = ev.body.userData;
-      if (isRocket && !exploded) {
-        exploded = true;
-        this._triggerExplosion(body.position, 1.95);
+      if (isRocket && !projEntry.exploded) {
+        projEntry.exploded = true;
+        this._triggerExplosion(body.position, 1.55);
         body.userData._expire = true;
         return;
       }
-      if (ud && ud.type === 'shield' && this.callbacks.onSound) {
-        this.callbacks.onSound('can', 0.9);
+      if (ud && (ud.type === 'shield' || ud.type === 'pillar' || ud.type === 'anchor') && this.callbacks.onSound) {
+        this.callbacks.onSound(ud.type === 'shield' ? 'can' : 'block', 0.85);
       }
-      if (ud && ud.type === 'item' && ud.item && !ud.item.removed) {
-        ud.item.disturbed = true;
-        this._wakeNearby(body.position, isMega || isStar ? 2.2 : 1.55);
-        if (!boosterType && !pulseUsed && lo.impactRadius > 0 && lo.impactImpulse > 0) {
-          pulseUsed = true;
-          this._triggerBallPulse(body.position, lo.impactRadius, lo.impactImpulse, lo.trailHex);
-        }
-        if (isMega) {
-          this.shakeIntensity = Math.max(this.shakeIntensity, 0.14);
-        }
-        if ((isMega || isStar) && !ud.item._shatterQueued) {
-          if (ud.item.cfg.kind === 'tntBarrel') {
-            ud.item._shatterQueued = true;
-            this._pendingEvents.push({ type: 'break', item: ud.item, relSpeed: 12, mode: 'tnt' });
-          } else if (ud.item.hp <= 2 || isMega) {
-            ud.item._shatterQueued = true;
-            const kind = ud.item.cfg.kind;
-            const isG = kind === 'jamJar' || kind === 'jarTall' || kind === 'jarWide' || kind === 'jarRound';
-            const mode = isG ? 'glass' : kind === 'goldTarget' ? 'gold' : kind === 'woodBox' || kind === 'woodBeam' ? 'wood' : 'block';
-            this._pendingEvents.push({ type: 'break', item: ud.item, relSpeed: 12, mode });
-          } else {
-            ud.item.hp = Math.max(1, ud.item.hp - 1);
-            ud.item.hitFlash = 0.16;
-          }
-        }
+      if (ud && ud.type === 'item' && ud.item) {
+        const relSpeed = Math.abs(ev.contact.getImpactVelocityAlongNormal());
+        this._handleBallItemImpact(projEntry, ud.item, relSpeed);
       }
     });
     this.world.addBody(body);
-    const trailHex = isRocket ? 0xff5a1f : isMega ? 0xffd238 : isStar ? 0x4bf0ff : (lo.trailHex || 0x3da8ff);
-    this.projectiles.push({ mesh, body, age: 0, groundTime: 0, splashed: false, trailAcc: 0, trailHex });
+    this.projectiles.push(projEntry);
   }
 
-  fireAtClientPoint(clientX, clientY) {
-    this._hideTrajectoryPreview();
-    const booster = this.armedBooster;
-    if (!this.ready || this.paused || this.outcome || this.fireCooldown > 0) return false;
-    if (!booster && this.ballsLeft <= 0) return false;
-    const res = this._solveClientAim(clientX, clientY);
+  _fireResolvedAim(res) {
     if (!res) return false;
+    const booster = this.armedBooster;
     if (!this._firstTapDone) {
       this._firstTapDone = true;
       if (this.callbacks.onFirstTap) this.callbacks.onFirstTap();
@@ -2273,16 +2563,45 @@ export class ArcadeEngine {
     return true;
   }
 
+  fireAtClientPoint(clientX, clientY) {
+    this._hideTrajectoryPreview();
+    const booster = this.armedBooster;
+    if (!this.ready || this.paused || this.outcome || this.fireCooldown > 0) return false;
+    if (!booster && this.ballsLeft <= 0) return false;
+    const res = this._solveClientAim(clientX, clientY);
+    return this._fireResolvedAim(res);
+  }
+
+  fireAtWorldPoint(x, y, z = 0) {
+    this._hideTrajectoryPreview();
+    const booster = this.armedBooster;
+    if (!this.ready || this.paused || this.outcome || this.fireCooldown > 0) return false;
+    if (!booster && this.ballsLeft <= 0) return false;
+    const target = new THREE.Vector3(x, y, z);
+    const launchSpeed = this._getActiveLaunchSpeed(booster);
+    let sol = solveVelocity(CANNON_POS, target, launchSpeed, GRAVITY);
+    let muzzle = this._computeMuzzlePos(sol.yaw, sol.pitch);
+    for (let iter = 0; iter < 3; iter++) {
+      sol = solveVelocity(muzzle, target, launchSpeed, GRAVITY);
+      muzzle = this._computeMuzzlePos(sol.yaw, sol.pitch);
+    }
+    sol = solveVelocity(muzzle, target, launchSpeed, GRAVITY);
+    return this._fireResolvedAim({ target, muzzle, sol });
+  }
+
   _emitHud() {
     if (!this.levelCfg || !this.callbacks.onHudUpdate) return;
-    const remaining = this.items.filter((it) => !it.cleared).length;
+    const remaining = this.targetRegistry
+      ? this.targetRegistry.remainingCount
+      : this.items.filter((it) => it.isTarget !== false && !it.cleared).length;
+    const total = this.targetRegistry ? this.targetRegistry.totalTargets : this.items.length;
     this.callbacks.onHudUpdate({
       level: this.levelCfg.id,
       env: this.levelCfg.env,
       difficulty: this.levelCfg.difficulty,
       balls: this.ballsLeft,
       remaining,
-      total: this.items.length,
+      total,
     });
   }
 
@@ -2362,13 +2681,15 @@ export class ArcadeEngine {
     this._simTime += fixedDt;
     const t = this._simTime;
 
-    // 1. Oscillating kinematic islands / rafts (smoothly carrying undisturbed towers riding on top!)
+    // 1. Oscillating kinematic islands / rafts + attached hulls (track prevCx/Y/Z for moving CCD!)
     for (let i = 0; i < this.movingTables.length; i++) {
       const mt = this.movingTables[i];
       const mv = mt.cfg.move;
       const ang = t * (mv.speed || 1.15) + (mv.phase || 0);
       const off = Math.sin(ang) * (mv.amp || 0.9);
       const vel = Math.cos(ang) * (mv.amp || 0.9) * (mv.speed || 1.15);
+      const vx = mv.axis === 'y' ? 0 : vel;
+      const vy = mv.axis === 'y' ? vel : 0;
 
       const nextX = mv.axis === 'y' ? mt.baseX : mt.baseX + off;
       const nextY = mv.axis === 'y' ? mt.baseY + off : mt.baseY;
@@ -2382,12 +2703,38 @@ export class ArcadeEngine {
 
       mt.group.position.set(nextX - mt.baseX, nextY - mt.baseY, 0);
       mt.body.position.set(nextX, nextY - mt.deckH / 2, mt.baseZ);
-      mt.body.velocity.set(mv.axis === 'y' ? 0 : vel, mv.axis === 'y' ? vel : 0, 0);
+      mt.body.velocity.set(vx, vy, 0);
 
       mt.staticBox.x = nextX;
       mt.staticBox.yTop = nextY;
+      mt.collider.prevCx = mt.collider.cx;
+      mt.collider.prevCy = mt.collider.cy;
+      mt.collider.prevCz = mt.collider.cz;
       mt.collider.cx = nextX;
       mt.collider.cy = nextY - mt.deckH / 2;
+      mt.collider.vx = vx;
+      mt.collider.vy = vy;
+      mt.collider.vz = 0;
+
+      if (mt.extraParts) {
+        for (let p = 0; p < mt.extraParts.length; p++) {
+          const ep = mt.extraParts[p];
+          ep.colliderEntry.prevCx = ep.colliderEntry.cx;
+          ep.colliderEntry.prevCy = ep.colliderEntry.cy;
+          ep.colliderEntry.prevCz = ep.colliderEntry.cz;
+          const ecx = nextX + ep.offX;
+          const ecy = nextY + ep.offY;
+          const ecz = mt.baseZ + ep.offZ;
+          ep.body.position.set(ecx, ecy, ecz);
+          ep.body.velocity.set(vx, vy, 0);
+          ep.colliderEntry.cx = ecx;
+          ep.colliderEntry.cy = ecy;
+          ep.colliderEntry.cz = ecz;
+          ep.colliderEntry.vx = vx;
+          ep.colliderEntry.vy = vy;
+          ep.colliderEntry.vz = 0;
+        }
+      }
 
       // Carry intact stacks riding cleanly above this moving platform so they glide without drifting off!
       const halfW = mt.cfg.w * 0.5 + 0.14;
@@ -2408,21 +2755,165 @@ export class ArcadeEngine {
       }
     }
 
-    // 2. Patrolling kinematic Egyptian bronze-gold shield gates
+    // 2. Patrolling kinematic Egyptian bronze-gold shield gates (track prevCx/Y/Z for moving CCD!)
     for (let i = 0; i < this.movingShields.length; i++) {
       const ms = this.movingShields[i];
       const sc = ms.cfg;
       const ang = t * (sc.speed || 1.55) + (sc.phase || 0);
       const off = Math.sin(ang) * (sc.amp || 1.2);
       const vel = Math.cos(ang) * (sc.amp || 1.2) * (sc.speed || 1.55);
+      const vx = sc.axis === 'y' ? 0 : vel;
+      const vy = sc.axis === 'y' ? vel : 0;
       const nx = sc.axis === 'y' ? ms.baseX : ms.baseX + off;
       const ny = sc.axis === 'y' ? ms.baseY + off : ms.baseY;
       ms.body.position.set(nx, ny, ms.baseZ);
-      ms.body.velocity.set(sc.axis === 'y' ? 0 : vel, sc.axis === 'y' ? vel : 0, 0);
+      ms.body.velocity.set(vx, vy, 0);
       ms.mesh.position.set(nx, ny, ms.baseZ);
+      ms.collider.prevCx = ms.collider.cx;
+      ms.collider.prevCy = ms.collider.cy;
+      ms.collider.prevCz = ms.collider.cz;
       ms.collider.cx = nx;
       ms.collider.cy = ny;
+      ms.collider.vx = vx;
+      ms.collider.vy = vy;
+      ms.collider.vz = 0;
     }
+  }
+
+  _stepPhysicsWithCCD(fixedDt) {
+    this._physicsStepSeq += 1;
+    this._stepImpactDedup.clear();
+
+    // Sync prev positions of static colliders before kinematics updates moving ones
+    this._stepKinematics(fixedDt);
+
+    // Build complete OBB candidate list once per step when any projectile is airborne
+    const ccdResolved = new Map();
+    if (this.projectiles.length > 0) {
+      const candidates = [];
+      for (let i = 0; i < this.staticColliders.length; i++) {
+        candidates.push(this.staticColliders[i]);
+      }
+      for (let i = 0; i < this.items.length; i++) {
+        const it = this.items[i];
+        if (it.removed || it.cleared) continue;
+        const bp = it.body.position;
+        const bq = it.body.quaternion;
+        const bv = it.body.velocity;
+        candidates.push({
+          id: it.id,
+          cx: bp.x,
+          cy: bp.y,
+          cz: bp.z,
+          prevCx: bp.x - bv.x * fixedDt,
+          prevCy: bp.y - bv.y * fixedDt,
+          prevCz: bp.z - bv.z * fixedDt,
+          hx: it.cfg.w * 0.5,
+          hy: it.cfg.h * 0.5,
+          hz: it.cfg.d * 0.5,
+          qx: bq.x,
+          qy: bq.y,
+          qz: bq.z,
+          qw: bq.w,
+          vx: bv.x,
+          vy: bv.y,
+          vz: bv.z,
+          kind: 'item',
+          itemRef: it,
+          material: it.body.material,
+          body: it.body,
+        });
+      }
+
+      for (let p = 0; p < this.projectiles.length; p++) {
+        const pr = this.projectiles[p];
+        if (pr.body.userData._expire) continue;
+
+        let pos = { x: pr.body.position.x, y: pr.body.position.y, z: pr.body.position.z };
+        let vel = { x: pr.body.velocity.x, y: pr.body.velocity.y + GRAVITY * fixedDt, z: pr.body.velocity.z };
+        let angVel = { x: pr.body.angularVelocity.x, y: pr.body.angularVelocity.y, z: pr.body.angularVelocity.z };
+        let remFrac = 1.0;
+        let hitAny = false;
+        const ignored = new Set();
+
+        for (let bounce = 0; bounce < 2 && remFrac > 0.01; bounce++) {
+          const dtSub = fixedDt * remFrac;
+          const p1 = { x: pos.x + vel.x * dtSub, y: pos.y + vel.y * dtSub, z: pos.z + vel.z * dtSub };
+          const hit = sweepSphereColliders(pos, p1, pr.radius, candidates, ignored);
+          if (!hit) {
+            if (hitAny) pos = p1;
+            break;
+          }
+
+          hitAny = true;
+          if (pr.booster === 'rocket' && !pr.exploded) {
+            pr.exploded = true;
+            this._triggerExplosion(hit.contactPoint, 1.55);
+            pr.body.userData._expire = true;
+            pos = hit.centerAtHit;
+            vel = { x: 0, y: 0, z: 0 };
+            break;
+          }
+
+          const obb = hit.obb;
+          const pairKey = `${pr.physMat.name}|${(obb.material || this.matDefault).name}`;
+          const props = this.contactMatProps.get(pairKey) || { restitution: 0.25, friction: 0.30 };
+          const isDynamic = obb.kind === 'item' && obb.itemRef;
+
+          const imp = resolveSweptCollisionImpulse({
+            ballVel: vel,
+            ballAngVel: angVel,
+            ballRadius: pr.radius,
+            ballMass: pr.mass,
+            hit,
+            targetBody: isDynamic ? obb.body : null,
+            targetVel: isDynamic ? null : { x: obb.vx || 0, y: obb.vy || 0, z: obb.vz || 0 },
+            restitution: props.restitution,
+            friction: props.friction,
+          });
+
+          if (isDynamic) {
+            const it = obb.itemRef;
+            it.disturbed = true;
+            it.body.wakeUp();
+            if (imp.dynamicImpulse) {
+              it.body.applyImpulse(
+                new CANNON.Vec3(imp.dynamicImpulse.x, imp.dynamicImpulse.y, imp.dynamicImpulse.z),
+                new CANNON.Vec3(imp.dynamicRelPoint.x, imp.dynamicRelPoint.y, imp.dynamicRelPoint.z)
+              );
+            }
+            pr.body.position.set(imp.nextPos.x, imp.nextPos.y, imp.nextPos.z);
+            this._handleBallItemImpact(pr, it, imp.relImpactSpeed);
+          } else if (this.callbacks.onSound) {
+            this.callbacks.onSound(obb.kind === 'shield' ? 'can' : 'block', Math.min(1, imp.relImpactSpeed / 14));
+          }
+
+          pos = imp.nextPos;
+          vel = imp.nextVel;
+          angVel = imp.nextAngVel;
+          remFrac *= Math.max(0, 1 - hit.toi);
+          if (obb.id) ignored.add(obb.id);
+        }
+
+        if (hitAny) {
+          // Temporarily mask CCD-resolved projectile so native solver does not double-resolve or tunnel
+          pr.body.collisionResponse = false;
+          pr.body.collisionFilterMask = 0;
+          ccdResolved.set(pr, { pos, vel, angVel });
+        }
+      }
+    }
+
+    this.world.step(fixedDt);
+
+    // Restore exact CCD-resolved projectile state cleanly after native rigid-body step
+    ccdResolved.forEach((res, pr) => {
+      pr.body.collisionResponse = true;
+      pr.body.collisionFilterMask = -1;
+      pr.body.position.set(res.pos.x, res.pos.y, res.pos.z);
+      pr.body.velocity.set(res.vel.x, res.vel.y, res.vel.z);
+      pr.body.angularVelocity.set(res.angVel.x, res.angVel.y, res.angVel.z);
+    });
   }
 
   _loop = (now) => {
@@ -2478,8 +2969,7 @@ export class ArcadeEngine {
       this._accumulator += dt;
       let steps = 0;
       while (this._accumulator >= FIXED_DT && steps < 3) {
-        this._stepKinematics(FIXED_DT);
-        this.world.step(FIXED_DT);
+        this._stepPhysicsWithCCD(FIXED_DT);
         this._accumulator -= FIXED_DT;
         steps += 1;
       }
@@ -2500,7 +2990,7 @@ export class ArcadeEngine {
             this._chainBlasts.splice(i, 1);
             if (!cb.item.removed && !cb.item.cleared && !cb.item._shatterQueued) {
               cb.item._shatterQueued = true;
-              this._pendingEvents.push({ type: 'break', item: cb.item, relSpeed: 14, mode: 'tnt' });
+              this._pendingEvents.push({ type: 'break', item: cb.item, relSpeed: 14, mode: 'tnt', reason: 'tnt_chain' });
             }
           }
         }
@@ -2550,16 +3040,17 @@ export class ArcadeEngine {
         const kind = it.cfg.kind;
         if ((kind === 'jamJar' || kind === 'jarTall' || kind === 'jarWide' || kind === 'jarRound') && !it.shattered && !it.cleared && !it._shatterQueued && it.body.sleepState !== CANNON.Body.SLEEPING) {
           const upY = 1 - 2 * (bq.x * bq.x + bq.z * bq.z);
-          if (upY < 0.34) {
+          // Require genuine tip + real movement/drop so minor shockwave tremors never auto-shatter standing jars!
+          if (upY < 0.16 && (it.body.velocity.lengthSquared() > 1.2 || (it.initialY - bp.y) > 0.30)) {
             it._shatterQueued = true;
-            this._pendingEvents.push({ type: 'break', item: it, relSpeed: 7.0, mode: 'glass' });
+            this._pendingEvents.push({ type: 'break', item: it, relSpeed: 7.0, mode: 'glass', reason: 'topple_glass' });
           }
         }
 
         if (!it.cleared && (bp.y < CLEAR_Y || Math.abs(bp.x) > 7.5 || bp.y > 14)) {
-          it.cleared = true;
+          this._markItemCleared(it, 'out_of_bounds');
           clearedDelta = true;
-          this._wakeNearby(bp, 1.55);
+          this._wakeNearby(bp, 1.35);
         }
         if (isWater && !it.splashed && bp.y < WATER_Y + 0.12) {
           it.splashed = true;
@@ -2572,7 +3063,7 @@ export class ArcadeEngine {
             it.mesh.scale.multiplyScalar(0.92);
             if (it.fadeAlpha <= 0.05) {
               it.removed = true;
-              it.cleared = true;
+              this._markItemCleared(it, 'ground_fade');
               this.stageGroup.remove(it.mesh);
               this.world.removeBody(it.body);
               clearedDelta = true;
@@ -2580,6 +3071,16 @@ export class ArcadeEngine {
           }
         }
       }
+
+      // Flush any events queued during this frame's topple check before evaluating victory!
+      if (this._pendingEvents.length > 0) {
+        const lateBatch = this._pendingEvents.splice(0, this._pendingEvents.length);
+        for (let s = 0; s < lateBatch.length; s++) {
+          this._processEvent(lateBatch[s]);
+          if (lateBatch[s].type === 'break') clearedDelta = true;
+        }
+      }
+
       if (clearedDelta) {
         this._wakeUnsupportedBodies();
         this._emitHud();
@@ -2652,10 +3153,16 @@ export class ArcadeEngine {
         }
       }
 
-      if (!this.outcome) {
-        const remaining = this.items.filter((it) => !it.cleared).length;
-        const clearedCount = this.items.length - remaining;
-        if (remaining === 0 && this.items.length > 0) {
+      if (!this.outcome && this.targetRegistry) {
+        const remaining = this.targetRegistry.remainingCount;
+        const clearedCount = this.targetRegistry.destroyedCount;
+        if (
+          this.targetRegistry.canTriggerVictory({
+            pendingEventsCount: this._pendingEvents.length,
+            pendingChainBlasts: this._chainBlasts.length,
+          }) &&
+          this.targetRegistry.claimVictory()
+        ) {
           this.outcome = 'won';
           this._hideTrajectoryPreview();
           if (this.callbacks.onHaptic) this.callbacks.onHaptic('win');
@@ -2670,14 +3177,16 @@ export class ArcadeEngine {
             });
           }
         } else if (
+          remaining > 0 &&
           this.ballsLeft === 0 &&
           !this.armedBooster &&
           this.projectiles.length === 0 &&
           this._chainBlasts.length === 0 &&
+          this._pendingEvents.length === 0 &&
           this.elapsed - this.lastShotTime > 1.35
         ) {
-          const anyMoving = this.items.some((it) => !it.cleared && it.body.velocity.lengthSquared() > 0.25);
-          if (!anyMoving) {
+          const anyMoving = this.items.some((it) => it.isTarget !== false && !it.cleared && it.body.velocity.lengthSquared() > 0.25);
+          if (!anyMoving && this.targetRegistry.claimDefeat()) {
             this.outcome = 'lost';
             this._hideTrajectoryPreview();
             if (this.callbacks.onLose) {

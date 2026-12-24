@@ -891,6 +891,10 @@ function ensureArcadeController(initialCallbacks = {}) {
     onTntDetonated: () => store.incrementMission('tnt', 1),
     onWin: ({ level, ballsLeft, totalBalls, piecesSmashed, skillBonusCoins = 0, isSuperHard }) => {
       if (!isOpen) return;
+      const runId = activeRunId;
+      if (completedRunIds.has(runId)) return;
+      if (engine.targetRegistry && engine.targetRegistry.remainingCount > 0) return;
+      completedRunIds.add(runId);
       sfx.play('win', 1.0);
       const cfg = getArcadeLevel(level);
       const ratio = totalBalls > 0 ? ballsLeft / totalBalls : 0.4;
@@ -902,7 +906,7 @@ function ensureArcadeController(initialCallbacks = {}) {
         skillBonusCoins,
         isSuperHard,
         stars,
-        runId: activeRunId,
+        runId,
       });
 
       const tok = launchToken;
@@ -1173,6 +1177,7 @@ function ensureArcadeController(initialCallbacks = {}) {
       if (callbacks.onSettingsChanged) callbacks.onSettingsChanged();
     },
     fireAtClient: (x, y) => engine.fireAtClientPoint(x, y),
+    fireAtWorldPoint: (x, y, z = 0) => engine.fireAtWorldPoint(x, y, z),
     triggerWinPreview: () => {
       const cfg = getArcadeLevel(currentLevel);
       engine.outcome = 'won';
@@ -1206,11 +1211,18 @@ function ensureArcadeController(initialCallbacks = {}) {
       level: currentLevel,
       ready: engine.ready,
       paused: engine.paused,
+      outcome: engine.outcome,
       balls: engine.ballsLeft,
       totalBalls: engine.totalBalls,
       activeBalls: engine.projectiles.length,
-      remaining: engine.items.filter((i) => !i.cleared).length,
-      total: engine.items.length,
+      remaining: engine.targetRegistry
+        ? engine.targetRegistry.remainingCount
+        : engine.items.filter((i) => i.isTarget !== false && !i.cleared).length,
+      total: engine.targetRegistry ? engine.targetRegistry.totalTargets : engine.items.length,
+      rawItemsRemaining: engine.items.filter((i) => !i.cleared).length,
+      rawItemsTotal: engine.items.length,
+      registrySnapshot: engine.targetRegistry ? engine.targetRegistry.getSnapshot() : null,
+      staticCollidersCount: engine.staticColliders.length,
       skillBonusCoins: engine.skillBonusCoins || 0,
       movingTables: engine.movingTables.length,
       movingShields: engine.movingShields.length,
